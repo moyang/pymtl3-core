@@ -590,15 +590,13 @@ class RV64GCLinuxCoreRTL(Component):
           s.mmu_tlb_ok    @= b1(1)
           s.mmu_need_walk @= b1(0)
           s.mmu_fault     @= b1(0)
-        elif (mkind == b2(MMU_ACCESS_STORE)) & priv_ok & rwx_ok & (f_d == b1(0)):
-          # Cached read-only D=0 entry hit by store: re-walk to check live PTE
+        else:
+          # Re-walk live page tables on any TLB permission mismatch so OS
+          # PTE upgrades (e.g. R->RW, A/D bit updates) without sfence.vma
+          # always observe live memory PTEs before faulting.
           s.mmu_tlb_ok    @= b1(0)
           s.mmu_need_walk @= b1(1)
           s.mmu_fault     @= b1(0)
-        else:
-          s.mmu_tlb_ok    @= b1(0)
-          s.mmu_need_walk @= b1(0)
-          s.mmu_fault     @= b1(1)
       else:
         s.mmu_paddr     @= b64(0)
         s.mmu_tlb_ok    @= b1(0)

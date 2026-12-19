@@ -94,7 +94,16 @@ class Uart16550:
     elif reg == self.REG_LSR:
       val = self.LSR_THRE | self.LSR_TEMT | (self.LSR_DR if self.rx_fifo else 0)
     elif reg == self.REG_MSR:
-      val = 0xB0  # DCD | DSR | CTS
+      if self.mcr & 0x10:
+        # NS16550A loopback: MCR[3:0] (OUT2,OUT1,RTS,DTR) -> MSR[7:4] (DCD,RI,DSR,CTS)
+        val = (
+            (((self.mcr >> 3) & 1) << 7)
+            | (((self.mcr >> 2) & 1) << 6)
+            | ((self.mcr & 1) << 5)
+            | (((self.mcr >> 1) & 1) << 4)
+        )
+      else:
+        val = 0xB0  # DCD | DSR | CTS
     elif reg == self.REG_SCR:
       val = self.scr
     else:
@@ -108,6 +117,10 @@ class Uart16550:
     if reg == self.REG_RBR_THR_DLL:
       if dlab:
         self.dll = byte
+      elif self.mcr & 0x10:
+        # Loopback mode routes TX byte into RX FIFO
+        self.rx_fifo.append(byte)
+        self.thre_ip = True
       else:
         self.tx_buffer.append(byte)
         if self.tx_callback is not None:
@@ -117,9 +130,8 @@ class Uart16550:
       if dlab:
         self.dlm = byte
       else:
-        old_etbei = bool(self.ier & self.IER_ETBEI)
         self.ier = byte & 0x0F
-        if not old_etbei and (self.ier & self.IER_ETBEI):
+        if self.ier & self.IER_ETBEI:
           self.thre_ip = True
     elif reg == self.REG_IIR_FCR:
       self.fcr = byte

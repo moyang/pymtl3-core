@@ -225,7 +225,18 @@ struct Uart16550 {
             case 3: val = lcr; break;
             case 4: val = mcr; break;
             case 5: val = 0x60U | (rx_fifo.empty() ? 0x00U : 0x01U); break;
-            case 6: val = 0xB0U; break;
+            case 6:
+                if (mcr & 0x10U) {
+                    val = static_cast<uint8_t>(
+                        (((mcr >> 3) & 1U) << 7) |
+                        (((mcr >> 2) & 1U) << 6) |
+                        ((mcr & 1U) << 5) |
+                        (((mcr >> 1) & 1U) << 4)
+                    );
+                } else {
+                    val = 0xB0U;
+                }
+                break;
             case 7: val = scr; break;
         }
         (void)size;
@@ -241,6 +252,9 @@ struct Uart16550 {
             case 0:
                 if (dlab) {
                     dll = byte;
+                } else if (mcr & 0x10U) {
+                    rx_fifo.push_back(byte);
+                    thre_ip = true;
                 } else {
                     tx_log.push_back(static_cast<char>(byte));
                     if (echo_stdout) {
@@ -258,9 +272,8 @@ struct Uart16550 {
                 if (dlab) {
                     dlm = byte;
                 } else {
-                    bool old_tx = (ier & 0x02U) != 0;
                     ier = byte & 0x0FU;
-                    if (!old_tx && (ier & 0x02U)) thre_ip = true;
+                    if (ier & 0x02U) thre_ip = true;
                 }
                 break;
             case 2:

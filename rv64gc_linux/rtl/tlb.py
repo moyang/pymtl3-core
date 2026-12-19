@@ -147,11 +147,24 @@ class Sv39TlbRTL(Component):
           s.ppn_4k[ridx]   <<= s.refill_ppn
           s.flags_4k[ridx] <<= s.refill_flags
         else:
-          rr = s.sp_rr
-          s.valid_sp     <<= s.valid_sp | (b4(1) << zext(rr, 4))
-          s.vpn_sp[rr]   <<= s.refill_vpn
-          s.asid_sp[rr]  <<= s.refill_asid
-          s.ppn_sp[rr]   <<= s.refill_ppn
-          s.flags_sp[rr] <<= s.refill_flags
-          s.level_sp[rr] <<= s.refill_level
-          s.sp_rr        <<= rr + b2(1)
+          # Overwrite matching superpage slot if present to prevent stale duplicates
+          slot = s.sp_rr
+          matched = b1(0)
+          for i in range(4):
+            vsp = trunc(s.valid_sp >> b4(i), 1)
+            if (matched == b1(0)) & (vsp == b1(1)) & (s.level_sp[i] == s.refill_level):
+              if s.refill_level == b2(1):
+                sm = s.vpn_sp[i][9:27] == s.refill_vpn[9:27]
+              else:
+                sm = s.vpn_sp[i][18:27] == s.refill_vpn[18:27]
+              if sm & (s.asid_sp[i] == s.refill_asid):
+                slot = b2(i)
+                matched = b1(1)
+          s.valid_sp       <<= s.valid_sp | (b4(1) << zext(slot, 4))
+          s.vpn_sp[slot]   <<= s.refill_vpn
+          s.asid_sp[slot]  <<= s.refill_asid
+          s.ppn_sp[slot]   <<= s.refill_ppn
+          s.flags_sp[slot] <<= s.refill_flags
+          s.level_sp[slot] <<= s.refill_level
+          if matched == b1(0):
+            s.sp_rr <<= s.sp_rr + b2(1)
