@@ -10,7 +10,9 @@ Author : Yanghui Ou
 """
 
 from .BranchPred import BranchPred
+from .L1ICache import L1ICache
 
 __all__ = [
   "BranchPred",
+  "L1ICache",
 ]
