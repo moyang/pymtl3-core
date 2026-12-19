@@ -117,6 +117,15 @@ def test_uart16550_tx_rx_and_irq():
   assert uart.read(0, 1) == ord("A")
   assert uart.irq_level is False
 
+  # Loopback mode (MCR[4] = 1): TX echoes internally into RX without emitting to host
+  uart.write(4, 1, 0x10)
+  uart.write(0, 1, ord("L"))
+  assert uart.get_tx_text() == "Hi"  # not emitted to host TX log
+  assert (uart.read(5, 1) & 0x01) == 1
+  assert uart.read(0, 1) == ord("L")
+  assert (uart.read(6, 1) & 0xF0) == 0x00  # MSR reflects MCR[3:0] in loopback
+  uart.write(4, 1, 0x00)
+
 
 def test_fdt_dtb_and_bootrom_structure():
   dtb = build_virt_dtb(
