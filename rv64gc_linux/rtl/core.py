@@ -458,16 +458,21 @@ class RV64GCLinuxCoreRTL(Component):
 
       take_m = m_pend if m_en else b64(0)
       take_s = s_pend if s_en else b64(0)
-      take   = take_m | take_s
 
+      # RISC-V Priv Spec §3.1.9: interrupts targeting M-mode take strict
+      # precedence over interrupts delegated to S-mode; within each mode,
+      # priority order is External > Software > Timer.
       irq_p = b1(0)
       irq_c = b6(0)
-      if   take[11:12] == b1(1): irq_p = b1(1); irq_c = b6(CAUSE_IRQ_MEI)
-      elif take[3:4]   == b1(1): irq_p = b1(1); irq_c = b6(CAUSE_IRQ_MSI)
-      elif take[7:8]   == b1(1): irq_p = b1(1); irq_c = b6(CAUSE_IRQ_MTI)
-      elif take[9:10]  == b1(1): irq_p = b1(1); irq_c = b6(CAUSE_IRQ_SEI)
-      elif take[1:2]   == b1(1): irq_p = b1(1); irq_c = b6(CAUSE_IRQ_SSI)
-      elif take[5:6]   == b1(1): irq_p = b1(1); irq_c = b6(CAUSE_IRQ_STI)
+      if   take_m[11:12] == b1(1): irq_p = b1(1); irq_c = b6(CAUSE_IRQ_MEI)
+      elif take_m[3:4]   == b1(1): irq_p = b1(1); irq_c = b6(CAUSE_IRQ_MSI)
+      elif take_m[7:8]   == b1(1): irq_p = b1(1); irq_c = b6(CAUSE_IRQ_MTI)
+      elif take_m[9:10]  == b1(1): irq_p = b1(1); irq_c = b6(CAUSE_IRQ_SEI)
+      elif take_m[1:2]   == b1(1): irq_p = b1(1); irq_c = b6(CAUSE_IRQ_SSI)
+      elif take_m[5:6]   == b1(1): irq_p = b1(1); irq_c = b6(CAUSE_IRQ_STI)
+      elif take_s[9:10]  == b1(1): irq_p = b1(1); irq_c = b6(CAUSE_IRQ_SEI)
+      elif take_s[1:2]   == b1(1): irq_p = b1(1); irq_c = b6(CAUSE_IRQ_SSI)
+      elif take_s[5:6]   == b1(1): irq_p = b1(1); irq_c = b6(CAUSE_IRQ_STI)
       s.irq_pending @= irq_p
       s.irq_cause   @= irq_c
 
@@ -950,7 +955,13 @@ class RV64GCLinuxCoreRTL(Component):
           elif funct3 == b3(1): fpu_op = b5(FPU_MAX)
           else:                 fp_ok  = b1(0)
         elif f5 == b5(0x08):
-          fpu_op = b5(FPU_CVT_D_S) if fpu_dbl == b1(1) else b5(FPU_CVT_S_D)
+          # FCVT.D.S requires fmt=01, rs2=0; FCVT.S.D requires fmt=00, rs2=1
+          if (fpu_dbl == b1(1)) & (rs2 == b5(0)):
+            fpu_op = b5(FPU_CVT_D_S)
+          elif (fpu_dbl == b1(0)) & (rs2 == b5(1)):
+            fpu_op = b5(FPU_CVT_S_D)
+          else:
+            fp_ok = b1(0)
           if eff_rm > b3(4): fp_ok = b1(0)
         elif f5 == b5(0x14):
           fpu_to_x = b1(1)
@@ -1811,7 +1822,13 @@ class RV64GCLinuxCoreRTL(Component):
                     elif csr_ad == b12(CSR_MTVAL):
                       s.csr_mtval <<= new_v
                     elif csr_ad == b12(CSR_MIP):
-                      s.csr_mip_sw <<= new_v & b64(MIP_SW_WR_MASK)
+                      # RISC-V Priv Spec §3.1.9: RMW on mip modifies ONLY the
+                      # software-writable bits (csr_mip_sw), never latching live
+                      # external hardware SEIP into csr_mip_sw[9]!
+                      if   funct3[0:2] == b2(1): mip_new = src_v
+                      elif funct3[0:2] == b2(2): mip_new = s.csr_mip_sw | src_v
+                      else:                      mip_new = s.csr_mip_sw & (~src_v)
+                      s.csr_mip_sw <<= mip_new & b64(MIP_SW_WR_MASK)
                     elif csr_ad == b12(CSR_PMPCFG0):
                       s.csr_pmpcfg0 <<= new_v
                     elif csr_ad == b12(CSR_PMPCFG2):
@@ -2003,7 +2020,7 @@ class RV64GCLinuxCoreRTL(Component):
         if did_commit == b1(1):
           s.commit_r      <<= b1(1)
           s.commit_pc_r   <<= s.pc
-          s.commit_inst_r <<= s.raw_inst_r
+          s.commit_inst_r <<= zext(s.raw_inst_r[0:16], 32) if s.rvc.is_compressed else s.raw_inst_r
           if (s.csr_mcountinhibit[2:3] == b1(0)) & (wrote_instret == b1(0)):
             s.csr_minstret <<= s.csr_minstret + b64(1)
 

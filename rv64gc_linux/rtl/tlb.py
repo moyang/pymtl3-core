@@ -157,7 +157,8 @@ class Sv39TlbRTL(Component):
                 sm = s.vpn_sp[i][9:27] == s.refill_vpn[9:27]
               else:
                 sm = s.vpn_sp[i][18:27] == s.refill_vpn[18:27]
-              if sm & (s.asid_sp[i] == s.refill_asid):
+              aok_r = (s.flags_sp[i][5:6] == b1(1)) | (s.refill_flags[5:6] == b1(1)) | (s.asid_sp[i] == s.refill_asid)
+              if sm & aok_r:
                 slot = b2(i)
                 matched = b1(1)
           s.valid_sp       <<= s.valid_sp | (b4(1) << zext(slot, 4))

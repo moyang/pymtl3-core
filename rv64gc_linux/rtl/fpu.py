@@ -480,7 +480,7 @@ class FpuRTL(Component):
         elif b_is_inf:
           s.comb_direct_res @= ((zext(eff_bs, 64) << b64(63)) | b64(0x7FF0000000000000)) if dbl == b1(1) else (b64(NAN_BOX_PREFIX) | (zext(eff_bs, 64) << b64(31)) | b64(0x7F800000))
         elif a_is_zero & b_is_zero:
-          zs = a_sign & eff_bs
+          zs = (a_sign | eff_bs) if rm == b3(2) else (a_sign & eff_bs)
           s.comb_direct_res @= (zext(zs, 64) << b64(63)) if dbl == b1(1) else (b64(NAN_BOX_PREFIX) | (zext(zs, 64) << b64(31)))
         elif a_is_zero:
           do_pack = b1(1); p_sign = eff_bs; p_exp = b_exp; p_sig = b_sig << b64(3)
@@ -523,7 +523,8 @@ class FpuRTL(Component):
           else:
             diff_m = lg_m - sm_aligned
             if diff_m == b64(0):
-              s.comb_direct_res @= b64(0) if dbl == b1(1) else b64(NAN_BOX_PREFIX)
+              zs_d = b1(1) if rm == b3(2) else b1(0)
+              s.comb_direct_res @= (zext(zs_d, 64) << b64(63)) if dbl == b1(1) else (b64(NAN_BOX_PREFIX) | (zext(zs_d, 64) << b64(31)))
             else:
               ne = lg_e
               for _ in range(56):
@@ -562,7 +563,10 @@ class FpuRTL(Component):
           if is_fma & (~c_is_zero):
             do_pack = b1(1); p_sign = eff_cs; p_exp = c_exp; p_sig = c_sig << b64(3)
           else:
-            zs = (prod_sign & eff_cs) if is_fma else prod_sign
+            if is_fma:
+              zs = (prod_sign | eff_cs) if rm == b3(2) else (prod_sign & eff_cs)
+            else:
+              zs = prod_sign
             s.comb_direct_res @= (zext(zs, 64) << b64(63)) if dbl == b1(1) else (b64(NAN_BOX_PREFIX) | (zext(zs, 64) << b64(31)))
         else:
           # Exact 53x53 -> 106-bit product via 32x32 partial products
@@ -675,17 +679,16 @@ class FpuRTL(Component):
                   res_lo = b64(0)
                   ne = ne - b16(64)
                 for _ in range(64):
-                  if (res_hi & b64(1 << 42)) == b64(0):
-                    if (res_hi & b64(0xFFFFFC0000000000)) != b64(0):
-                      # Shift right if res_hi landed above bit 42 after 64-bit fast shift
-                      res_st = res_st | (res_lo & b64(1))
-                      res_lo = (res_lo >> b64(1)) | (res_hi << b64(63))
-                      res_hi = res_hi >> b64(1)
-                      ne = ne + b16(1)
-                    else:
-                      res_hi = (res_hi << b64(1)) | (res_lo >> b64(63))
-                      res_lo = res_lo << b64(1)
-                      ne = ne - b16(1)
+                  if (res_hi & b64(0xFFFFF80000000000)) != b64(0):
+                    # Shift right whenever any bit above bit 42 is set
+                    res_st = res_st | (res_lo & b64(1))
+                    res_lo = (res_lo >> b64(1)) | (res_hi << b64(63))
+                    res_hi = res_hi >> b64(1)
+                    ne = ne + b16(1)
+                  elif (res_hi & b64(1 << 42)) == b64(0):
+                    res_hi = (res_hi << b64(1)) | (res_lo >> b64(63))
+                    res_lo = res_lo << b64(1)
+                    ne = ne - b16(1)
                 st_f = b64(1) if ((res_lo & b64((1 << 51) - 1)) != b64(0)) | (res_st != b64(0)) else b64(0)
                 p_sig = (res_hi << b64(13)) | (res_lo >> b64(51)) | st_f
                 p_exp = ne

@@ -144,7 +144,6 @@ CSR_SEPC          = 0x141
 CSR_SCAUSE        = 0x142
 CSR_STVAL         = 0x143
 CSR_SIP           = 0x144
-CSR_STIMECMP      = 0x14D
 CSR_SATP          = 0x180
 
 # Machine Information Registers (Read-Only)
@@ -231,7 +230,7 @@ MSTATUS_SD_BIT    = 63
 MSTATUS_WR_MASK   = 0x00000000007E79AA
 # Fixed read-only RV64 bits: UXL=2 (bits 33:32), SXL=2 (bits 35:34)
 MSTATUS_FIXED_HI  = 0x0000000A00000000
-# Visible bits in sstatus: SIE(1), SPIE(5), SPP(8), FS(14:13), SUM(18), MXR(19), UXL(33:32), SD(63)
+# Visible bits in sstatus: SIE(1), SPIE(5), SPP(8), FS(14:13), XS(16:15, RO 0), SUM(18), MXR(19), UXL(33:32), SD(63)
 SSTATUS_RD_MASK   = 0x80000003000DE122
 SSTATUS_WR_MASK   = 0x00000000000C6122
 
