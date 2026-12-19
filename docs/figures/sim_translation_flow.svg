@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg"
+     xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+     xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+     viewBox="8 2 544 240" width="544" height="240" role="img">
+  <title>PyMTL3 Multi-Backend Simulation and Translation Flow</title>
+  <desc>Single-source PyMTL3 RV64GC RTL compiled and verified across Python, C++17 sim_cpp, and Rust sim_rust.</desc>
+  <sodipodi:namedview pagecolor="#ffffff" bordercolor="#666666" inkscape:document-units="px" showgrid="true">
+    <inkscape:grid type="xygrid" spacingx="10" spacingy="10" empspacing="5" snapvisiblegridlinesonly="true"/>
+  </sodipodi:namedview>
+  <defs>
+    <marker id="arrow_000000_xs" viewBox="0 0 4.8 3.6" markerWidth="4.8" markerHeight="3.6" refX="4.8" refY="1.8" orient="auto" markerUnits="userSpaceOnUse">
+    <path d="M 0,0 L 4.8,1.8 L 0,3.6 z" fill="#000000"/>
+  </marker>
+  </defs>
+  <rect id="canvas-bg" x="8" y="2" width="544" height="240" fill="#ffffff" stroke="none"/>
+  <g id="layer-wires" inkscape:groupmode="layer" inkscape:label="Wires &amp; Buses">
+    <path d="M 280,44 L 280,56" fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="miter"/>
+    <path d="M 96,56 L 464,56" fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="miter"/>
+    <circle cx="280" cy="56" r="2" fill="#000000"/>
+    <path d="M 96,56 L 96,70" fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="miter" marker-end="url(#arrow_000000_xs)"/>
+    <path d="M 280,56 L 280,70" fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="miter" marker-end="url(#arrow_000000_xs)"/>
+    <path d="M 464,56 L 464,70" fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="miter" marker-end="url(#arrow_000000_xs)"/>
+    <path d="M 96,114 L 96,138" fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="miter" marker-end="url(#arrow_000000_xs)"/>
+    <path d="M 280,114 L 280,138" fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="miter" marker-end="url(#arrow_000000_xs)"/>
+    <path d="M 464,114 L 464,138" fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="miter" marker-end="url(#arrow_000000_xs)"/>
+    <path d="M 96,180 L 96,204" fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="miter" marker-end="url(#arrow_000000_xs)"/>
+    <path d="M 280,180 L 280,204" fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="miter" marker-end="url(#arrow_000000_xs)"/>
+    <path d="M 464,180 L 464,204" fill="none" stroke="#000000" stroke-width="1" stroke-linejoin="miter" marker-end="url(#arrow_000000_xs)"/>
+  </g>
+  <g id="layer-blocks" inkscape:groupmode="layer" inkscape:label="Modules &amp; Primitives">
+    <g id="box_1" data-kind="node">
+    <rect x="145" y="10" width="270" height="34" fill="#ccf59f" stroke="#2b5400" stroke-width="1.2"/>
+  </g>
+    <text x="280" y="24.48" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10.5" fill="#000000" text-anchor="middle">Single-Source PyMTL3 RTL (RV64GCLinuxCoreRTL)</text>
+  <text x="280" y="36.66" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10.5" fill="#000000" text-anchor="middle">14 RTL Blocks  |  0 Python Fallback  |  ≤64b Native Ops</text>
+    <g id="box_2" data-kind="node">
+    <rect x="16" y="70" width="160" height="44" rx="5" ry="5" fill="#ffffff" stroke="#000000" stroke-width="1"/>
+  </g>
+    <text x="96" y="83.8" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10" fill="#000000" text-anchor="middle">Native PyMTL3</text>
+  <text x="96" y="95.4" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10" fill="#000000" text-anchor="middle">DefaultPassGroup</text>
+  <text x="96" y="107" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10" fill="#000000" text-anchor="middle">(Pure Python, VCD/Trace)</text>
+    <g id="box_3" data-kind="node">
+    <rect x="200" y="70" width="160" height="44" rx="5" ry="5" fill="#fffbd7" stroke="#544300" stroke-width="1"/>
+  </g>
+    <text x="280" y="83.8" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10" fill="#000000" text-anchor="middle">Rust Engine (sim_rust)</text>
+  <text x="280" y="95.4" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10" fill="#000000" text-anchor="middle">RustSim / RustCompiled</text>
+  <text x="280" y="107" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10" fill="#000000" text-anchor="middle">(Cranelift JIT, ~7.8 MHz)</text>
+    <g id="box_4" data-kind="node">
+    <rect x="384" y="70" width="160" height="44" rx="5" ry="5" fill="#ffedd7" stroke="#9e5500" stroke-width="1"/>
+  </g>
+    <text x="464" y="83.8" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10" fill="#000000" text-anchor="middle">C++17 Engine (sim_cpp)</text>
+  <text x="464" y="95.4" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10" fill="#000000" text-anchor="middle">CppSim / CppCompiled</text>
+  <text x="464" y="107" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10" fill="#000000" text-anchor="middle">&amp; Standalone Export</text>
+    <g id="box_5" data-kind="node">
+    <rect x="16" y="138" width="160" height="42" fill="#ffffff" stroke="#000000" stroke-width="0.95"/>
+  </g>
+    <text x="96" y="150.96" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="9.8" fill="#000000" text-anchor="middle">LinuxSoCSystem (CL)</text>
+  <text x="96" y="162.33" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="9.8" fill="#000000" text-anchor="middle">Unit + Privileged Tests</text>
+  <text x="96" y="173.7" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="9.8" fill="#000000" text-anchor="middle">&amp; Early Boot Cross-Check</text>
+    <g id="box_6" data-kind="node">
+    <rect x="200" y="138" width="160" height="42" fill="#fffbd7" stroke="#544300" stroke-width="0.95"/>
+  </g>
+    <text x="280" y="150.96" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="9.8" fill="#000000" text-anchor="middle">LinuxSoCSystem (JIT)</text>
+  <text x="280" y="162.33" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="9.8" fill="#000000" text-anchor="middle">Fast ISA / Sv39 Suite</text>
+  <text x="280" y="173.7" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="9.8" fill="#000000" text-anchor="middle">(19/19 Tests in ~6 s)</text>
+    <g id="box_7" data-kind="node">
+    <rect x="384" y="138" width="160" height="42" fill="#ffedd7" stroke="#9e5500" stroke-width="1.05"/>
+  </g>
+    <text x="464" y="150.96" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="9.8" fill="#000000" text-anchor="middle">Zero-Python C++17 SoC</text>
+  <text x="464" y="162.33" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="9.8" fill="#000000" text-anchor="middle">OpenSBI 1.9 + Linux 7.3</text>
+  <text x="464" y="173.7" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="9.8" fill="#000000" text-anchor="middle">+ BusyBox (~8.8 MHz)</text>
+    <g id="box_8" data-kind="node">
+    <rect x="16" y="204" width="528" height="30" fill="#ccf59f" stroke="#2b5400" stroke-width="1.15"/>
+  </g>
+    <text x="280" y="222.57" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10.5" fill="#000000" text-anchor="middle">Bit-Exact Cycle-by-Cycle Equivalence Across All 6 Backends (PC, minstret, CSRs, UART)</text>
+  </g>
+</svg>
