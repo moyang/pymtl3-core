@@ -2,7 +2,7 @@
 
 This document summarizes the verification methodology, test suite coverage,
 multi-backend differential equivalence checks, and full end-to-end upstream
-Linux boot validation for `pymtl3-rv64gc-core-linux`.
+Linux boot validation for `pymtl3-core`.
 
 ---
 

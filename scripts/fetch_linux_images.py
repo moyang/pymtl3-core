@@ -95,7 +95,7 @@ def _download(url: str, dst: str, expected_sha256: Optional[str] = None) -> None
     os.remove(dst)
   print(f"[fetch ] {url} -> {dst}")
   os.makedirs(os.path.dirname(dst), exist_ok=True)
-  req = urllib.request.Request(url, headers={"User-Agent": "pymtl3-rv64gc-core-linux/0.1"})
+  req = urllib.request.Request(url, headers={"User-Agent": "pymtl3-core/0.1"})
   part = dst + ".part"
   h = hashlib.sha256()
   with urllib.request.urlopen(req, timeout=120) as resp, open(part, "wb") as out:

@@ -4,7 +4,7 @@
 docs/figures/gen_diagrams.py
 ========================================================================
 Generates publication-grade SVG and high-DPI PNG architecture diagrams
-for `pymtl3-rv64gc-core-linux` using `batten_svg.py` (`yo96/cb-skills`).
+for `pymtl3-core` using `batten_svg.py` (`yo96/cb-skills`).
 """
 
 import os

@@ -1,4 +1,4 @@
-# `pymtl3-rv64gc-core-linux`
+# `pymtl3-core`
 
 The first **native PyMTL3 Register-Transfer Level (RTL) RISC-V 64-bit
 General-Purpose plus Compressed (RV64GC)** processor core capable of booting
@@ -65,8 +65,8 @@ Clone this repository alongside a PyMTL3 checkout containing the experimental
 Pull Request #298 or newer):
 
 ```bash
-git clone https://github.com/moyang/pymtl3-rv64gc-core-linux.git
-cd pymtl3-rv64gc-core-linux
+git clone https://github.com/pymtl/pymtl3-core.git
+cd pymtl3-core
 
 export PYMTL3_DIR=/path/to/pymtl3
 export PYTHONPATH="$PYMTL3_DIR:$(pwd)"
@@ -180,7 +180,7 @@ PYMTL3_LINUX_USERSPACE_OK
 ## Repository Layout
 
 ```text
-pymtl3-rv64gc-core-linux/
+pymtl3-core/
 ├── AGENTS.md                        # Mandatory PyMTL3 RTL & engineering rules
 ├── LICENSE                          # BSD 3-Clause License
 ├── THIRD_PARTY_NOTICES.md           # Open-source copyright & license attributions

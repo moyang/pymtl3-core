@@ -2,7 +2,7 @@
 
 This file defines the mandatory coding conventions, PyMTL3 RTL design rules,
 verification standards, documentation expectations, and Git workflow for
-`pymtl3-rv64gc-core-linux`. All human contributors and AI coding agents must
+`pymtl3-core`. All human contributors and AI coding agents must
 follow these rules.
 
 ---
@@ -150,13 +150,17 @@ Follow the Cornell/PyMTL3 RTL style consistently across all hardware modules in
 ## 6. Git Workflow & Commit Hygiene
 
 1. **Check Local & Remote History First**: Before starting work on an
-   existing repository, inspect `git status`, `git fetch`, and `git log`.
+   existing repository, inspect `git status`, `git fetch --all`, and
+   `git log --all --oneline` across both configured remotes (`origin`:
+   `git@github.com:moyang/pymtl3-core.git`, and `upstream`:
+   `git@github.com:pymtl/pymtl3-core.git`).
 2. **Small, Focused, Logically Coherent Commits**: Divide work into clean,
    atomic commits (e.g., scaffolding, RTL subunits, core RTL, SoC
    peripherals, simulation/export runners, tests, documentation) with clear,
    descriptive commit messages explaining *what* changed and *why*.
 3. **Never Commit Generated Artifacts**: Build outputs (`build/`, `images/`,
    `*.so`, `*.o`, `__pycache__/`, `.pytest_cache/`) must stay gitignored.
-4. **Review Before Push**: Pass both an independent code review and a
-   documentation review, resolve findings, re-run the test suite, and only
-   then push to GitHub.
+4. **Review Before Push & Keep Remotes Synchronized**: Pass both an independent
+   code review and a documentation review, resolve findings, re-run the test
+   suite, and keep both `origin` (`moyang/pymtl3-core`) and `upstream`
+   (`pymtl/pymtl3-core`) synchronized on push.

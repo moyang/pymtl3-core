@@ -39,8 +39,8 @@ Clone this repository alongside your PyMTL3 checkout (or install PyMTL3 into
 your virtual environment):
 
 ```bash
-git clone https://github.com/moyang/pymtl3-rv64gc-core-linux.git
-cd pymtl3-rv64gc-core-linux
+git clone https://github.com/pymtl/pymtl3-core.git
+cd pymtl3-core
 
 # Point PYTHONPATH to PyMTL3 (with sim_cpp and sim_rust built) and this repo:
 export PYMTL3_DIR=/path/to/pymtl3

@@ -3,7 +3,7 @@
 rv64gc_linux/cores/interface.py
 ========================================================================
 Standard hardware interface contract for all pluggable RV64GC CPU core
-implementations in `pymtl3-rv64gc-core-linux`.
+implementations in `pymtl3-core`.
 
 Any new CPU core (e.g., 5-stage in-order pipeline, superscalar
 out-of-order core) that exposes these top-level ports automatically

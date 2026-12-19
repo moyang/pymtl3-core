@@ -3,9 +3,9 @@ requires = ["setuptools>=61.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "pymtl3-rv64gc-core-linux"
+name = "pymtl3-core"
 version = "0.1.0"
-description = "Linux-capable PyMTL3 RTL RISC-V RV64GC processor core with native PyMTL3, C++17 (sim_cpp), and Rust (sim_rust) simulation infrastructure"
+description = "Linux-capable PyMTL3 RTL RISC-V RV64GC processor cores with shared SoC, verification suite, and native PyMTL3 / C++17 (sim_cpp) / Rust (sim_rust) simulation infrastructure"
 readme = "README.md"
 requires-python = ">=3.9"
 license = { text = "BSD-3-Clause" }
