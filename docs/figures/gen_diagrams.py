@@ -197,11 +197,11 @@ def gen_sim_translation_flow() -> str:
   )
 
   rtl_src = d.box(
-      145, 10, 270, 34,
-      "Single-Source PyMTL3 RTL (RV64GCLinuxCoreRTL)\n14 RTL Blocks  |  0 Python Fallback  |  ≤64b Native Ops",
+      135, 10, 290, 34,
+      "Pluggable PyMTL3 RV64GC Core (rv64gc_linux/cores/<name>)\n14 RTL Blocks (fsm)  |  0 Python Fallback  |  ≤64b Native Ops",
       style="reg",
       sw=1.2,
-      fs=10.5,
+      fs=10.2,
   )
 
   py_pass = d.tool_box(16, 70, 160, 44, "Native PyMTL3\nDefaultPassGroup\n(Pure Python, VCD/Trace)", style="neutral", sw=1.0, fs=10.0)
@@ -209,7 +209,7 @@ def gen_sim_translation_flow() -> str:
   cpp_pass = d.tool_box(384, 70, 160, 44, "C++17 Engine (sim_cpp)\nCppSim / CppCompiled\n& Standalone Export", style="interface", sw=1.0, fs=10.0)
 
   py_exec = d.box(16, 138, 160, 42, "LinuxSoCSystem (CL)\nUnit + Privileged Tests\n& Early Boot Cross-Check", style="neutral", sw=0.95, fs=9.8)
-  rust_exec = d.box(200, 138, 160, 42, "LinuxSoCSystem (JIT)\nFast ISA / Sv39 Suite\n(29 Default / 30 Tests)", style="tool", sw=0.95, fs=9.8)
+  rust_exec = d.box(200, 138, 160, 42, "LinuxSoCSystem (JIT)\nFast ISA / Sv39 Suite\n(32 Default / 33 Tests)", style="tool", sw=0.95, fs=9.8)
   cpp_exec = d.box(384, 138, 160, 42, "Zero-Python C++17 SoC\nOpenSBI 1.9 + Linux 7.3\n+ BusyBox (8.39 Mc/s)", style="interface", sw=1.05, fs=9.8)
 
   parity = d.box(

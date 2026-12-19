@@ -116,11 +116,14 @@ peripheral, six-backend differential equivalence, and Linux boot tests:
 pytest -v
 ```
 
-> **Note on Linux Boot Tests**: Running `python scripts/fetch_linux_images.py`
-> first enables the two default Linux boot tests in `tests/test_linux_boot.py`
-> (`29 passed, 1 skipped`). Without `./images/`, those tests skip cleanly
-> (`27 passed, 3 skipped`). Set `RUN_FULL_LINUX_BOOT=1` to also run the
-> ~4-minute full BusyBox userspace and `poweroff -f` test (`30 passed`).
+> **Note on Linux Boot Tests and `--core` Selection**: Running
+> `python scripts/fetch_linux_images.py` first enables the two default Linux
+> boot tests in `tests/test_linux_boot.py` (`32 passed, 1 skipped`). Without
+> `./images/`, those tests skip cleanly (`30 passed, 3 skipped`). Set
+> `RUN_FULL_LINUX_BOOT=1` to also run the ~4-minute full BusyBox userspace and
+> `poweroff -f` test (`33 passed`). All core-level tests automatically
+> parametrize over every registered CPU core in `rv64gc_linux/cores/registry.py`,
+> or can target a single core via `pytest -v --core fsm`.
 
 This executes:
 - `tests/test_alu_mul_div.py` — RV64I + RV64M arithmetic, high-half multiply,
@@ -137,6 +140,8 @@ This executes:
   Platform-Level Interrupt Controller (PLIC), NS16550A Universal Asynchronous
   Receiver-Transmitter (UART) (including loopback), BootROM, and Flattened
   Device Tree (FDT v17) Device Tree Blob (DTB) structural tests
+- `tests/test_core_registry.py` — Pluggable core registry lookup, duplicate
+  guards, and hardware interface contract validation (`validate_core_interface`)
 - `tests/test_privileged_and_mmu.py` — Machine/Supervisor/User (`M`/`S`/`U`)
   transitions, Control and Status Register (CSR) privilege and
   Write-Any-Read-Legal (WARL) rules, Sv39 4K/2M/1G + `SUM`/`MXR`/`MPRV`/`A`/`D`
@@ -162,13 +167,21 @@ This executes:
 
 ### 5.1 Fast Full Linux Boot via Standalone `sim_cpp` C++17 Binary (Recommended)
 
-Translates `RV64GCLinuxCoreRTL` to standalone C++17 using PyMTL3's `sim_cpp`
-pass (cached automatically by SHA-256 fingerprint under `build/cpp_standalone/`),
-links with the zero-Python C++17 System-on-Chip (SoC) driver, and boots
-OpenSBI + Linux + BusyBox at **8.39 Mcycles/s**:
+List all registered CPU core implementations with:
+
+```bash
+python scripts/boot_linux.py --list-cores
+```
+
+Translates the selected core (`--core fsm` by default) to standalone C++17
+using PyMTL3's `sim_cpp` pass (cached per core by SHA-256 fingerprint under
+`build/cpp_standalone/<core>/`), links with the zero-Python C++17
+System-on-Chip (SoC) driver, and boots OpenSBI + Linux + BusyBox at
+**8.39 Mcycles/s**:
 
 ```bash
 python scripts/boot_linux.py \
+  --core fsm \
   --backend cpp_standalone \
   --dram-mb 128 \
   --max-cycles 2200000000 \
@@ -241,7 +254,7 @@ PYMTL_BITS=1 python scripts/boot_linux.py \
 
 ---
 
-## 6. Using `RV64GCLinuxCoreRTL` Programmatically
+## 6. Using Registered Cores Programmatically
 
 ```python
 from rv64gc_linux.sim import run_simulation
@@ -250,6 +263,7 @@ from rv64gc_linux.sim import run_simulation
 #   "python", "rust_sim", "rust_compiled", "cpp_standalone",
 #   and (with PYMTL_CPP_BITS=1 set before importing pymtl3) "cpp_sim", "cpp_compiled"
 res = run_simulation(
+    core="fsm",
     backend="rust_compiled",
     bios_path="images/fw_jump.bin",
     kernel_path="images/Image",
@@ -265,16 +279,55 @@ print(res.uart_output)
 
 ## 7. Exporting Standalone C++17 RTL Files Only
 
-To inspect the generated C++17 translation of `RV64GCLinuxCoreRTL` produced by
+To inspect the generated C++17 translation of any registered core produced by
 PyMTL3's `sim_cpp` pass:
 
 ```bash
 PYMTL_CPP_BITS=1 python -c "
 from rv64gc_linux.sim import export_core_to_cpp
-res = export_core_to_cpp('build/exported_core')
+res = export_core_to_cpp('build/exported_core', core='fsm')
 print(res)
 "
 ```
 
 This writes `rv64gc_core_simcpp.hh`, `rv64gc_core_simcpp.cc`, and
 `rv64gc_core_ports.hh` into `build/exported_core/`.
+
+---
+
+## 8. Adding a New CPU Core Implementation
+
+To add a new microarchitecture (for example, a 5-stage in-order pipeline
+`pipeline5` or a superscalar out-of-order core `ooo`) while reusing 100% of
+the shared RTL subunits, QEMU `virt` SoC, six simulation backends, and
+verification suite:
+
+1. **Create a subpackage `rv64gc_linux/cores/<name>/`**:
+   - Reuse shared functional units from `rv64gc_linux.rtl` (`defs`,
+     `AluMulDivRTL`, `RvcDecompressorRTL`, `FpuRTL`, `Sv39TlbRTL`).
+   - Implement a PyMTL3 `Component` accepting `default_reset_pc=0x00001000`
+     and exposing all required ports defined in
+     `rv64gc_linux/cores/interface.py` (`imem`, `dmem`, `core_id`, `reset_pc`,
+     `mtime`, `meip`, `seip`, `mtip`, `msip`, `commit_inst`, `commit_pc`,
+     `commit_inst_bits`, `pc_out`, `priv_out`, `minstret_out`, `mcycle_out`,
+     `halted`).
+2. **Register the core in `rv64gc_linux/cores/registry.py`**:
+   ```python
+   register_core(
+       CoreSpec(
+           name="pipeline5",
+           core_cls=Pipeline5RV64GCCoreRTL,
+           microarch="5-stage in-order pipeline",
+           description="5-stage in-order pipelined RV64GC + Sv39 core.",
+       )
+   )
+   ```
+3. **Verify and boot Linux immediately**:
+   ```bash
+   # Run the entire interface, privileged/MMU, zero-fallback, 6-backend, and OpenSBI/Linux suite
+   pytest -v --core pipeline5
+
+   # Boot full upstream Linux + BusyBox on the sim_cpp-translated core
+   python scripts/boot_linux.py --core pipeline5 --backend cpp_standalone \
+     --dram-mb 128 --max-cycles 2200000000
+   ```

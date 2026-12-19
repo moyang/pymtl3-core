@@ -28,17 +28,34 @@ Architecture v1.12**:
 
 ---
 
-## 2. Core Microarchitecture (`rv64gc_linux/rtl/`)
+## 2. Pluggable Core Architecture and Reference `fsm` Core
 
-Modeled after UC Berkeley's in-order **Rocket** philosophy of clean,
-verifiable hardware semantics, `RV64GCLinuxCoreRTL` is organized as a
-single-issue in-order Finite-State Machine (FSM) with four dedicated RTL
-submodules. Every `@update` and `@update_ff` block uses strictly `<= 64`-bit
-operands and explicit PyMTL3 bitwidths so that all **14 RTL blocks compile with
-zero Python fallback blocks** under both `CppCompiledPassGroup` and
-`RustCompiledPassGroup`.
+To support multiple CPU microarchitectures (such as the reference
+non-pipelined multi-cycle Finite-State Machine (FSM) core, future 5-stage
+in-order pipelined cores, and out-of-order superscalar cores) while sharing
+100% of the System-on-Chip (SoC), multi-backend simulation engines, and
+verification suite, the RTL is split into two packages:
 
-### 2.1 Top-Level Interfaces
+- **`rv64gc_linux/rtl/`**: Shared, reusable RV64GC functional subunits
+  (`defs.py`, `AluMulDivRTL`, `RvcDecompressorRTL`, `FpuRTL`, `Sv39TlbRTL`).
+- **`rv64gc_linux/cores/`**: Pluggable CPU core implementations registered in
+  `rv64gc_linux/cores/registry.py` against the standard port contract in
+  `rv64gc_linux/cores/interface.py` (`validate_core_interface`).
+
+The built-in default core (`fsm`, implemented as `FsmRV64GCCoreRTL` in
+`rv64gc_linux/cores/fsm/core.py`, with backward-compatible alias
+`RV64GCLinuxCoreRTL`) is a non-pipelined, single-issue, in-order 16-state FSM
+with four shared RTL submodules. Every `@update` and `@update_ff` block uses
+strictly `<= 64`-bit operands and explicit PyMTL3 bitwidths so that all
+**14 RTL blocks compile with zero Python fallback blocks** under both
+`CppCompiledPassGroup` and `RustCompiledPassGroup`.
+
+### 2.1 Standard Core Interface Contract (`rv64gc_linux/cores/interface.py`)
+
+Every registered CPU core must expose these top-level ports (checked
+automatically by `validate_core_interface()` and interned by `cpp_exporter.py`
+so `LinuxSoCSystem`, `runner.py`, and `soc_main.cc` remain completely
+microarchitecture-agnostic):
 
 | Port | Direction | Type | Purpose |
 |---|---|---|---|
@@ -52,7 +69,10 @@ zero Python fallback blocks** under both `CppCompiledPassGroup` and
 | `commit_inst` | Output | `Bits1` | 1-cycle instruction retirement strobe |
 | `commit_pc` | Output | `Bits64` | Virtual PC of the retired instruction |
 | `commit_inst_bits` | Output | `Bits32` | Raw instruction parcel(s) of the retired instruction (16-bit masked for compressed instructions) |
+| `pc_out` | Output | `Bits64` | Current architectural Program Counter |
 | `priv_out` | Output | `Bits2` | Current privilege mode (`0=U`, `1=S`, `3=M`) |
+| `minstret_out` | Output | `Bits64` | Current architectural `minstret` CSR count |
+| `mcycle_out` | Output | `Bits64` | Current architectural `mcycle` CSR count |
 | `halted` | Output | `Bits1` | Reserved halt status indicator (tied low `0`; shutdown is signaled via the SoC test finisher) |
 
 ### 2.2 Finite-State Machine and Acyclic Combinational Directed Acyclic Graph (DAG)

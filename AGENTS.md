@@ -10,14 +10,16 @@ follow these rules.
 ## 1. PyMTL3 RTL Coding Style
 
 Follow the Cornell/PyMTL3 RTL style consistently across all hardware modules in
-`rv64gc_linux/rtl/`:
+`rv64gc_linux/rtl/` (shared functional subunits) and `rv64gc_linux/cores/`
+(pluggable CPU core implementations):
 
 1. **Self Parameter Name**: Always use `s` (not `self`) as the first parameter
    of `construct(s, ...)` and `line_trace(s)` inside `Component` subclasses.
 2. **Indentation**: Use **2-space indentation** inside PyMTL3 RTL modules
-   (`rv64gc_linux/rtl/`) to match upstream PyMTL3 conventions, and **2-space**
-   or standard PEP 8 consistently within each package (this repository uses
-   2-space indentation uniformly across `rv64gc_linux/` and `tests/`).
+   (`rv64gc_linux/rtl/` and `rv64gc_linux/cores/`) to match upstream PyMTL3
+   conventions, and **2-space** or standard PEP 8 consistently within each
+   package (this repository uses 2-space indentation uniformly across
+   `rv64gc_linux/` and `tests/`).
 3. **File Header Banner**: Begin every source file with a clean docstring
    describing the file name, architectural role, interfaces, and module summary.
 4. **Explicit Bitwidths Everywhere**:
@@ -34,8 +36,9 @@ Follow the Cornell/PyMTL3 RTL style consistently across all hardware modules in
    - Use `//=` exclusively in `construct()` for structural port/wire
      connections.
 6. **Synthesizable, Native-Translatable RTL Subset (Zero Fallback Rule)**:
-   - Every `@update` and `@update_ff` block in `rv64gc_linux/rtl/` MUST compile
-     with **zero Python fallback blocks** (`python_blocks == 0`) under both
+   - Every `@update` and `@update_ff` block in `rv64gc_linux/rtl/` and
+     `rv64gc_linux/cores/` MUST compile with **zero Python fallback blocks**
+     (`python_blocks == 0`) under both
      `pymtl3.passes.sim_cpp.CppCompiledPassGroup` and
      `pymtl3.passes.sim_rust.RustCompiledPassGroup`, as well as simulating
      cleanly under `pymtl3.DefaultPassGroup`.
@@ -54,12 +57,22 @@ Follow the Cornell/PyMTL3 RTL style consistently across all hardware modules in
      improves scanability.
    - Implement `line_trace(s)` on top-level and major RTL components for
      cycle-level debugging.
-8. **Single Source of Truth for Constants**:
+8. **Single Source of Truth for Constants & Core Interface Contract**:
    - Define all ISA opcodes, ALU/FPU operation codes, CSR addresses, trap
      cause encodings, privilege mode values, and Sv39 PTE bitfields in
      `rv64gc_linux/rtl/defs.py`.
    - Define all SoC physical memory map addresses and IRQ numbers in
      `rv64gc_linux/soc/memory_map.py`.
+   - Place reusable functional subunits (`AluMulDivRTL`, `RvcDecompressorRTL`,
+     `FpuRTL`, `Sv39TlbRTL`) in `rv64gc_linux/rtl/` and each distinct CPU core
+     microarchitecture in its own subpackage `rv64gc_linux/cores/<name>/`.
+   - Every CPU core MUST conform to the top-level port contract validated by
+     `rv64gc_linux/cores/interface.py` (`imem`, `dmem`, `core_id`, `reset_pc`,
+     `mtime`, `meip`, `seip`, `mtip`, `msip`, `commit_inst`, `commit_pc`,
+     `commit_inst_bits`, `pc_out`, `priv_out`, `minstret_out`, `mcycle_out`,
+     `halted`) and be registered in `rv64gc_linux/cores/registry.py` so it
+     automatically shares the SoC, all 6 simulation backends, `boot_linux.py`,
+     and the parametrized verification suite (`pytest --core <name>`).
 
 ---
 

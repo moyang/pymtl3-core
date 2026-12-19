@@ -30,10 +30,10 @@
   </g>
   <g id="layer-blocks" inkscape:groupmode="layer" inkscape:label="Modules &amp; Primitives">
     <g id="box_1" data-kind="node">
-    <rect x="145" y="10" width="270" height="34" fill="#ccf59f" stroke="#2b5400" stroke-width="1.2"/>
+    <rect x="135" y="10" width="290" height="34" fill="#ccf59f" stroke="#2b5400" stroke-width="1.2"/>
   </g>
-    <text x="280" y="24.48" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10.5" fill="#000000" text-anchor="middle">Single-Source PyMTL3 RTL (RV64GCLinuxCoreRTL)</text>
-  <text x="280" y="36.66" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10.5" fill="#000000" text-anchor="middle">14 RTL Blocks  |  0 Python Fallback  |  ≤64b Native Ops</text>
+    <text x="280" y="24.55" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10.2" fill="#000000" text-anchor="middle">Pluggable PyMTL3 RV64GC Core (rv64gc_linux/cores/&lt;name&gt;)</text>
+  <text x="280" y="36.38" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10.2" fill="#000000" text-anchor="middle">14 RTL Blocks (fsm)  |  0 Python Fallback  |  ≤64b Native Ops</text>
     <g id="box_2" data-kind="node">
     <rect x="16" y="70" width="160" height="44" rx="5" ry="5" fill="#ffffff" stroke="#000000" stroke-width="1"/>
   </g>
@@ -63,7 +63,7 @@
   </g>
     <text x="280" y="150.96" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="9.8" fill="#000000" text-anchor="middle">LinuxSoCSystem (JIT)</text>
   <text x="280" y="162.33" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="9.8" fill="#000000" text-anchor="middle">Fast ISA / Sv39 Suite</text>
-  <text x="280" y="173.7" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="9.8" fill="#000000" text-anchor="middle">(29 Default / 30 Tests)</text>
+  <text x="280" y="173.7" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="9.8" fill="#000000" text-anchor="middle">(32 Default / 33 Tests)</text>
     <g id="box_7" data-kind="node">
     <rect x="384" y="138" width="160" height="42" fill="#ffedd7" stroke="#9e5500" stroke-width="1.05"/>
   </g>

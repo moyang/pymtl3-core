@@ -19,19 +19,29 @@ Support (LTS) + BusyBox 1.38.0** to userspace and clean `poweroff -f` in
 
 ## Highlights
 
-- **Pure Native PyMTL3 RTL (`rv64gc_linux/rtl/`)**: In-order Berkeley
-  Rocket-inspired RV64GC core implementing the **RV64IMAFDC + Zicsr + Zifencei**
-  Instruction Set Architecture (ISA) and **RISC-V Privileged Architecture
-  v1.12** (Machine, Supervisor, and User modes, Control and Status Register
-  (CSR) enforcement, trap delegation, Direct/Vectored trap vectors,
-  `MRET`/`SRET`/`WFI`, and hardware Sv39 Memory Management Unit (MMU) with a
-  3-level Page Table Walker (PTW) and 68-entry Translation Lookaside Buffer
-  (TLB)).
+- **Pluggable Multi-Core Architecture (`rv64gc_linux/cores/` + `rv64gc_linux/rtl/`)**:
+  Clean separation between shared reusable RV64GC functional subunits
+  (`rv64gc_linux/rtl/`) and pluggable CPU core implementations
+  (`rv64gc_linux/cores/<name>/`). Any core conforming to the standard top-level
+  port contract (`rv64gc_linux/cores/interface.py`)—from the built-in
+  non-pipelined multi-cycle Finite-State Machine (FSM) reference core (`fsm`)
+  to future 5-stage in-order pipelined or out-of-order superscalar
+  implementations—automatically plugs into the shared System-on-Chip (SoC),
+  all six simulation backends, `boot_linux.py --core <name>`, and the
+  parametrized verification suite (`pytest --core <name>`).
+- **Pure Native PyMTL3 RTL (`FsmRV64GCCoreRTL` / `RV64GCLinuxCoreRTL`)**:
+  Reference single-issue in-order RV64GC core implementing the
+  **RV64IMAFDC + Zicsr + Zifencei** Instruction Set Architecture (ISA) and
+  **RISC-V Privileged Architecture v1.12** (Machine, Supervisor, and User
+  modes, Control and Status Register (CSR) enforcement, trap delegation,
+  Direct/Vectored trap vectors, `MRET`/`SRET`/`WFI`, and hardware Sv39 Memory
+  Management Unit (MMU) with a 3-level Page Table Walker (PTW) and 68-entry
+  Translation Lookaside Buffer (TLB)).
 - **100% Native Compilation (`python_blocks == 0`)**: All 14 RTL update blocks
-  use explicit bitwidths (`<= 64` bits) and compile with zero Python fallback
-  blocks under both `CppCompiledPassGroup` (`sim_cpp`) and
+  in `fsm` use explicit bitwidths (`<= 64` bits) and compile with zero Python
+  fallback blocks under both `CppCompiledPassGroup` (`sim_cpp`) and
   `RustCompiledPassGroup` (`sim_rust`).
-- **Standard QEMU `virt`-Compatible System-on-Chip (SoC) (`rv64gc_linux/soc/`)**:
+- **Standard QEMU `virt`-Compatible SoC (`rv64gc_linux/soc/`)**:
   Includes a Reset BootROM with an embedded pure-Python Flattened Device Tree
   (FDT v17) compiler, SiFive Test Finisher (`sifive,test1`), Core-Local
   Interruptor (CLINT), SiFive Platform-Level Interrupt Controller (PLIC),
@@ -74,9 +84,10 @@ python scripts/fetch_linux_images.py
 
 ### 3. Run the Automated Verification Suite
 
-Runs all 29 default unit, Sv39 MMU, privileged-architecture, peripheral,
-six-backend equivalence, and OpenSBI/Linux boot tests (without `./images/`,
-the Linux boot tests skip cleanly so 27 tests pass; set
+Runs all 32 default unit, core-interface, Sv39 MMU, privileged-architecture,
+peripheral, six-backend equivalence, and OpenSBI/Linux boot tests across every
+registered CPU core (without `./images/`, the Linux boot tests skip cleanly so
+30 tests pass; target a specific core with `--core fsm`; set
 `RUN_FULL_LINUX_BOOT=1` to also run the opt-in ~4-minute full userspace
 poweroff test):
 
@@ -89,7 +100,11 @@ pytest -v
 **Fast full Linux + BusyBox userspace boot (`sim_cpp` standalone C++17 binary, 8.39 Mcycles/s):**
 
 ```bash
+# List registered CPU cores
+python scripts/boot_linux.py --list-cores
+
 python scripts/boot_linux.py \
+  --core fsm \
   --backend cpp_standalone \
   --dram-mb 128 \
   --max-cycles 2200000000 \
@@ -138,7 +153,7 @@ mmu		: sv39
 PYMTL3_LINUX_USERSPACE_OK
 [   15.779609] reboot: Power down
 
-=== Simulation Summary (cpp_standalone) ===
+=== Simulation Summary (core=fsm, backend=cpp_standalone) ===
   Cycles      : 1,871,702,139
   Retired     : 387,012,378
   Elapsed     : 223.043 s (8.39 Mcycles/s)
@@ -171,28 +186,33 @@ pymtl3-rv64gc-core-linux/
 ├── THIRD_PARTY_NOTICES.md           # Open-source copyright & license attributions
 ├── pyproject.toml                   # Python package & pytest configuration
 ├── rv64gc_linux/
-│   ├── rtl/                         # Pure PyMTL3 RTL core & subunits
+│   ├── rtl/                         # Shared reusable PyMTL3 RTL subunits
 │   │   ├── defs.py                  # ISA opcodes, CSRs, traps, Sv39 constants
 │   │   ├── alu_mul_div.py           # RV64IM Arithmetic Logic Unit (ALU), multiply & divide
 │   │   ├── rvc_decompressor.py      # RV64C 16-bit -> 32-bit decompressor
 │   │   ├── fpu.py                   # IEEE-754 binary32/64 Floating-Point Unit (FPU)
-│   │   ├── tlb.py                   # Sv39 4 KiB + superpage hardware TLB
-│   │   └── core.py                  # RV64GCLinuxCoreRTL (M/S/U + Sv39 PTW)
-│   ├── soc/                         # QEMU virt-compatible SoC peripherals
+│   │   └── tlb.py                   # Sv39 4 KiB + superpage hardware TLB
+│   ├── cores/                       # Pluggable RV64GC CPU core implementations
+│   │   ├── interface.py             # Standard top-level port contract & validator
+│   │   ├── registry.py              # CoreSpec registry (list_cores / create_core)
+│   │   └── fsm/                     # Built-in reference non-pipelined FSM core
+│   │       └── core.py              # FsmRV64GCCoreRTL (M/S/U + Sv39 PTW)
+│   │       # Future cores drop in alongside fsm/ (e.g., pipeline5/, ooo/)
+│   ├── soc/                         # Shared QEMU virt-compatible SoC peripherals
 │   │   ├── memory_map.py            # Physical memory map & Reset BootROM
 │   │   ├── dtb.py                   # Pure-Python FDT v17 Device Tree compiler
 │   │   ├── clint.py                 # CLINT (mtime, mtimecmp, msip)
 │   │   ├── plic.py                  # SiFive PLIC (31 sources, M/S contexts)
 │   │   ├── uart.py                  # NS16550A UART (First-In First-Out (FIFO), Divisor Latch Access Bit (DLAB), loopback)
-│   │   └── soc_cl.py                # PyMTL3 LinuxSoCCL & LinuxSoCSystem
-│   └── sim/                         # Multi-backend runner & sim_cpp exporter
-│       ├── cpp_exporter.py          # PyMTL3 sim_cpp -> standalone C++17 builder
+│   │   └── soc_cl.py                # Core-agnostic PyMTL3 LinuxSoCCL & LinuxSoCSystem
+│   └── sim/                         # Shared multi-backend runner & sim_cpp exporter
+│       ├── cpp_exporter.py          # Core-agnostic PyMTL3 sim_cpp -> C++17 builder
 │       ├── runner.py                # Unified 6-backend simulation API
 │       └── cpp_soc/soc_main.cc      # Zero-Python C++17 SoC driver
 ├── scripts/
 │   ├── fetch_linux_images.py        # SHA-256 verified upstream image fetcher
-│   └── boot_linux.py                # Command-Line Interface (CLI) runner for all 6 backends
-├── tests/                           # 30-test unit, MMU, 6-backend & Linux suite
+│   └── boot_linux.py                # Command-Line Interface (CLI) runner (--core / --backend)
+├── tests/                           # 33-test unit, registry, MMU, 6-backend & Linux suite
 └── docs/
     ├── architecture.md              # Microarchitecture, MMU, SoC & design scope
     ├── user_guide.md                # Setup, testing, translation & boot guide
@@ -204,12 +224,12 @@ pymtl3-rv64gc-core-linux/
 
 ## Documentation
 
-- [Architecture Specification](docs/architecture.md) — ISA coverage, core
-  Finite-State Machine (FSM), Sv39 MMU/TLB, QEMU `virt` SoC memory map,
-  multi-backend translation flow, and design scope
+- [Architecture Specification](docs/architecture.md) — ISA coverage, pluggable
+  core interface contract, reference FSM core, Sv39 MMU/TLB, QEMU `virt` SoC
+  memory map, multi-backend translation flow, and design scope
 - [User Guide](docs/user_guide.md) — Prerequisites, setup, fetching upstream
-  images, running tests, booting Linux on all 6 backends, and standalone C++17
-  export
+  images, running tests, booting Linux on all 6 backends, standalone C++17
+  export, and adding new CPU core implementations
 - [Verification Report](docs/verification.md) — Automated test breakdown,
   zero-fallback compilation verification, and full Linux boot results
 - [Coding Rules (`AGENTS.md`)](AGENTS.md) — PyMTL3 RTL coding standards,

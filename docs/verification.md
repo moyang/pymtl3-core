@@ -41,11 +41,13 @@ Verification is organized into four escalating layers:
 
 ## 2. Automated Test Suite Summary
 
-All automated tests run via `pytest -v`. After fetching upstream guest images
-via `python scripts/fetch_linux_images.py`, **29 active tests pass by default**
+All automated tests run via `pytest -v` (core-level suites automatically
+parametrize over every registered CPU core, or target a single core via
+`pytest -v --core <name>`). After fetching upstream guest images via
+`python scripts/fetch_linux_images.py`, **32 active tests pass by default**
 and **1 long-running ~4-minute full Linux userspace poweroff test** is opt-in
 via `RUN_FULL_LINUX_BOOT=1` (if `./images/` has not been fetched yet, the 2
-default Linux boot tests skip cleanly, yielding 27 passed and 3 skipped):
+default Linux boot tests skip cleanly, yielding 30 passed and 3 skipped):
 
 | Test Module | Tests | What Is Verified |
 |---|---|---|
@@ -54,6 +56,7 @@ default Linux boot tests skip cleanly, yielding 27 passed and 3 skipped):
 | `tests/test_fpu.py` | 3 | IEEE-754 binary64/binary32 arithmetic, NaN-boxing enforcement, conversions (`FCVT.*`), iterative restoring `FDIV`/`FSQRT`, Fused Multiply-Add (FMA) catastrophic cancellation normalization, and Round-Down (`RDN`) sign-of-zero semantics |
 | `tests/test_tlb.py` | 3 | `Sv39TlbRTL` 4 KiB direct-mapped lookup, 2 MiB megapage & 1 GiB gigapage superpages, Address Space Identifier (ASID) isolation, Global Page Table Entry (`PTE.G=1`) matching, in-place Global superpage overwrite across ASIDs, and 1-cycle `SFENCE.VMA` flush |
 | `tests/test_peripherals.py` | 4 | Core-Local Interruptor (CLINT) `mtime`/`mtimecmp`/`msip`, SiFive Platform-Level Interrupt Controller (PLIC) priority/claim/complete, NS16550A UART Transmit (`TX`), Receive (`RX`), Divisor Latch Access Bit (`DLAB`), loopback (`MCR[4]`), and Interrupt Request (`IRQ`) behavior, plus Flattened Device Tree (FDT v17) Device Tree Blob (DTB) & BootROM structure |
+| `tests/test_core_registry.py` | 3 | Registered core lookup, duplicate registration guard, source discovery, and `validate_core_interface()` contract compliance (pass on registered cores and rejection on incomplete mock cores) |
 | `tests/test_privileged_and_mmu.py` | 11 | M/S/U transitions & trap delegation; CSR privilege/Write-Any-Read-Legal (WARL) & `satp` Sv48/Sv57 rejection; Sv39 4K/2M/1G + `SUM`/`MXR`/`A=0`/`D=0`/non-canonical faults & page-straddling 32-bit fetch (`stval = pc+2`); `mstatus.MPRV` M-mode translated loads; lazy FPU trapping & `mstatus.SD`; RV64A Load-Reserved (`LR`), Store-Conditional (`SC`), and Atomic Memory Operations (`AMO`); misaligned page-crossing loads/stores; CLINT + PLIC + `WFI` interrupts; `CSR_MIP` Read-Modify-Write non-latching of PLIC `seip`; `FCVT.S.D`/`D.S` invalid `rs2` trap; M-mode vs. S-mode interrupt priority; zero Python fallback compilation (`python_blocks == 0`) for both `sim_cpp` and `sim_rust` |
 | `tests/test_backends_equivalence.py` | 2 | Bit-exact, cycle-exact 6-backend equivalence on a full M/S/U + Sv39 + IRQ Micro-OS; cycle-exact `stop_on_text` and `stdin_after` parity between pure Python and `cpp_standalone` |
 | `tests/test_linux_boot.py` | 3 | 4-backend bit-exact parity on real OpenSBI v1.9 early boot (`python`, `rust_compiled`, `cpp_compiled`, `cpp_standalone`); OpenSBI v1.9 + Linux 7.3.9 LTS Sv39 kernel boot; opt-in full Linux + BusyBox userspace + `poweroff -f` test (`RUN_FULL_LINUX_BOOT=1`) |
