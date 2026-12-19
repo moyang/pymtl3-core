@@ -1,11 +1,12 @@
 """
-========================================================================
-rv64gc_linux/__init__.py
-========================================================================
-Linux-capable PyMTL3 RTL RISC-V RV64GC processor core, SoC peripherals,
-and multi-backend simulation/translation infrastructure.
+==========================================================================
+__init__.py
+==========================================================================
+Backward-compatibility shim re-exporting `pymtl3_core`.
 
-Author : Moyang Wang (moyangwang@gmail.com)
+Author : Moyang Wang, Yanghui Ou
+  Date : Dec 19, 2026
 """
 
-__version__ = "0.1.0"
+from pymtl3_core import *  # noqa: F401, F403
+from pymtl3_core import __version__

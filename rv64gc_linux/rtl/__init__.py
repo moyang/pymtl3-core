@@ -1,33 +1,12 @@
 """
-========================================================================
-rv64gc_linux/rtl/__init__.py
-========================================================================
-Shared, reusable pure PyMTL3 RTL functional subunits and ISA definitions
-used across RV64GC CPU core implementations.
+==========================================================================
+__init__.py
+==========================================================================
+Backward-compatibility shim for `pymtl3_core.rtl`.
 
-CPU core implementations themselves live under `rv64gc_linux.cores`
-(`FsmRV64GCCoreRTL` and `RV64GCLinuxCoreRTL` remain lazily re-exported
-here via PEP 562 `__getattr__` for backward compatibility without
-creating circular imports).
-
-Author : Moyang Wang (moyangwang@gmail.com)
+Author : Moyang Wang, Yanghui Ou
+  Date : Dec 19, 2026
 """
 
-from .alu_mul_div import AluMulDivRTL
-from .fpu import FpuRTL
-from .rvc_decompressor import RvcDecompressorRTL
-from .tlb import Sv39TlbRTL
-
-__all__ = [
-    "AluMulDivRTL",
-    "FpuRTL",
-    "RvcDecompressorRTL",
-    "Sv39TlbRTL",
-]
-
-
-def __getattr__(name: str):
-  if name in ("FsmRV64GCCoreRTL", "RV64GCLinuxCoreRTL"):
-    from ..cores.fsm import FsmRV64GCCoreRTL, RV64GCLinuxCoreRTL
-    return FsmRV64GCCoreRTL if name == "FsmRV64GCCoreRTL" else RV64GCLinuxCoreRTL
-  raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+from pymtl3_core.rtl import *  # noqa: F401, F403
+from pymtl3_core.rtl import __getattr__

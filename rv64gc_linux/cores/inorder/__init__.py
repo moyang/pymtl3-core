@@ -1,14 +1,11 @@
 """
-========================================================================
-rv64gc_linux/cores/inorder/__init__.py
-========================================================================
-5-stage pipelined in-order RV64GC CPU core package (`in-order`).
+==========================================================================
+__init__.py
+==========================================================================
+Backward-compatibility shim for `pymtl3_core.cores.inorder`.
 
-Microarchitecture inspired by UC Berkeley's Rocket scalar in-order core.
-
-Author : Moyang Wang (moyangwang@gmail.com)
+Author : Moyang Wang, Yanghui Ou
+  Date : Dec 19, 2026
 """
 
-from .core import InOrderRV64GCCoreRTL
-
-__all__ = ["InOrderRV64GCCoreRTL"]
+from pymtl3_core.cores.inorder import *  # noqa: F401, F403

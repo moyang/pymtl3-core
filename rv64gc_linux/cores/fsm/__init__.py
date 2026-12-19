@@ -1,16 +1,11 @@
 """
-========================================================================
-rv64gc_linux/cores/fsm/__init__.py
-========================================================================
-Reference non-pipelined, single-issue, in-order multi-cycle FSM RV64GC
-core implementation (`fsm`).
+==========================================================================
+__init__.py
+==========================================================================
+Backward-compatibility shim for `pymtl3_core.cores.fsm`.
 
-Author : Moyang Wang (moyangwang@gmail.com)
+Author : Moyang Wang, Yanghui Ou
+  Date : Dec 19, 2026
 """
 
-from .core import FsmRV64GCCoreRTL, RV64GCLinuxCoreRTL
-
-__all__ = [
-    "FsmRV64GCCoreRTL",
-    "RV64GCLinuxCoreRTL",
-]
+from pymtl3_core.cores.fsm import *  # noqa: F401, F403

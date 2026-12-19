@@ -17,7 +17,7 @@ from typing import Optional
 
 import pytest
 
-from rv64gc_linux.cores import get_core_spec, list_cores
+from pymtl3_core.cores import get_core_spec, list_cores
 
 
 def pytest_addoption(parser):

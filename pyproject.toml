@@ -4,13 +4,22 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pymtl3-core"
-version = "0.1.0"
-description = "Linux-capable PyMTL3 RTL RISC-V RV64GC processor cores with shared SoC, verification suite, and native PyMTL3 / C++17 (sim_cpp) / Rust (sim_rust) simulation infrastructure"
+dynamic = ["version"]
+description = "PyMTL3 CPU IP library: pluggable Batten-style RISC-V processor cores, reusable hardware units/structures, QEMU virt SoC, and multi-backend simulation"
 readme = "README.md"
 requires-python = ">=3.9"
 license = { text = "BSD-3-Clause" }
 authors = [
   { name = "Moyang Wang", email = "moyangwang@gmail.com" },
+  { name = "Batten Research Group", email = "brg-pymtl@csl.cornell.edu" },
+]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "License :: OSI Approved :: BSD License",
+  "Programming Language :: Python :: 3 :: Only",
+  "Operating System :: MacOS :: MacOS X",
+  "Operating System :: POSIX :: Linux",
+  "Topic :: Scientific/Engineering :: Electronic Design Automation (EDA)",
 ]
 dependencies = [
   "pymtl3",
@@ -20,10 +29,24 @@ dependencies = [
 dev = [
   "pytest>=7.0",
 ]
+build = [
+  "build>=1.0",
+]
+
+[project.scripts]
+pymtl3-core-boot         = "pymtl3_core.cli.boot_linux:main"
+pymtl3-core-fetch-images = "pymtl3_core.cli.fetch_linux_images:main"
+pymtl3-core-bench        = "pymtl3_core.cli.run_benchmarks:main"
+
+[tool.setuptools.dynamic]
+version = { attr = "pymtl3_core.__version__" }
 
 [tool.setuptools.packages.find]
-include = ["rv64gc_linux*"]
+include = ["pymtl3_core*", "rv64gc_linux*"]
+
+[tool.setuptools.package-data]
+"pymtl3_core.sim" = ["cpp_soc/*.cc", "cpp_soc/*.hh", "cpp_soc/*.h"]
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
+testpaths = ["tests", "pymtl3_core"]
 addopts = "-v"

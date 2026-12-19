@@ -1,16 +1,11 @@
 """
-========================================================================
-rv64gc_linux/cores/ooo/__init__.py
-========================================================================
-Configurable superscalar out-of-order RV64GC CPU core package (`ooo`,
-default width = 5).
+==========================================================================
+__init__.py
+==========================================================================
+Backward-compatibility shim for `pymtl3_core.cores.ooo`.
 
-Microarchitecture inspired by UC Berkeley's BOOM (Berkeley Out-of-Order
-Machine).
-
-Author : Moyang Wang (moyangwang@gmail.com)
+Author : Moyang Wang, Yanghui Ou
+  Date : Dec 19, 2026
 """
 
-from .core import OooRV64GCCoreRTL
-
-__all__ = ["OooRV64GCCoreRTL"]
+from pymtl3_core.cores.ooo import *  # noqa: F401, F403
