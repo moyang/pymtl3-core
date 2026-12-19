@@ -15,6 +15,28 @@ from typing import Optional
 
 import pytest
 
+from rv64gc_linux.cores import get_core_spec, list_cores
+
+
+def pytest_addoption(parser):
+  parser.addoption(
+      "--core",
+      action="store",
+      default="all",
+      help="Registered CPU core to test ('all' or a registered name such as 'fsm').",
+  )
+
+
+def pytest_generate_tests(metafunc):
+  if "core_name" in metafunc.fixturenames:
+    opt = metafunc.config.getoption("--core")
+    if opt == "all":
+      cores = list(list_cores())
+    else:
+      get_core_spec(opt)  # validate early with clear error
+      cores = [opt]
+    metafunc.parametrize("core_name", cores)
+
 
 def find_rv64_clang() -> Optional[str]:
   """Locate a `clang` binary capable of targeting `riscv64-unknown-elf`."""

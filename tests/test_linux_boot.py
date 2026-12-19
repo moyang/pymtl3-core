@@ -41,7 +41,7 @@ def _require_images():
     )
 
 
-def _run_opensbi_step_subprocess(backend: str, max_cycles: int) -> dict:
+def _run_opensbi_step_subprocess(backend: str, max_cycles: int, core_name: str) -> dict:
   env = dict(os.environ)
   if backend in ("cpp_sim", "cpp_compiled", "cpp_standalone"):
     env["PYMTL_CPP_BITS"] = "1"
@@ -58,6 +58,7 @@ import json
 from rv64gc_linux.sim import run_simulation
 res = run_simulation(
     backend={backend!r},
+    core={core_name!r},
     bios_path={FW_JUMP!r},
     kernel_path={KERNEL_IMG!r},
     dram_size=128 * 1024 * 1024,
@@ -83,7 +84,7 @@ print(json.dumps({{
   return json.loads(proc.stdout.strip().splitlines()[-1])
 
 
-def test_opensbi_early_boot_multi_backend_parity():
+def test_opensbi_early_boot_multi_backend_parity(core_name):
   """Verify bit-exact cycle-by-cycle parity on real upstream OpenSBI v1.9
   across native Python, Rust JIT, C++17 compiled, and standalone C++17."""
   _require_images()
@@ -91,7 +92,7 @@ def test_opensbi_early_boot_multi_backend_parity():
   # and early platform setup in <2s even on pure Python DefaultPassGroup.
   results = {}
   for backend in ("python", "rust_compiled", "cpp_compiled", "cpp_standalone"):
-    results[backend] = _run_opensbi_step_subprocess(backend, max_cycles=15_000)
+    results[backend] = _run_opensbi_step_subprocess(backend, max_cycles=15_000, core_name=core_name)
 
   ref = results["python"]
   assert ref["instret"] > 2_000, f"OpenSBI did not advance: {ref}"
@@ -99,12 +100,13 @@ def test_opensbi_early_boot_multi_backend_parity():
     assert r == ref, f"Mismatch on OpenSBI early boot for {backend}: {r} != {ref}"
 
 
-def test_opensbi_and_linux_sv39_kernel_boot():
+def test_opensbi_and_linux_sv39_kernel_boot(core_name):
   """Boot unmodified OpenSBI v1.9 -> Linux 7.3.9 LTS with Sv39 MMU on
   `cpp_standalone` and verify OpenSBI + Linux kernel banners (~3 s)."""
   _require_images()
   res = run_simulation(
       backend="cpp_standalone",
+      core=core_name,
       bios_path=FW_JUMP,
       kernel_path=KERNEL_IMG,
       initrd_path=INITRD_IMG if os.path.isfile(INITRD_IMG) else None,
@@ -130,13 +132,14 @@ def test_opensbi_and_linux_sv39_kernel_boot():
     os.environ.get("RUN_FULL_LINUX_BOOT") != "1",
     reason="Set RUN_FULL_LINUX_BOOT=1 to run the full ~4-minute Linux + BusyBox poweroff boot test.",
 )
-def test_full_linux_userspace_busybox_poweroff():
+def test_full_linux_userspace_busybox_poweroff(core_name):
   """Full end-to-end boot of OpenSBI v1.9 + Linux 7.3.9 LTS + BusyBox 1.38
   all the way through U-mode `/init` and clean SBI SRST `poweroff -f`."""
   _require_images()
   assert os.path.isfile(INITRD_IMG), "initramfs.cpio missing"
   res = run_simulation(
       backend="cpp_standalone",
+      core=core_name,
       bios_path=FW_JUMP,
       kernel_path=KERNEL_IMG,
       initrd_path=INITRD_IMG,

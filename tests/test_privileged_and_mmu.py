@@ -57,10 +57,17 @@ _ASM_HEADER = r"""
 """
 
 
-def _run_asm(asm_src: str, max_cycles: int = 50_000, stdin_text=None, backend: str = "rust_compiled"):
+def _run_asm(
+    asm_src: str,
+    max_cycles: int = 50_000,
+    stdin_text=None,
+    backend: str = "rust_compiled",
+    core: str = "fsm",
+):
   blob = compile_rv64_asm_to_bin(_ASM_HEADER + asm_src)
   return run_simulation(
       backend=backend,
+      core=core,
       bios_bytes=blob,
       dram_size=4 * 1024 * 1024,
       mtime_div=4,
@@ -70,7 +77,7 @@ def _run_asm(asm_src: str, max_cycles: int = 50_000, stdin_text=None, backend: s
   )
 
 
-def test_msu_transitions_and_trap_delegation():
+def test_msu_transitions_and_trap_delegation(core_name):
   """Verify M -> S -> U transitions, delegated U-ECALL to S, S-ECALL to M, EBREAK."""
   asm = r"""
 _start:
@@ -186,11 +193,11 @@ m_pass:
 m_fail:
   FAIL 7
 """
-  res = _run_asm(asm)
+  res = _run_asm(asm, core=core_name)
   assert res.poweroff and res.exit_code == 0, f"failed: {res}"
 
 
-def test_csr_privilege_warl_and_satp_probe():
+def test_csr_privilege_warl_and_satp_probe(core_name):
   """Verify satp WARL rejects Sv48/Sv57, TVM/TSR trap S-mode, and RO CSRs trap."""
   asm = r"""
 _start:
@@ -283,11 +290,11 @@ m_pass:
 m_bad:
   FAIL 10
 """
-  res = _run_asm(asm)
+  res = _run_asm(asm, core=core_name)
   assert res.poweroff and res.exit_code == 0, f"failed: {res}"
 
 
-def test_sv39_4k_2m_1g_sum_mxr_faults_and_straddling_fetch():
+def test_sv39_4k_2m_1g_sum_mxr_faults_and_straddling_fetch(core_name):
   """End-to-end Sv39 MMU test written in C + ASM covering 4K/2M/1G pages,
   SUM, MXR, A/D faults, non-canonical faults, SFENCE.VMA, and a 32-bit
   instruction straddling a 4 KiB virtual page boundary at 0x...FFE!"""
@@ -586,6 +593,7 @@ void m_main(void) {
   blob = compile_rv64_c_and_asm_to_bin(asm, c_src)
   res = run_simulation(
       backend="rust_compiled",
+      core=core_name,
       bios_bytes=blob,
       dram_size=4 * 1024 * 1024,
       mtime_div=4,
@@ -595,7 +603,7 @@ void m_main(void) {
   assert res.poweroff and res.exit_code == 0, f"Sv39 test failed: {res}"
 
 
-def test_lazy_fpu_trapping_and_dirty_bit():
+def test_lazy_fpu_trapping_and_dirty_bit(core_name):
   """Verify mstatus.FS=0 traps FP instructions, and FP writes set FS=Dirty + SD=1."""
   asm = r"""
 _start:
@@ -660,11 +668,11 @@ m_trap:
 1:
   FAIL 9
 """
-  res = _run_asm(asm)
+  res = _run_asm(asm, core=core_name)
   assert res.poweroff and res.exit_code == 0, f"Lazy FPU test failed: {res}"
 
 
-def test_rv64a_atomics_lr_sc_and_amo():
+def test_rv64a_atomics_lr_sc_and_amo(core_name):
   """Verify LR/SC success & failure plus all signed/unsigned AMO*.W and AMO*.D ops."""
   asm = r"""
 _start:
@@ -762,11 +770,11 @@ fail15: FAIL 15
 .align 3
 atomic_buf: .space 64
 """
-  res = _run_asm(asm)
+  res = _run_asm(asm, core=core_name)
   assert res.poweroff and res.exit_code == 0, f"Atomics test failed: {res}"
 
 
-def test_clint_timer_plic_uart_interrupts_and_wfi():
+def test_clint_timer_plic_uart_interrupts_and_wfi(core_name):
   """Verify CLINT MTIP -> OpenSBI-style STIP injection -> S-mode STI + WFI,
   and NS16550A UART RX interrupt through SiFive PLIC -> S-mode SEI!"""
   asm = r"""
@@ -896,12 +904,12 @@ s_sei:
 s_sei_bad:
   FAIL 4
 """
-  res = _run_asm(asm, stdin_text="Z")
+  res = _run_asm(asm, stdin_text="Z", core=core_name)
   assert res.poweroff and res.exit_code == 0, f"Interrupt/WFI test failed: {res}"
   assert res.uart_output == "OK", f"Unexpected UART output: {res.uart_output!r}"
 
 
-def test_mip_rmw_does_not_latch_plic_seip():
+def test_mip_rmw_does_not_latch_plic_seip(core_name):
   """Regression test: executing `csrs mip, STIP` while external PLIC `seip == 1`
   must NOT latch bit 9 into software-writable `csr_mip_sw`. Once the PLIC IRQ
   is claimed and completed, `mip.SEIP` must return to 0."""
@@ -956,11 +964,11 @@ fail1: FAIL 1
 fail2: FAIL 2
 fail3: FAIL 3
 """
-  res = _run_asm(asm, stdin_text="Q")
+  res = _run_asm(asm, stdin_text="Q", core=core_name)
   assert res.poweroff and res.exit_code == 0, f"mip RMW SEIP latch test failed: {res}"
 
 
-def test_fcvt_sd_ds_invalid_rs2_traps():
+def test_fcvt_sd_ds_invalid_rs2_traps(core_name):
   """Regression test: FCVT.S.D requires rs2==1 and FCVT.D.S requires rs2==0;
   reserved rs2 encodings must raise Illegal Instruction (cause 2)."""
   asm = r"""
@@ -1005,11 +1013,11 @@ m_trap:
 bad_trap:
   FAIL 9
 """
-  res = _run_asm(asm)
+  res = _run_asm(asm, core=core_name)
   assert res.poweroff and res.exit_code == 0, f"FCVT invalid rs2 test failed: {res}"
 
 
-def test_m_mode_irq_priority_over_s_mode_irq():
+def test_m_mode_irq_priority_over_s_mode_irq(core_name):
   """Regression test: when executing in S-mode with both an M-mode interrupt
   (MTIP, bit 7) and a higher-numbered delegated S-mode interrupt (SEIP, bit 9)
   pending simultaneously, M-mode MTIP MUST take priority over S-mode SEIP."""
@@ -1059,11 +1067,11 @@ m_trap:
 m_bad:
   FAIL 3
 """
-  res = _run_asm(asm)
+  res = _run_asm(asm, core=core_name)
   assert res.poweroff and res.exit_code == 0, f"M vs S IRQ priority test failed: {res}"
 
 
-def test_mprv_and_a0_page_fault():
+def test_mprv_and_a0_page_fault(core_name):
   """Verify `mstatus.MPRV=1` translates data loads from M-mode using MPP=S
   while keeping M-mode instruction fetches physical, and verify `PTE.A=0`
   raises Load Page Fault (cause 13)."""
@@ -1191,6 +1199,7 @@ void m_main(void) {
   blob = compile_rv64_c_and_asm_to_bin(asm, c_src)
   res = run_simulation(
       backend="rust_compiled",
+      core=core_name,
       bios_bytes=blob,
       dram_size=4 * 1024 * 1024,
       mtime_div=4,
@@ -1200,17 +1209,17 @@ void m_main(void) {
   assert res.poweroff and res.exit_code == 0, f"MPRV / A=0 test failed: {res}"
 
 
-def test_zero_python_fallback_compilation():
-  """Assert `RV64GCLinuxCoreRTL` compiles with zero Python fallback blocks
-  (`python_blocks == 0`) under BOTH `CppCompiledPassGroup` and
+def test_zero_python_fallback_compilation(core_name):
+  """Assert registered core *core_name* compiles with zero Python fallback
+  blocks (`python_blocks == 0`) under BOTH `CppCompiledPassGroup` and
   `RustCompiledPassGroup`."""
   env_cpp = dict(os.environ)
   env_cpp["PYMTL_CPP_BITS"] = "1"
   env_cpp.pop("PYMTL_BITS", None)
   code_cpp = (
       "from pymtl3.passes.sim_cpp import CppCompiledPassGroup; "
-      "from rv64gc_linux.rtl import RV64GCLinuxCoreRTL; "
-      "dut = RV64GCLinuxCoreRTL(); dut.elaborate(); "
+      "from rv64gc_linux.cores import create_core; "
+      f"dut = create_core({core_name!r}); dut.elaborate(); "
       "dut.apply(CppCompiledPassGroup()); "
       "st = dut._sim.cpp_stats; "
       "assert st['python_blocks'] == 0, st; "
@@ -1223,8 +1232,8 @@ def test_zero_python_fallback_compilation():
   env_rust.pop("PYMTL_BITS", None)
   code_rust = (
       "from pymtl3.passes.sim_rust import RustCompiledPassGroup; "
-      "from rv64gc_linux.rtl import RV64GCLinuxCoreRTL; "
-      "dut = RV64GCLinuxCoreRTL(); dut.elaborate(); "
+      "from rv64gc_linux.cores import create_core; "
+      f"dut = create_core({core_name!r}); dut.elaborate(); "
       "dut.apply(RustCompiledPassGroup()); "
       "st = dut._sim.rust_stats; "
       "assert st['python_blocks'] == 0, st; "

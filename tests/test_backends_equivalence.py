@@ -358,8 +358,8 @@ void m_boot(uint64_t hartid, uint64_t dtb_addr) {
   return compile_rv64_c_and_asm_to_bin(asm, c_src)
 
 
-def _run_backend_subprocess(backend: str, bin_path: str) -> dict:
-  """Run *backend* in an isolated subprocess (ensuring clean PYMTL_CPP_BITS)."""
+def _run_backend_subprocess(backend: str, bin_path: str, core_name: str) -> dict:
+  """Run *backend* on *core_name* in an isolated subprocess."""
   env = dict(os.environ)
   if backend in ("cpp_sim", "cpp_compiled", "cpp_standalone"):
     env["PYMTL_CPP_BITS"] = "1"
@@ -376,6 +376,7 @@ import json
 from rv64gc_linux.sim import run_simulation
 res = run_simulation(
     backend={backend!r},
+    core={core_name!r},
     bios_path={bin_path!r},
     dram_size=4 * 1024 * 1024,
     mtime_div=4,
@@ -384,6 +385,7 @@ res = run_simulation(
     quiet=True,
 )
 print(json.dumps({{
+    "core": res.core,
     "backend": res.backend,
     "cycles": res.cycles,
     "instret": res.instret,
@@ -404,9 +406,9 @@ print(json.dumps({{
   return json.loads(proc.stdout.strip().splitlines()[-1])
 
 
-def test_all_six_backends_bit_exact_equivalence(tmp_path):
-  """Run the full M/S/U + Sv39 + IRQ Micro-OS on ALL 6 backends and assert
-  bit-exact, cycle-exact agreement."""
+def test_all_six_backends_bit_exact_equivalence(tmp_path, core_name):
+  """Run the full M/S/U + Sv39 + IRQ Micro-OS on ALL 6 backends for *core_name*
+  and assert bit-exact, cycle-exact agreement."""
   blob = build_micro_os_binary()
   bin_path = str(tmp_path / "micro_os.bin")
   with open(bin_path, "wb") as f:
@@ -421,7 +423,7 @@ def test_all_six_backends_bit_exact_equivalence(tmp_path):
       "rust_compiled",
       "cpp_standalone",
   ):
-    r = _run_backend_subprocess(backend, bin_path)
+    r = _run_backend_subprocess(backend, bin_path, core_name)
     assert r["poweroff"] is True, f"{backend} did not power off: {r}"
     assert r["exit_code"] == 0, f"{backend} non-zero exit: {r}"
     assert r["uart_output"] == "S-BOOT\nIRQ-OK\nU-OK\n", f"{backend} bad UART: {r}"
@@ -436,7 +438,7 @@ def test_all_six_backends_bit_exact_equivalence(tmp_path):
     assert r["uart_output"] == ref["uart_output"]
 
 
-def test_stop_on_text_and_stdin_after_parity(tmp_path):
+def test_stop_on_text_and_stdin_after_parity(tmp_path, core_name):
   """Regression test: verify `stdin_after` and `stop_on_text` produce identical
   cycle counts and UART output across native Python and `cpp_standalone`."""
   blob = build_micro_os_binary()
@@ -457,6 +459,7 @@ import json
 from rv64gc_linux.sim import run_simulation
 res = run_simulation(
     backend={backend!r},
+    core={core_name!r},
     bios_path={bin_path!r},
     dram_size=4 * 1024 * 1024,
     mtime_div=4,
