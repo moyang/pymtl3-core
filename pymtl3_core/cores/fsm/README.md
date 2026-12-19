@@ -104,9 +104,36 @@ python scripts/run_benchmarks.py --cores fsm
 
 ---
 
+## Line Trace Example (ECE 4750 Style)
+
+`FsmProc.line_trace()` prints fixed-width `[(ST)PC|disasm]` rows showing the
+2-character FSM state tag (`(FC)` fetch check, `(FW)` fetch wait, `(EX)`
+execute, `(LX)` LSU translate, `(MW)` memory wait), 8-hex PC, and disassembled
+RV64GC instruction (`#` = waiting/stalled):
+
+```text
+cyc  mngr2proc        > [(ST)PC      |disasm                ] > proc2mngr
+---- ----------------   -------------------------------------   ----------------
+ 82: .                > [(FW)00000210|#                     ] >                 
+ 83: .                > [(EX)00000210|ld x5, 0(x1)          ] >                 
+ 84: .                > [(LX)00000210|ld x5, 0(x1)          ] >                 
+ 85: .                > [(MW)00000210|#                     ] >                 
+ ...
+ 91: .                > [(FC)00000214|                      ] >                 
+ 92: .                > [(EX)00000214|add x6, x5, x2        ] >                 
+...
+132: .                > [(EX)00000234|csrw proc2mngr, x11   ] > 00000000000000c3
+```
+
+See the [Line Tracing Guide](../../../docs/line_tracing.md) for the full
+side-by-side comparison and legend.
+
+---
+
 ## Further Reading
 
 - [Top-Level Project README](../../../README.md)
+- [Line Tracing Guide](../../../docs/line_tracing.md)
 - [Architecture Specification](../../../docs/architecture.md)
 - [Benchmark Report](../../../docs/benchmarks.md)
 - [Verification Report](../../../docs/verification.md)

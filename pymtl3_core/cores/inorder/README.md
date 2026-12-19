@@ -131,9 +131,40 @@ python scripts/run_benchmarks.py --cores in-order
 
 ---
 
+## Line Trace Example (ECE 4750 5-Stage `[F|D|X|M|W]`)
+
+`InOrderProc.line_trace()` follows the classic Cornell ECE 4750 Lab 2 format
+(`F`: 8-hex PC, `D`: full RV64GC disassembly, `X`/`M`/`W`: 4-char tiny
+mnemonics; `#` = stall, `~` = branch/trap squash):
+
+```text
+cyc  mngr2proc        > [F       |D                     |X   |M   |W   ] > proc2mngr
+---- ----------------   ------------------------------------------------   ----------------
+ 58: .                > [~       |~                     |bne |    |    ] >                 
+ 59: .                > [00000210|                      |    |bne |    ] >                 
+ 60: .                > [00000214|ld x5, 0(x1)          |    |    |bne ] >                 
+ 61: .                > [#       |#                     |ld  |    |    ] >                 
+ 62: .                > [00000218|add x6, x5, x2        |    |ld  |    ] >                 
+ 63: .                > [#       |#                     |#   |    |#   ] >                 
+ ...                                 (6-cycle load wait stalls pipeline)
+ 68: .                > [0000021c|addi x7, x2, 1        |add |    |ld  ] >                 
+ 69: .                > [00000220|addi x8, x2, 2        |addi|add |    ] >                 
+ 70: .                > [00000224|mul x9, x7, x8        |addi|addi|add ] >                 
+ 71: .                > [00000228|add x10, x9, x7       |mul |addi|addi] >                 
+ 72: .                > [0000022c|add x11, x6, x10      |add |mul |addi] >                 
+...
+ 78: .                > [#       |csrw proc2mngr, x11   |    |    |    ] > 00000000000000c3
+```
+
+See the [Line Tracing Guide](../../../docs/line_tracing.md) for the full
+side-by-side comparison and legend.
+
+---
+
 ## Further Reading
 
 - [Top-Level Project README](../../../README.md)
+- [Line Tracing Guide](../../../docs/line_tracing.md)
 - [Architecture Specification](../../../docs/architecture.md)
 - [Benchmark Report](../../../docs/benchmarks.md)
 - [Verification Report](../../../docs/verification.md)

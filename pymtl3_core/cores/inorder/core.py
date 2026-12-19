@@ -38,6 +38,7 @@ from pymtl3 import *
 from pymtl3.stdlib.mem import MemMsgType, mk_mem_msg
 from pymtl3.stdlib.stream.ifcs import MasterIfcRTL, RecvIfcRTL, SendIfcRTL
 
+from ...isa.disasm import disassemble_inst, disassemble_inst_tiny
 from ...rtl.alu_mul_div import AluMulDivRTL
 from ...rtl.defs import (
     ALU_ADD,
@@ -2958,12 +2959,60 @@ class InOrderRV64GCCoreRTL(Component):
             s.arch_pc  <<= tpc
             s.fetch_pc <<= tpc
 
-  def line_trace(s):
-    return (
-        f"IF:{int(s.fetch_pc):08x} "
-        f"ID:{int(s.if_id_valid)}:{int(s.if_id_pc):08x} "
-        f"EX:{int(s.id_ex_valid)}:{int(s.id_ex_pc):08x} "
-        f"MM:{int(s.ex_mem_valid)}:{int(s.ex_mem_pc):08x} "
-        f"WB:{int(s.mem_wb_valid)}:{int(s.mem_wb_pc):08x} "
-        f"c={int(s.commit_inst)}"
+  def line_trace( s ):
+    flush_wb = bool( int( s.wb_trap ) or int( s.take_irq ) )
+    flush_ex = bool( flush_wb or int( s.ex_mispred ) )
+    mngr_blk = bool(
+      int( s.id_exec_serial ) and (
+        ( int( s.mngr2proc.rdy ) and not int( s.mngr2proc.val ) ) or
+        ( int( s.proc2mngr.val ) and not int( s.proc2mngr.rdy ) )
+      )
     )
+
+    # F stage (8 chars)
+    if flush_ex:
+      f_s = "~".ljust( 8 )
+    elif int( s.if_stall ) or int( s.if_wait_imem ):
+      f_s = "#".ljust( 8 )
+    else:
+      f_s = f"{int( s.fetch_pc ):08x}"
+
+    # D stage (22 chars: full disassembly)
+    if not int( s.if_id_valid ):
+      d_s = " ".ljust( 22 )
+    elif flush_ex:
+      d_s = "~".ljust( 22 )
+    elif ( int( s.id_stall ) and not int( s.id_exec_serial ) ) or mngr_blk:
+      d_s = "#".ljust( 22 )
+    else:
+      d_s = disassemble_inst( int( s.if_id_raw ) )[ :22 ].ljust( 22 )
+
+    # X stage (4 chars: tiny mnemonic)
+    if not int( s.id_ex_valid ):
+      x_s = "    "
+    elif flush_wb:
+      x_s = "~   "
+    elif int( s.ex_stall ):
+      x_s = "#   "
+    else:
+      x_s = disassemble_inst_tiny( int( s.id_ex_raw ) )
+
+    # M stage (4 chars: tiny mnemonic)
+    if not int( s.ex_mem_valid ):
+      m_s = "    "
+    elif flush_wb:
+      m_s = "~   "
+    elif int( s.mem_stall ):
+      m_s = "#   "
+    else:
+      m_s = disassemble_inst_tiny( int( s.ex_mem_raw ) )
+
+    # W stage (4 chars: tiny mnemonic)
+    if not int( s.mem_wb_valid ):
+      w_s = "    "
+    elif int( s.wb_stall ):
+      w_s = "#   "
+    else:
+      w_s = disassemble_inst_tiny( int( s.mem_wb_raw ) )
+
+    return f"[{f_s}|{d_s}|{x_s}|{m_s}|{w_s}]"

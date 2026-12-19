@@ -185,9 +185,49 @@ python scripts/run_benchmarks.py --cores ooo
 
 ---
 
+## Line Trace Example (ECE 4750 IO2L Superscalar)
+
+`OooProc.line_trace()` uses a fixed-width, label-free ECE 4750 IO2L layout
+(`[F|D (dispatch)|X: ALU (W-wide)|M|F|ROB (head->tail)|C (commit)]`), where
+the 16-slot ROB strip shows `.` for pending in-flight instructions and `*`
+for instructions completed out-of-order (`#` = stall/busy, `~` = squash):
+
+```text
+cyc  mngr2proc        > [F       |D (dispatch)            |X: ALU (5-wide)        |M   |F   |ROB (head->tail)|C (commit)              ] > proc2mngr
+---- ----------------   ----------------------------------------------------------------------------------------------------------------   ----------------
+ 57: .                > [~       |~                       |bne                     |    |    |.               |                        ] >                 
+ 58: .                > [00000210|                        |                        |    |    |*               |bne                     ] >                 
+ 59: .                > [00000224|ld   add  addi addi mul |                        |    |    |                |                        ] >                 
+ 60: .                > [00000238|add  add  addi bne      |addi addi               |ld  |    |.....           |                        ] >                 
+ 61: .                > [#       |#                       |mul  addi               |#   |    |..**.....       |                        ] >                 
+ 62: .                > [#       |#                       |add  bne                |#   |    |..***..*.       |                        ] >                 
+ 63: .                > [#       |#                       |                        |#   |    |..****.**       |                        ] >                 
+ ...                                 (6 younger ops complete OOO behind the 6-cycle load)
+ 66: .                > [#       |#                       |                        |ld* |    |..****.**       |                        ] >                 
+ 67: .                > [#       |#                       |add                     |    |    |*.****.**       |ld                      ] >                 
+ 68: .                > [#       |#                       |add                     |    |    |*****.**        |add  addi addi mul  add ] >                 
+ 69: .                > [#       |#                       |                        |    |    |***             |add  addi bne           ] >                 
+ 70: .                > [00000238|csrw                    |                        |    |    |                |csrw                    ] > 00000000000000c3
+```
+
+Key OOO events visible directly in the trace:
+- **c57:** Branch misprediction squash (`~` in `F`/`D`).
+- **c59–c60:** 5-wide superscalar dispatch from the multi-line L1 I-Cache.
+- **c60–c66:** Independent ALU ops (`addi`, `addi`, `mul`, `addi`, `add`, `bne`)
+  overtake the 6-cycle `ld` out-of-order (`.....` → `..**.....` → `..****.**`).
+- **c67–c69:** Once `ld*` returns, `add` wakes up and **5 instructions retire in
+  a single cycle** (`c68`: `add addi addi mul add`).
+
+See the [Line Tracing Guide](../../../docs/line_tracing.md) for the full
+side-by-side comparison across all three cores and an iterative `fdiv.d`
+overlap + eager partial squash trace.
+
+---
+
 ## Further Reading
 
 - [Top-Level Project README](../../../README.md)
+- [Line Tracing Guide](../../../docs/line_tracing.md)
 - [Architecture Specification](../../../docs/architecture.md)
 - [Benchmark Report](../../../docs/benchmarks.md)
 - [Verification Report](../../../docs/verification.md)

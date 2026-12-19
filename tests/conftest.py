@@ -27,6 +27,23 @@ def pytest_addoption(parser):
       default="all",
       help="Registered CPU core to test ('all' or a registered name such as 'fsm').",
   )
+  parser.addoption(
+      "--linetrace",
+      action="store_true",
+      default=False,
+      help="Enable ECE 4750 cycle-by-cycle line tracing in ProcTestHarness.",
+  )
+
+
+@pytest.fixture
+def cmdline_opts(cmdline_opts, request):
+  """Extend PyMTL3's `cmdline_opts` with `linetrace` on `-s` or `--linetrace`."""
+  opts = dict(cmdline_opts)
+  opts["linetrace"] = bool(
+      request.config.getoption("--linetrace")
+      or request.config.option.capture == "no"
+  )
+  return opts
 
 
 def pytest_generate_tests(metafunc):

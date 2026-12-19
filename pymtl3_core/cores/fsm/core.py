@@ -37,6 +37,7 @@ from pymtl3.stdlib.mem import MemMsgType, mk_mem_msg
 from pymtl3.stdlib.stream.ifcs import MasterIfcRTL, RecvIfcRTL, SendIfcRTL
 
 from ...rtl.alu_mul_div import AluMulDivRTL
+from ...isa.disasm import disassemble_inst
 from ...rtl.defs import (
     ALU_ADD,
     ALU_ADDW,
@@ -2121,11 +2122,39 @@ class FsmRV64GCCoreRTL(Component):
 
           s.state <<= b5(ST_FETCH_CHECK)
 
-  def line_trace(s):
-    return (
-        f"st={int(s.state):2d} priv={int(s.priv)} pc={int(s.pc):016x} "
-        f"inst={int(s.dec_inst):08x} c={int(s.commit_inst)}"
+  def line_trace( s ):
+    st = int( s.state )
+    tags = {
+      ST_FETCH_CHECK    : "FC", ST_FETCH_REQ      : "FR",
+      ST_FETCH_WAIT     : "FW", ST_FETCH_HI_XLATE : "HX",
+      ST_FETCH_HI_REQ   : "HR", ST_FETCH_HI_WAIT  : "HW",
+      ST_PTW_REQ        : "PR", ST_PTW_WAIT       : "PW",
+      ST_EXEC           : "EX", ST_LSU_XLATE      : "LX",
+      ST_MEM_REQ        : "MR", ST_MEM_WAIT       : "MW",
+      ST_AMO_WR_REQ     : "AR", ST_AMO_WR_WAIT    : "AW",
+      ST_FPU_WAIT       : "FP", ST_WFI            : "WF",
+    }
+    tag = tags.get( st, "??" )
+    pc_s = f"{int( s.pc ):08x}"
+    wait_sts = (
+      ST_FETCH_WAIT, ST_FETCH_HI_WAIT, ST_PTW_WAIT,
+      ST_MEM_WAIT, ST_AMO_WR_WAIT, ST_FPU_WAIT, ST_WFI,
     )
+    fetch_sts = (
+      ST_FETCH_CHECK, ST_FETCH_REQ, ST_FETCH_HI_XLATE,
+      ST_FETCH_HI_REQ, ST_PTW_REQ,
+    )
+    mngr_blk = (
+      ( int( s.mngr2proc.rdy ) and not int( s.mngr2proc.val ) ) or
+      ( int( s.proc2mngr.val ) and not int( s.proc2mngr.rdy ) )
+    )
+    if st in wait_sts or ( st == ST_EXEC and mngr_blk ):
+      inst_s = "#".ljust( 22 )
+    elif st in fetch_sts:
+      inst_s = " ".ljust( 22 )
+    else:
+      inst_s = disassemble_inst( int( s.dec_inst ) )[ :22 ].ljust( 22 )
+    return f"[({tag}){pc_s}|{inst_s}]"
 
 
 # Backward-compatible alias for the default reference core

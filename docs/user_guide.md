@@ -127,10 +127,14 @@ pytest -v tests/test_ooo_microarch.py
 
 # Include the opt-in full BusyBox userspace + poweroff tests (~10 min across all 3 cores)
 RUN_FULL_LINUX_BOOT=1 pytest -v tests/test_linux_boot.py
+
+# Inspect ECE 4750 / Batten-style cycle-by-cycle line traces on any core
+pytest tests/test_batten_proc_suite.py -k "TestOooProc and test_csr and basic" -s
 ```
 
 See [Verification Report](verification.md) for the complete module-by-module
-test matrix.
+test matrix and [Line Tracing Guide](line_tracing.md) for ECE 4750 line-trace
+examples across `fsm`, `in-order`, and `ooo`.
 
 ---
 

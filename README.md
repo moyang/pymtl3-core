@@ -262,10 +262,11 @@ pymtl3-core/
 ## Documentation Index
 
 - **Per-Core Documentation**:
-  - [`fsm` Core README](rv64gc_linux/cores/fsm/README.md) — 16-state multi-cycle FSM reference core
-  - [`in-order` Core README](rv64gc_linux/cores/inorder/README.md) — 5-stage pipelined in-order core (forwarding, BPU, store-snooped L1 I-Cache)
-  - [`ooo` Core README](rv64gc_linux/cores/ooo/README.md) — Configurable `W`-wide (default 5-wide) superscalar out-of-order core
+  - [`fsm` Core README](pymtl3_core/cores/fsm/README.md) — 16-state multi-cycle FSM reference core
+  - [`in-order` Core README](pymtl3_core/cores/inorder/README.md) — 5-stage pipelined in-order core (forwarding, BPU, store-snooped L1 I-Cache)
+  - [`ooo` Core README](pymtl3_core/cores/ooo/README.md) — Configurable `W`-wide (default 5-wide) superscalar out-of-order core
 - **Platform & Engineering Documentation**:
+  - [Line Tracing Guide](docs/line_tracing.md) — ECE 4750 / Batten-style fixed-width line traces comparing `fsm`, `in-order`, and `ooo` (including out-of-order issue, ROB completion strips, partial misprediction squash, and 5-wide commit)
   - [Architecture Specification](docs/architecture.md) — ISA coverage, pluggable core contract, side-by-side core design, Sv39 MMU/TLB, QEMU `virt` SoC, and multi-backend translation
   - [Benchmark Report](docs/benchmarks.md) — Bare-metal RV64GC performance (Dhrystone, CoreMark-algorithm, MatMul, Quicksort, DAXPY, ILP-ALU), Linux 7.3 boot comparison, and 6-backend simulation speed analysis
   - [User Guide & Core Plug-In Handbook](docs/user_guide.md) — Prerequisites, setup, fetching images, testing, booting Linux on all 6 backends, benchmarking, and plugging in new Central Processing Unit (CPU) cores

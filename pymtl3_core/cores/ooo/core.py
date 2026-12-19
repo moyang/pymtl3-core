@@ -51,6 +51,7 @@ from pymtl3 import *
 from pymtl3.stdlib.mem import MemMsgType, mk_mem_msg
 from pymtl3.stdlib.stream.ifcs import MasterIfcRTL, RecvIfcRTL, SendIfcRTL
 
+from ...isa.disasm import disassemble_inst_tiny
 from ...rtl.alu_mul_div import AluMulDivRTL
 from ...rtl.defs import (
     ALU_ADD,
@@ -3840,9 +3841,105 @@ class OooRV64GCCoreRTL(Component):
             s.arch_pc  <<= tpc
             s.fetch_pc <<= tpc
 
-  def line_trace(s):
-    return (
-        f"W={s.width} IF:{int(s.fetch_pc):08x} F2D:{int(s.f2d_cnt)} "
-        f"ROB:{int(s.rob_head):02d}/{int(s.rob_cnt):02d} SQ:{int(s.sq_cnt)} "
-        f"pc={int(s.arch_pc):08x} c={int(s.commit_inst)}"
+  def line_trace( s ):
+    w       = s.width
+    slot_w  = w * 5 - 1
+    misp    = bool( int( s.br_mispred ) )
+    trap    = bool( int( s.commit_trap ) or int( s.take_irq ) )
+    f2d_n   = int( s.f2d_cnt )
+    ser     = bool( int( s.exec_serial ) )
+    ser0    = bool( int( s.dec_is_serial[ 0 ] ) )
+    ser_blk = bool(
+      ser and (
+        ( int( s.mngr2proc.rdy ) and not int( s.mngr2proc.val ) ) or
+        ( int( s.proc2mngr.val ) and not int( s.proc2mngr.rdy ) )
+      )
     )
+    d_stall = bool( f2d_n > 0 and ( ( ser0 and not ser ) or ser_blk ) )
+
+    # F stage (8 chars)
+    if misp or trap:
+      f_s = "~".ljust( 8 )
+    elif int( s.if_wait_imem ) or d_stall:
+      f_s = "#".ljust( 8 )
+    else:
+      f_s = f"{int( s.fetch_pc ):08x}"
+
+    # D stage (W-wide dispatch)
+    if misp or trap:
+      d_s = "~".ljust( slot_w )
+    elif f2d_n == 0:
+      d_s = " ".ljust( slot_w )
+    elif d_stall:
+      d_s = "#".ljust( slot_w )
+    elif ser:
+      d_s = disassemble_inst_tiny( int( s.f2d_raw[ 0 ] ) ).ljust( slot_w )
+    else:
+      d_toks = []
+      for i in range( min( f2d_n, w ) ):
+        if int( s.dec_is_serial[ i ] ):
+          break
+        d_toks.append( disassemble_inst_tiny( int( s.f2d_raw[ i ] ) ) )
+      d_s = ( " ".join( d_toks ) if d_toks else "#" ).ljust( slot_w )
+
+    # X: ALU issue lanes (W-wide)
+    alu_toks = []
+    for lane in range( w ):
+      if int( s.sel_alu_v[ lane ] ):
+        qi  = int( s.sel_alu_iq[ lane ] )
+        rid = int( s.iq_rob[ qi ] )
+        alu_toks.append( disassemble_inst_tiny( int( s.rob_raw[ rid ] ) ) )
+      else:
+        alu_toks.append( "    " )
+    alu_s = " ".join( alu_toks )
+
+    # X: MEM pipe (4 chars)
+    dm_own = int( s.dmem_owner )
+    if int( s.sel_mem_v ):
+      rid = int( s.iq_rob[ int( s.sel_mem_iq ) ] )
+      m_s = disassemble_inst_tiny( int( s.rob_raw[ rid ] ) )
+    elif int( s.dmem.resp.val ):
+      m_s = "st* " if dm_own == DM_COMMIT_ST else "ld* "
+    elif dm_own != DM_NONE or int( s.head_state ) != HEAD_IDLE:
+      m_s = "#   "
+    else:
+      m_s = "    "
+
+    # X: FPU pipe (4 chars)
+    if int( s.sel_fpu_v ):
+      rid = int( s.iq_rob[ int( s.sel_fpu_iq ) ] )
+      fp_s = disassemble_inst_tiny( int( s.rob_raw[ rid ] ) )
+    elif int( s.fpu_busy_ooo ) and int( s.fpu.resp_val ):
+      fp_s = "fp* "
+    elif int( s.fpu_busy_ooo ):
+      fp_s = "#   "
+    else:
+      fp_s = "    "
+
+    # ROB occupancy strip (16 chars, head -> tail; '.' pending, '*' done)
+    head = int( s.rob_head )
+    cnt  = int( s.rob_cnt )
+    rob_chars = [
+      "*" if int( s.rob_done[ ( head + k ) & 31 ] ) else "."
+      for k in range( min( cnt, 16 ) )
+    ]
+    if cnt > 16:
+      rob_chars[ -1 ] = "+"
+    rob_s = "".join( rob_chars ).ljust( 16 )
+
+    # C stage (W-wide in-order commit)
+    ccnt = int( s.commit_cnt )
+    if trap:
+      c_s = "~".ljust( slot_w )
+    elif ser and not ser_blk:
+      c_s = disassemble_inst_tiny( int( s.f2d_raw[ 0 ] ) ).ljust( slot_w )
+    elif ccnt > 0:
+      c_toks = [
+        disassemble_inst_tiny( int( s.rob_raw[ ( head + k ) & 31 ] ) )
+        for k in range( min( ccnt, w ) )
+      ]
+      c_s = " ".join( c_toks ).ljust( slot_w )
+    else:
+      c_s = " ".ljust( slot_w )
+
+    return f"[{f_s}|{d_s}|{alu_s}|{m_s}|{fp_s}|{rob_s}|{c_s}]"
