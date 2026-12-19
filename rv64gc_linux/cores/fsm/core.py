@@ -1,41 +1,40 @@
 """
 ========================================================================
-core.py
+rv64gc_linux/cores/fsm/core.py
 ========================================================================
-Pure PyMTL3 RTL Linux-capable RISC-V RV64GC processor core
+Reference non-pipelined, single-issue, in-order multi-cycle FSM
+Linux-capable PyMTL3 RTL RISC-V RV64GC processor core
 (RV64IMAFDC + Zicsr + Zifencei + RISC-V Privileged v1.12 M/S/U + Sv39).
 
-Microarchitecture (Berkeley Rocket-inspired in-order RV64GC):
-  - Single-issue in-order FSM with 8-byte physical instruction fetch
-    buffer (`ibuf`) supporting compressed 16-bit RVC instructions and
-    page-boundary-straddling 32-bit instructions.
-  - Full RV64I + RV64M (`AluMulDivRTL`), RV64C (`RvcDecompressorRTL`),
-    IEEE-754 RV64FD (`FpuRTL` with lazy `mstatus.FS` trapping & Dirty
-    tracking), and RV64A (`LR.W/D`, `SC.W/D`, all `AMO*.W/D` via
-    internal read-modify-write and reservation tracking).
+Microarchitecture (non-pipelined multi-cycle FSM reference core):
+  - Single-issue in-order 16-state FSM with 8-byte physical instruction
+    fetch buffer (`ibuf`) supporting compressed 16-bit RVC instructions
+    and page-boundary-straddling 32-bit instructions.
+  - Reuses shared subunits from `rv64gc_linux.rtl`: `AluMulDivRTL`
+    (RV64IM), `RvcDecompressorRTL` (RV64C), `FpuRTL` (IEEE-754 RV64FD
+    with lazy `mstatus.FS` trapping & Dirty tracking), and `Sv39TlbRTL`
+    (64-entry 4 KiB + 4-entry 2 MiB / 1 GiB superpage TLB).
   - Full RISC-V Privileged Architecture v1.12: Machine (M), Supervisor
     (S), and User (U) privilege modes, `medeleg`/`mideleg` trap
     delegation, Direct & Vectored `mtvec`/`stvec`, `MRET`/`SRET`/`WFI`/
     `SFENCE.VMA`, PMP CSRs, hardware counters (`mcycle`/`minstret`/
     `time` gated by `mcounteren`/`scounteren`), and strict CSR
     privilege/read-only/WARL enforcement.
-  - Hardware 3-level Sv39 Memory Management Unit (MMU) with unified
-    64-entry 4 KiB + 4-entry superpage (2 MiB / 1 GiB) RTL TLB
-    (`Sv39TlbRTL`) and hardware Page Table Walker (PTW).
-  - Hardware misaligned load/store decomposition across byte/page
-    boundaries with precise page-fault reporting.
+  - Hardware 3-level Sv39 Memory Management Unit (MMU) Page Table Walker
+    (PTW) and hardware misaligned load/store byte decomposition across
+    page boundaries.
 
-Compiles with zero Python fallback blocks (`python_blocks == 0`) under
-`pymtl3.passes.sim_cpp.CppCompiledPassGroup` and
-`pymtl3.passes.sim_rust.RustCompiledPassGroup`, and runs natively under
-`pymtl3.DefaultPassGroup`.
+Implements the standard RV64GC core port interface contract defined in
+`rv64gc_linux.cores.interface`, compiles with zero Python fallback
+blocks (`python_blocks == 0`) under both `CppCompiledPassGroup` and
+`RustCompiledPassGroup`, and runs natively under `DefaultPassGroup`.
 """
 
 from pymtl3 import *
 from pymtl3.stdlib.mem import MemMasterIfcRTL, MemMsgType, mk_mem_msg
 
-from .alu_mul_div import AluMulDivRTL
-from .defs import (
+from ...rtl.alu_mul_div import AluMulDivRTL
+from ...rtl.defs import (
     ALU_ADD,
     ALU_ADDW,
     ALU_AND,
@@ -211,9 +210,9 @@ from .defs import (
     SSTATUS_RD_MASK,
     SSTATUS_WR_MASK,
 )
-from .fpu import FpuRTL
-from .rvc_decompressor import RvcDecompressorRTL
-from .tlb import Sv39TlbRTL
+from ...rtl.fpu import FpuRTL
+from ...rtl.rvc_decompressor import RvcDecompressorRTL
+from ...rtl.tlb import Sv39TlbRTL
 
 # ------------------------------------------------------------------------
 # Core FSM States (5-bit)
@@ -236,8 +235,8 @@ ST_FPU_WAIT       = 14
 ST_WFI            = 15
 
 
-class RV64GCLinuxCoreRTL(Component):
-  """Linux-capable PyMTL3 RTL RISC-V RV64GC (M/S/U + Sv39) processor core."""
+class FsmRV64GCCoreRTL(Component):
+  """Reference non-pipelined multi-cycle FSM RV64GC (M/S/U + Sv39) core."""
 
   def construct(s, default_reset_pc=0x00001000):
     s.default_reset_pc = default_reset_pc
@@ -245,7 +244,7 @@ class RV64GCLinuxCoreRTL(Component):
     req_cls, resp_cls = mk_mem_msg(8, 64, 64)
 
     # ------------------------------------------------------------------
-    # Top-level Ports
+    # Top-level Ports (Standard RV64GC Core Interface Contract)
     # ------------------------------------------------------------------
     s.imem             = MemMasterIfcRTL(req_cls, resp_cls)
     s.dmem             = MemMasterIfcRTL(req_cls, resp_cls)
@@ -260,7 +259,10 @@ class RV64GCLinuxCoreRTL(Component):
     s.commit_inst      = OutPort(Bits1)
     s.commit_pc        = OutPort(Bits64)
     s.commit_inst_bits = OutPort(Bits32)
+    s.pc_out           = OutPort(Bits64)
     s.priv_out         = OutPort(Bits2)
+    s.minstret_out     = OutPort(Bits64)
+    s.mcycle_out       = OutPort(Bits64)
     s.halted           = OutPort(Bits1)
 
     # ------------------------------------------------------------------
@@ -1138,11 +1140,14 @@ class RV64GCLinuxCoreRTL(Component):
           s.tlb_refill_ppn   @= p_ppn
           s.tlb_refill_flags @= pte[0:8]
 
-      # Status & trace outputs
+      # Status & trace outputs (standard core observability contract)
       s.commit_inst      @= s.commit_r
       s.commit_pc        @= s.commit_pc_r
       s.commit_inst_bits @= s.commit_inst_r
+      s.pc_out           @= s.pc
       s.priv_out         @= s.priv
+      s.minstret_out     @= s.csr_minstret
+      s.mcycle_out       @= s.csr_mcycle
       s.halted           @= b1(0)
 
     # ------------------------------------------------------------------
@@ -2072,3 +2077,7 @@ class RV64GCLinuxCoreRTL(Component):
         f"st={int(s.state):2d} priv={int(s.priv)} pc={int(s.pc):016x} "
         f"inst={int(s.dec_inst):08x} c={int(s.commit_inst)}"
     )
+
+
+# Backward-compatible alias for the default reference core
+RV64GCLinuxCoreRTL = FsmRV64GCCoreRTL
