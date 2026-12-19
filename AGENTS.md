@@ -149,18 +149,30 @@ Follow the Cornell/PyMTL3 RTL style consistently across all hardware modules in
 
 ## 6. Git Workflow & Commit Hygiene
 
-1. **Check Local & Remote History First**: Before starting work on an
-   existing repository, inspect `git status`, `git fetch --all`, and
-   `git log --all --oneline` across both configured remotes (`origin`:
-   `git@github.com:moyang/pymtl3-core.git`, and `upstream`:
-   `git@github.com:pymtl/pymtl3-core.git`).
+1. **Check Local & Remote History Before Editing AND Before Pushing**:
+   - Before starting work AND again immediately before pushing, run
+     `git status`, `git fetch --all`, and inspect remote commits across **both**
+     configured remotes (`origin`: `git@github.com:moyang/pymtl3-core.git`, and
+     `upstream`: `git@github.com:pymtl/pymtl3-core.git`):
+     ```bash
+     git fetch --all
+     git log --oneline HEAD..origin/main
+     git log --oneline HEAD..upstream/main
+     ```
+   - If collaborators have pushed new commits to either remote, integrate them
+     cleanly (rebase or merge) and re-run the test suite before pushing. Never
+     force-push over collaborator commits.
 2. **Small, Focused, Logically Coherent Commits**: Divide work into clean,
    atomic commits (e.g., scaffolding, RTL subunits, core RTL, SoC
    peripherals, simulation/export runners, tests, documentation) with clear,
    descriptive commit messages explaining *what* changed and *why*.
 3. **Never Commit Generated Artifacts**: Build outputs (`build/`, `images/`,
    `*.so`, `*.o`, `__pycache__/`, `.pytest_cache/`) must stay gitignored.
-4. **Review Before Push & Keep Remotes Synchronized**: Pass both an independent
-   code review and a documentation review, resolve findings, re-run the test
-   suite, and keep both `origin` (`moyang/pymtl3-core`) and `upstream`
-   (`pymtl/pymtl3-core`) synchronized on push.
+4. **Review Before Push & Always Keep Both GitHub Remotes Synchronized**:
+   - Pass both an independent code review and a documentation review, resolve
+     findings, and re-run the test suite.
+   - Always push synchronized commits to **both** remotes so personal and
+     organization repositories stay identical:
+     ```bash
+     git push origin main && git push upstream main
+     ```
