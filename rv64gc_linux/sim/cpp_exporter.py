@@ -29,12 +29,19 @@ from pymtl3.passes.sim.WrapGreenletPass import WrapGreenletPass
 from pymtl3.passes.tracing.CLLineTracePass import CLLineTracePass
 from pymtl3.passes.tracing.LineTraceParamPass import LineTraceParamPass
 
-from ..rtl.core import RV64GCLinuxCoreRTL
+from ..cores import (
+    DEFAULT_CORE,
+    EXPORTED_SCALAR_SIGNALS,
+    create_core,
+    get_core_spec,
+    validate_core_interface,
+)
 
 
 @dataclass
 class ExportedCoreResult:
-  """Metadata returned after translating `RV64GCLinuxCoreRTL` to C++17."""
+  """Metadata returned after translating a registered RV64GC core to C++17."""
+  core: str
   header_path: str
   source_path: str
   ports_header_path: str
@@ -296,7 +303,7 @@ inline void bits_zero_next(CppBitsObject* b) noexcept {
 
 
 def _register_core_ports(top, builder, CppBitsCls) -> Dict[str, int]:
-  """Intern all top-level ports and debug registers of `RV64GCLinuxCoreRTL`."""
+  """Intern all standard top-level interface ports of a registered RV64GC core."""
   slots: Dict[str, int] = {}
 
   def intern_leaf(key: str, obj: Any) -> None:
@@ -306,12 +313,7 @@ def _register_core_ports(top, builder, CppBitsCls) -> Dict[str, int]:
       for fname in obj.__bitstruct_fields__:
         intern_leaf(f"{key}__{fname}", getattr(obj, fname))
 
-  for name in (
-      "clk", "reset", "core_id", "reset_pc", "mtime",
-      "meip", "seip", "mtip", "msip",
-      "commit_inst", "commit_pc", "commit_inst_bits", "priv_out", "halted",
-      "pc", "csr_minstret", "csr_mcycle",
-  ):
+  for name in EXPORTED_SCALAR_SIGNALS:
     if hasattr(top, name):
       intern_leaf(name, getattr(top, name))
 
@@ -376,8 +378,8 @@ def _emit_ports_header(port_slots: Dict[str, int]) -> str:
   return "\n".join(lines)
 
 
-def export_core_to_cpp(out_dir: str) -> ExportedCoreResult:
-  """Translate `RV64GCLinuxCoreRTL` to standalone C++17 in *out_dir*.
+def export_core_to_cpp(out_dir: str, core: str = DEFAULT_CORE) -> ExportedCoreResult:
+  """Translate registered RV64GC *core* to standalone C++17 in *out_dir*.
 
   Requires `PYMTL_CPP_BITS=1` to be set before importing `pymtl3`.
   """
@@ -386,6 +388,8 @@ def export_core_to_cpp(out_dir: str) -> ExportedCoreResult:
         "PYMTL_CPP_BITS=1 must be set in the environment before importing "
         "pymtl3 to run sim_cpp standalone export."
     )
+
+  spec = get_core_spec(core)
 
   from pymtl3.datatypes import Bits
   from pymtl3.datatypes._cpp_ext import load_cpp_ext
@@ -404,8 +408,9 @@ def export_core_to_cpp(out_dir: str) -> ExportedCoreResult:
   cpp_ext = load_cpp_ext()
   CppBitsCls = cpp_ext.Bits
 
-  top = RV64GCLinuxCoreRTL()
+  top = create_core(spec.name)
   top.elaborate()
+  validate_core_interface(top)
 
   LineTraceParamPass()(top)
   CppGenDAGPass()(top)
@@ -773,6 +778,7 @@ def export_core_to_cpp(out_dir: str) -> ExportedCoreResult:
       f.write(_emit_ports_header(port_slots))
 
     return ExportedCoreResult(
+        core=spec.name,
         header_path=header_path,
         source_path=source_path,
         ports_header_path=ports_path,
@@ -785,21 +791,31 @@ def export_core_to_cpp(out_dir: str) -> ExportedCoreResult:
     top.unlock_simulation()
 
 
-def _source_fingerprint() -> str:
-  """Compute a SHA-256 fingerprint of all RTL + C++ SoC sources for caching."""
+def _source_fingerprint(core: str = DEFAULT_CORE) -> str:
+  """Compute a SHA-256 fingerprint of shared RTL, *core* sources, and C++ SoC."""
+  spec = get_core_spec(core)
   pkg_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-  files = [
-      os.path.join(pkg_root, "rtl", "defs.py"),
-      os.path.join(pkg_root, "rtl", "alu_mul_div.py"),
-      os.path.join(pkg_root, "rtl", "rvc_decompressor.py"),
-      os.path.join(pkg_root, "rtl", "fpu.py"),
-      os.path.join(pkg_root, "rtl", "tlb.py"),
-      os.path.join(pkg_root, "rtl", "core.py"),
+  files: List[str] = []
+
+  # All shared RTL subunit sources under rv64gc_linux/rtl/
+  rtl_dir = os.path.join(pkg_root, "rtl")
+  for root, _dirs, fnames in os.walk(rtl_dir):
+    for fn in sorted(fnames):
+      if fn.endswith(".py"):
+        files.append(os.path.join(root, fn))
+
+  # Selected core implementation sources + core interface/registry
+  files.extend(spec.source_files())
+  files.extend([
+      os.path.join(pkg_root, "cores", "interface.py"),
+      os.path.join(pkg_root, "cores", "registry.py"),
       os.path.join(pkg_root, "sim", "cpp_exporter.py"),
       os.path.join(pkg_root, "sim", "cpp_soc", "soc_main.cc"),
-  ]
+  ])
+
   h = hashlib.sha256()
-  for path in files:
+  h.update(f"core={spec.name}\n".encode("utf-8"))
+  for path in sorted(set(files)):
     h.update(path.encode("utf-8"))
     with open(path, "rb") as f:
       h.update(f.read())
@@ -817,21 +833,25 @@ def _source_fingerprint() -> str:
 
 
 def build_standalone_cpp_binary(
+    core: str = DEFAULT_CORE,
     build_dir: Optional[str] = None,
     force_rebuild: bool = False,
 ) -> str:
-  """Translate `RV64GCLinuxCoreRTL` via `sim_cpp` and build `rv64gc_linux_sim`.
+  """Translate registered *core* via `sim_cpp` and build `rv64gc_linux_sim`.
 
   Automatically spawns a subprocess with `PYMTL_CPP_BITS=1` if the current
   Python process did not import `pymtl3` with `PYMTL_CPP_BITS=1`.
+  Each core caches its exported C++17 model and binary under
+  `build/cpp_standalone/<core>/` by default.
   Returns the absolute path to the compiled native binary.
   """
+  spec = get_core_spec(core)
   repo_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
   if build_dir is None:
-    build_dir = os.path.join(repo_root, "build", "cpp_standalone")
+    build_dir = os.path.join(repo_root, "build", "cpp_standalone", spec.name)
   os.makedirs(build_dir, exist_ok=True)
 
-  fp = _source_fingerprint()
+  fp = _source_fingerprint(core=spec.name)
   stamp_path = os.path.join(build_dir, "build.stamp")
   bin_path = os.path.join(build_dir, "rv64gc_linux_sim")
 
@@ -851,7 +871,7 @@ def build_standalone_cpp_binary(
     except Exception:
       can_inproc = False
   if can_inproc:
-    export_core_to_cpp(build_dir)
+    export_core_to_cpp(build_dir, core=spec.name)
   else:
     env = dict(os.environ)
     env["PYMTL_CPP_BITS"] = "1"
@@ -863,7 +883,7 @@ def build_standalone_cpp_binary(
             sys.executable,
             "-c",
             f"from rv64gc_linux.sim.cpp_exporter import export_core_to_cpp; "
-            f"export_core_to_cpp({build_dir!r})",
+            f"export_core_to_cpp({build_dir!r}, core={spec.name!r})",
         ],
         env=env,
         check=True,

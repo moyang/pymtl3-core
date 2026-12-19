@@ -22,6 +22,7 @@ _REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if _REPO_ROOT not in sys.path:
   sys.path.insert(0, _REPO_ROOT)
 
+from rv64gc_linux.cores import DEFAULT_CORE, get_core_spec, list_cores
 from rv64gc_linux.sim import VALID_BACKENDS, run_simulation
 from rv64gc_linux.soc.memory_map import (
     DEFAULT_DRAM_SIZE,
@@ -35,6 +36,17 @@ def main() -> None:
   default_img_dir = os.path.join(_REPO_ROOT, "images")
   parser = argparse.ArgumentParser(
       description="Boot RISC-V 64-bit Linux on the PyMTL3 RTL RV64GC processor core."
+  )
+  parser.add_argument(
+      "--core",
+      choices=list_cores(),
+      default=DEFAULT_CORE,
+      help=f"Registered RV64GC CPU core implementation (default: {DEFAULT_CORE})",
+  )
+  parser.add_argument(
+      "--list-cores",
+      action="store_true",
+      help="List all registered CPU core implementations and exit",
   )
   parser.add_argument(
       "--backend",
@@ -107,6 +119,14 @@ def main() -> None:
   )
   args = parser.parse_args()
 
+  if args.list_cores:
+    print("Registered RV64GC CPU cores:")
+    for cname in list_cores():
+      spec = get_core_spec(cname)
+      tag = " (default)" if cname == DEFAULT_CORE else ""
+      print(f"  - {spec.name}{tag}: [{spec.microarch}] {spec.description}")
+    sys.exit(0)
+
   if args.backend in ("cpp_sim", "cpp_compiled") and os.environ.get("PYMTL_CPP_BITS") != "1":
     print(
         f"ERROR: Set PYMTL_CPP_BITS=1 in your environment when using --backend={args.backend}",
@@ -142,6 +162,7 @@ def main() -> None:
 
   res = run_simulation(
       backend=args.backend,
+      core=args.core,
       bios_path=args.bios,
       bios_addr=OPENSBI_LOAD_ADDR,
       kernel_path=kernel_path,
@@ -160,7 +181,7 @@ def main() -> None:
   )
 
   print(
-      f"\n=== Simulation Summary ({res.backend}) ===\n"
+      f"\n=== Simulation Summary (core={res.core}, backend={res.backend}) ===\n"
       f"  Cycles      : {res.cycles:,}\n"
       f"  Retired     : {res.instret:,}\n"
       f"  Elapsed     : {res.elapsed_s:.3f} s ({res.cycles_per_sec / 1e6:.2f} Mcycles/s)\n"

@@ -20,6 +20,7 @@ import time
 from dataclasses import dataclass
 from typing import Callable, Optional
 
+from ..cores import DEFAULT_CORE, get_core_spec
 from ..soc.dtb import build_virt_dtb
 from ..soc.memory_map import (
     BOOTROM_BASE,
@@ -55,6 +56,7 @@ class SimulationResult:
   exit_code: int
   uart_output: str
   stop_matched: bool = False
+  core: str = DEFAULT_CORE
 
   @property
   def cycles_per_sec(self) -> float:
@@ -84,6 +86,7 @@ def _apply_pass_group(top, backend: str, linetrace: bool = False, vcdwave: Optio
 
 def run_simulation(
     backend: str = "python",
+    core: str = DEFAULT_CORE,
     bios_path: Optional[str] = None,
     bios_bytes: Optional[bytes] = None,
     bios_addr: int = OPENSBI_LOAD_ADDR,
@@ -110,6 +113,7 @@ def run_simulation(
   """Boot and run firmware / Linux on the chosen simulation backend."""
   if backend not in VALID_BACKENDS:
     raise ValueError(f"Unknown backend {backend!r}; expected one of {VALID_BACKENDS}")
+  spec = get_core_spec(core)
 
   # Resolve binary payloads
   if bios_bytes is None and bios_path is not None:
@@ -136,6 +140,7 @@ def run_simulation(
 
   if backend == "cpp_standalone":
     return _run_cpp_standalone(
+        core=spec.name,
         bootrom=bootrom,
         bios_bytes=bios_bytes,
         bios_addr=bios_addr,
@@ -169,6 +174,7 @@ def run_simulation(
       mtime_div=mtime_div,
       reset_pc=reset_pc,
       tx_callback=_default_tx,
+      core=spec.name,
   )
   sys_top.elaborate()
   sys_top.bus.bootrom[:] = bootrom
@@ -211,11 +217,12 @@ def run_simulation(
   elapsed = time.perf_counter() - t0
   return SimulationResult(
       backend=backend,
+      core=spec.name,
       cycles=cycles,
-      instret=int(sys_top.core.csr_minstret),
+      instret=int(sys_top.core.minstret_out),
       elapsed_s=elapsed,
-      final_pc=int(sys_top.core.pc),
-      final_priv=int(sys_top.core.priv),
+      final_pc=int(sys_top.core.pc_out),
+      final_priv=int(sys_top.core.priv_out),
       poweroff=sys_top.bus.poweroff_requested,
       exit_code=sys_top.bus.exit_code,
       uart_output=sys_top.bus.uart.get_tx_text(),
@@ -224,6 +231,7 @@ def run_simulation(
 
 
 def _run_cpp_standalone(
+    core: str,
     bootrom: bytes,
     bios_bytes: Optional[bytes],
     bios_addr: int,
@@ -244,7 +252,7 @@ def _run_cpp_standalone(
   """Build and run the standalone `sim_cpp` C++17 native binary."""
   from .cpp_exporter import build_standalone_cpp_binary
 
-  bin_path = build_standalone_cpp_binary(build_dir=build_dir)
+  bin_path = build_standalone_cpp_binary(core=core, build_dir=build_dir)
 
   with tempfile.TemporaryDirectory(prefix="rv64gc_sim_") as tmp:
     bootrom_file = os.path.join(tmp, "bootrom.bin")
@@ -328,6 +336,7 @@ def _run_cpp_standalone(
 
     return SimulationResult(
         backend="cpp_standalone",
+        core=core,
         cycles=cycles,
         instret=instret,
         elapsed_s=elapsed,

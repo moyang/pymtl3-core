@@ -11,12 +11,12 @@ Works seamlessly under `DefaultPassGroup`, `CppSimPassGroup`,
 """
 
 import struct
-from typing import Callable, Optional
+from typing import Callable, Optional, Type
 
 from pymtl3 import *
 from pymtl3.stdlib.mem import MemMinionIfcRTL, MemMsgType, mk_mem_msg
 
-from ..rtl.core import RV64GCLinuxCoreRTL
+from ..cores import DEFAULT_CORE, create_core
 from .clint import Clint
 from .dtb import build_virt_dtb
 from .memory_map import (
@@ -272,7 +272,12 @@ class LinuxSoCCL(Component):
 
 
 class LinuxSoCSystem(Component):
-  """Complete top-level PyMTL3 Linux-capable RV64GC System-on-Chip."""
+  """Complete top-level PyMTL3 Linux-capable RV64GC System-on-Chip.
+
+  Accepts any registered CPU core by name (`core="fsm"`, etc.) or an
+  explicit PyMTL3 `Component` class via `core_cls` conforming to
+  `rv64gc_linux.cores.interface`.
+  """
 
   def construct(
       s,
@@ -280,9 +285,15 @@ class LinuxSoCSystem(Component):
       mtime_div: int = 10,
       reset_pc: int = BOOTROM_BASE,
       tx_callback: Optional[Callable[[int], None]] = None,
+      core: str = DEFAULT_CORE,
+      core_cls: Optional[Type[Component]] = None,
   ):
+    s.core_name = core
     s.bus = LinuxBus(dram_size=dram_size, mtime_div=mtime_div, tx_callback=tx_callback)
-    s.core = RV64GCLinuxCoreRTL(default_reset_pc=reset_pc)
+    if core_cls is not None:
+      s.core = core_cls(default_reset_pc=reset_pc)
+    else:
+      s.core = create_core(core, default_reset_pc=reset_pc)
     s.soc = LinuxSoCCL(s.bus)
 
     s.core.imem    //= s.soc.imem

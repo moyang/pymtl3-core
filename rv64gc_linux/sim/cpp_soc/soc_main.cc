@@ -641,8 +641,8 @@ int main(int argc, char** argv) {
 
     auto t1 = std::chrono::steady_clock::now();
     double elapsed = std::chrono::duration<double>(t1 - t0).count();
-    uint64_t instret = core.readU64(SLOT_csr_minstret);
-    uint64_t final_pc = core.readU64(SLOT_pc);
+    uint64_t instret = core.readU64(SLOT_minstret_out);
+    uint64_t final_pc = core.readU64(SLOT_pc_out);
     uint64_t final_priv = core.readU64(SLOT_priv_out);
 
     if (print_stats) {
