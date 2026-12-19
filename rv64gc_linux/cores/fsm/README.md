@@ -1,0 +1,113 @@
+# `fsm` Core — Multi-Cycle Finite-State Machine RV64GC Core (`FsmRV64GCCoreRTL`)
+
+The `fsm` core (`FsmRV64GCCoreRTL`, with backward-compatible alias
+`RV64GCLinuxCoreRTL`) is the **baseline scalar reference implementation** in
+`pymtl3-core`. Written in **100% pure PyMTL3 Register-Transfer Level (RTL)**
+with zero Python fallback blocks, it implements the full **RISC-V 64-bit
+General-Purpose plus Compressed (RV64GC)** Instruction Set Architecture (ISA)
+(`RV64IMAFDC + Zicsr + Zifencei`) and **RISC-V Privileged Architecture v1.12**
+with a hardware **Sv39 Memory Management Unit (MMU)** using a clean 16-state
+non-pipelined Finite-State Machine (FSM).
+
+Because of its minimal hardware state (`553` compiled signal slots across `14`
+native RTL update blocks), `fsm` achieves the **highest raw simulation cycle
+rate** across all six PyMTL3 simulation backends (up to **8.59 Mcycles/s** in
+standalone C++17) and serves as the golden architectural reference when
+developing or debugging new pluggable cores.
+
+- **Implementation**: [core.py](core.py) (`2,085` lines of pure PyMTL3 RTL)
+- **Registry Name**: `fsm` (default core in `rv64gc_linux/cores/registry.py`)
+- **Author**: Moyang Wang (`moyangwang@gmail.com`)
+
+---
+
+## Key Architectural Features
+
+- **16-State Non-Pipelined Control FSM**: Clean sequential execution flow
+  (`Fetch -> Decode -> Execute -> Memory/Translate -> Writeback/Commit`) with
+  no pipeline hazards, speculation, or forwarding complexity.
+- **8-Byte Instruction Fetch Buffer (`ibuf`) + RV64C Decompression**: Buffers
+  8-byte aligned physical fetches from `imem` and expands 16-bit compressed
+  instructions through the shared `RvcDecompressorRTL` subunit. Supports
+  page-boundary-straddling 32-bit instructions (`ST_FETCH_HI_XLATE`), raising
+  exact Instruction Page Faults (`epc = Program Counter (PC)`, `tval = PC + 2`).
+- **Zero-Bubble Memory Request Issue**: Combinationally drives `imem.req` on an
+  `ibuf` miss and `dmem.req` on a Translation Lookaside Buffer (TLB) hit in the
+  same cycle when the bus is ready.
+- **Shared Hardware Subunits (`rv64gc_linux/rtl/`)**:
+  - `AluMulDivRTL` — RV64I base integer operations and RV64M multiply/divide
+  - `RvcDecompressorRTL` — RV64C Quadrants 0/1/2 decompressor with illegal
+    encoding detection
+  - `FpuRTL` — IEEE-754 binary32 (Not-a-Number (`NaN`)-boxed) and binary64
+    Floating-Point Unit (FPU) with lazy context tracking (`mstatus.FS` /
+    `mstatus.SD`) and iterative restoring `FDIV`/`FSQRT`
+  - `Sv39TlbRTL` — 64-entry direct-mapped 4 KiB TLB + 4-entry fully-associative
+    2 MiB / 1 GiB superpage TLB with 1-cycle `SFENCE.VMA` flush
+- **3-Level Hardware Sv39 Page Table Walker (PTW)**: Handles 4 KiB pages,
+  2 MiB megapages, 1 GiB gigapages, Address Space Identifiers (ASIDs), Global
+  Page Table Entries (`PTE.G`), Supervisor User Memory (`SUM`), Make eXecutable
+  Readable (`MXR`), Modify PRiVilege (`MPRV`), Accessed/Dirty (`A`/`D`) bit
+  checks, and live page-table re-walks on TLB permission misses.
+- **Hardware Misaligned Load/Store & RV64A Atomics**: Naturally aligned
+  1/2/4/8-byte accesses complete in one `dmem` beat; misaligned loads and
+  stores automatically split into independently translated byte beats. Full
+  Load-Reserved (`LR.W/D`), Store-Conditional (`SC.W/D`), and all nine Atomic
+  Memory Operations (`AMO*.W/D`) are implemented in RTL.
+- **Acyclic Combinational Scheduling**: Splits the MMU path into three acyclic
+  stages (`up_mmu_req -> Sv39TlbRTL.up_lookup -> up_mmu_resp`) to avoid
+  combinational cycles during PyMTL3 scheduling.
+
+---
+
+## Native Compilation Profile
+
+| PyMTL3 Pass Group | Compiled RTL Blocks | Python Fallback Blocks | Signal Slots |
+|---|---:|---:|---:|
+| `CppCompiledPassGroup` (`sim_cpp`) | `14 / 14` (100%) | **0** | `553` (`247` flip-flop + `70` combinational 32-bit arena words) |
+| `RustCompiledPassGroup` (`sim_rust`) | `14 / 14` (100%) | **0** | `553` (`404,808` bytes Cranelift Just-In-Time (JIT) code) |
+
+---
+
+## Performance & Simulation Summary
+
+Measured on the shared RV64GC bare-metal benchmark suite (`clang -O2`,
+`rv64gc`/`lp64d`) and full unmodified **OpenSBI v1.9 + Alpine Linux 7.3.9
+Long-Term Support (LTS) + BusyBox 1.38.0** boot to `poweroff -f`:
+
+| Metric | Measured Value |
+|---|---|
+| Dhrystone (200 iterations; Dhrystone Million Instructions Per Second per Megahertz, DMIPS/MHz) | `281,822` cycles · `0.290` Instructions Per Cycle (IPC) · `0.404` DMIPS/MHz |
+| CoreMark-Algorithm (20 iterations) | `711,972` cycles · `0.318` IPC · `28.091` Iterations/MHz |
+| 6-Workload Bare-Metal Suite Average | `1,699,838` cycles · `0.315` IPC |
+| Full Upstream Linux 7.3 Boot (`cpp_standalone`) | `1,871,702,139` cycles · `223.043 s` wall clock (**8.39 Mcycles/s**) · Kernel timestamp `15.780 s` · Clean `poweroff -f` (`exit_code = 0`) |
+| Simulation Speed (`python` / `rust_compiled` / `cpp_compiled` / `cpp_standalone`; thousand/Million Instructions Per Second, `kIPS`/`MIPS`) | `1.78 kc/s` (`0.55 kIPS`) / `333.11 kc/s` (`99.84 kIPS`) / `378.30 kc/s` (`113.38 kIPS`) / `8.59 Mc/s` (`2.72 MIPS`) |
+
+---
+
+## Running Verification and Booting Linux on `fsm`
+
+```bash
+# Run all shared interface, privileged/MMU, 6-backend equivalence, and OpenSBI/Linux tests on fsm
+pytest -v --core fsm
+
+# Boot unmodified upstream OpenSBI v1.9 + Linux 7.3.9 LTS + BusyBox to clean poweroff
+python scripts/boot_linux.py \
+  --core fsm \
+  --backend cpp_standalone \
+  --dram-mb 128 \
+  --max-cycles 2200000000 \
+  --bootargs "console=ttyS0 earlycon=sbi root=/dev/ram0 rw rdinit=/init lpj=10000 pymtl_autotest"
+
+# Run bare-metal performance and 6-backend simulation speed benchmarks for fsm
+python scripts/run_benchmarks.py --cores fsm
+```
+
+---
+
+## Further Reading
+
+- [Top-Level Project README](../../../README.md)
+- [Architecture Specification](../../../docs/architecture.md)
+- [Benchmark Report](../../../docs/benchmarks.md)
+- [Verification Report](../../../docs/verification.md)
+- [User Guide & Core Plug-In Instructions](../../../docs/user_guide.md)
