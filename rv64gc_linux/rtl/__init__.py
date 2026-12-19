@@ -9,6 +9,8 @@ CPU core implementations themselves live under `rv64gc_linux.cores`
 (`FsmRV64GCCoreRTL` and `RV64GCLinuxCoreRTL` remain lazily re-exported
 here via PEP 562 `__getattr__` for backward compatibility without
 creating circular imports).
+
+Author : Moyang Wang (moyangwang@gmail.com)
 """
 
 from .alu_mul_div import AluMulDivRTL

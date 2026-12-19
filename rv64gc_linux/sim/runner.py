@@ -9,6 +9,8 @@ Unified simulation runner supporting all PyMTL3 execution backends:
   - `rust_sim`       : PyMTL3 Rust zero-JIT runtime (`RustSimPassGroup`)
   - `rust_compiled`  : PyMTL3 Rust + Cranelift JIT (`RustCompiledPassGroup`)
   - `cpp_standalone` : Zero-Python C++17 native binary exported via `sim_cpp`
+
+Author : Moyang Wang (moyangwang@gmail.com)
 """
 
 import os

@@ -4,6 +4,8 @@ tests/conftest.py
 ========================================================================
 Shared pytest fixtures and RV64GC bare-metal C/assembly toolchain helpers
 (using LLVM clang + ld.lld when available).
+
+Author : Moyang Wang (moyangwang@gmail.com)
 """
 
 import os

@@ -17,6 +17,8 @@ Register Map (offset from PLIC_BASE = 0x0C00_0000):
   - 0x200004         : Claim / Complete for Context 0 (M-mode)
   - 0x201000         : Priority threshold for Context 1 (S-mode)
   - 0x201004         : Claim / Complete for Context 1 (S-mode)
+
+Author : Moyang Wang (moyangwang@gmail.com)
 """
 
 

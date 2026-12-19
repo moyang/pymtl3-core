@@ -18,7 +18,7 @@ Supported operations:
 
 Single-precision values follow RISC-V NaN-boxing in 64-bit FP registers.
 
-Author : Moyang Wang
+Author : Moyang Wang (moyangwang@gmail.com)
   Date : Dec 18, 2026
 """
 

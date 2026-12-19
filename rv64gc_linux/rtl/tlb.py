@@ -15,6 +15,8 @@ Architecture:
 
 All signals are <= 64 bits and compile with zero Python fallback blocks
 in both `CppCompiledPassGroup` and `RustCompiledPassGroup`.
+
+Author : Moyang Wang (moyangwang@gmail.com)
 """
 
 from pymtl3 import *

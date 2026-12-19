@@ -14,6 +14,8 @@ plugs into:
   - `scripts/boot_linux.py --core <name>`
   - The full privileged/Sv39/atomics/interrupts/multi-backend/Linux
     verification test suite (`pytest --core <name>`)
+
+Author : Moyang Wang (moyangwang@gmail.com)
 """
 
 from typing import Tuple

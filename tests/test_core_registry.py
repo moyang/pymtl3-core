@@ -4,6 +4,8 @@ tests/test_core_registry.py
 ========================================================================
 Tests for the pluggable RV64GC CPU core registry and hardware interface
 contract validator (`rv64gc_linux.cores`).
+
+Author : Moyang Wang (moyangwang@gmail.com)
 """
 
 import pytest

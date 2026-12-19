@@ -11,6 +11,8 @@ RV64GC core using any supported simulation backend:
   - `rust_sim`       : PyMTL3 Rust runtime (`RustSimPassGroup`)
   - `rust_compiled`  : PyMTL3 Rust + Cranelift JIT (`RustCompiledPassGroup`)
   - `cpp_standalone` : Standalone zero-Python C++17 binary exported via `sim_cpp`
+
+Author : Moyang Wang (moyangwang@gmail.com)
 """
 
 import argparse

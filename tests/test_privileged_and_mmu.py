@@ -21,6 +21,8 @@ Extensive architectural verification of `RV64GCLinuxCoreRTL` covering:
   8. Asynchronous interrupts: CLINT `MTIP` -> M-mode injects `STIP` ->
      S-mode timer handler + `WFI` wake-up + NS16550A UART RX interrupt
      routed through SiFive PLIC (`SEIP` claim & complete).
+
+Author : Moyang Wang (moyangwang@gmail.com)
 """
 
 import os

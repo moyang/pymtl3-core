@@ -1,9 +1,10 @@
 # Third-Party Notices and Open-Source Attributions
 
-This project (`pymtl3-core`) is original work licensed under the
-BSD 3-Clause License (see `LICENSE`), built on top of and interoperating with
-several open-source projects and specifications. All third-party copyrights
-and licenses are respected as listed below.
+This project (`pymtl3-core`) is original work by **Moyang Wang
+(`moyangwang@gmail.com`)** licensed under the BSD 3-Clause License (see
+`LICENSE`), built on top of and interoperating with several open-source
+projects and specifications. All third-party copyrights and licenses are
+respected as listed below.
 
 ---
 
@@ -17,7 +18,8 @@ and licenses are respected as listed below.
   (`pymtl3.passes.sim_rust`) simulation passes (branch `yo-experimental-sim`,
   Pull Request #298, as well as the flat-arena `sim_cpp` Application Binary
   Interface extension).
-- **Reference RV64GC Unprivileged Register-Transfer Level (RTL)**: The
+- **Reference RISC-V 64-bit General-Purpose plus Compressed (RV64GC)
+  Unprivileged Register-Transfer Level (RTL)**: The
   unprivileged RV64IMAFDC arithmetic, Floating-Point Unit (FPU), and
   decompressor design patterns in `rv64gc_linux/rtl/` are adapted from Moyang
   Wang's prior RV64GC gem5 co-simulation work in
@@ -60,18 +62,42 @@ and licenses are respected as listed below.
   to assemble a minimal guest `initramfs.cpio` for verifying Linux User-mode
   userspace execution.
 
-## 5. RISC-V Instruction Set Architecture Specifications & Berkeley Rocket
+## 5. RISC-V Instruction Set Architecture (ISA) Specifications & UC Berkeley Rocket / BOOM Architectural Inspiration
 - **Specifications**: RISC-V Unprivileged and Privileged Architecture
   Specifications (`https://riscv.org/technical/specifications/`), licensed
   under Creative Commons Attribution 4.0 International (`CC-BY-4.0`).
-- **Architectural Inspiration**: The in-order RV64GC + Sv39 Memory Management
-  Unit (MMU) + QEMU `virt`-compatible platform design draws architectural
-  inspiration from UC Berkeley's Rocket Chip generator (`Apache-2.0` /
-  `BSD-3-Clause`) and the QEMU `virt` RISC-V machine memory map (`GPL-2.0`,
-  referenced strictly as a public hardware register/memory-map interface
-  specification; no QEMU source code is copied).
+- **Architectural Inspiration**:
+  - The 5-stage pipelined in-order core (`in-order`, `InOrderRV64GCCoreRTL`)
+    and QEMU `virt`-compatible Sv39 platform design draw architectural
+    inspiration from **UC Berkeley's Rocket Chip** generator (`Apache-2.0` /
+    `BSD-3-Clause`).
+  - The configurable `W`-wide (default 5-wide) superscalar out-of-order core
+    (`ooo`, `OooRV64GCCoreRTL`) draws architectural inspiration from **UC
+    Berkeley's BOOM (Berkeley Out-of-Order Machine)** / SonicBOOM
+    (`BSD-3-Clause` / `Apache-2.0`).
+  - Both cores are 100% original, clean-room PyMTL3 RTL implementations named
+    descriptively (`in-order` and `ooo`) rather than using UC Berkeley's
+    Rocket or BOOM names; no Rocket Chip or BOOM source code is copied.
+  - The QEMU `virt` RISC-V machine memory map (`GPL-2.0`) is referenced
+    strictly as a public hardware register/memory-map interface specification;
+    no QEMU source code is copied.
 
 ## 6. Devicetree Specification
 - **Specification**: Devicetree Specification v0.4 (`https://www.devicetree.org/`)
 - **Usage**: `rv64gc_linux/soc/dtb.py` is a clean-room Python implementation
   of the public Flattened Device Tree (FDT v17) binary format.
+
+## 7. Benchmark Algorithms (Dhrystone & CoreMark)
+- **Dhrystone 2.1**: Classic synthetic integer benchmark originally authored
+  by Reinhold P. Weicker (1984/1988, public-domain benchmark algorithm),
+  implemented in freestanding bare-metal RV64GC C in `benchmarks/bench_suite.c`.
+- **CoreMark-Algorithm Kernels**: The `coremark` kernel in
+  `benchmarks/bench_suite.c` is a clean-room freestanding bare-metal C
+  implementation modeled on the four published Embedded Microprocessor Benchmark
+  Consortium (EEMBC) CoreMark benchmark workloads (linked-list
+  find/sort/reverse, 16-bit integer matrix operations, finite-state-machine
+  string parsing, and 16-bit Cyclic Redundancy Check (CRC-16) verification;
+  EEMBC CoreMark is licensed under `Apache-2.0`). Because it is a
+  self-contained bare-metal implementation rather than unmodified EEMBC
+  `core_main.c`, its metric is explicitly reported as **CoreMark-Algorithm
+  Iter/MHz** alongside Instructions Per Cycle (IPC).

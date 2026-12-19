@@ -4,6 +4,8 @@ tests/test_rvc_decompressor.py
 ========================================================================
 Unit tests for `RvcDecompressorRTL` covering RV64C Quadrants 0, 1, 2
 and reserved/illegal 16-bit encodings.
+
+Author : Moyang Wang (moyangwang@gmail.com)
 """
 
 from pymtl3 import DefaultPassGroup

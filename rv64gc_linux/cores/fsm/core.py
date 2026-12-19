@@ -28,6 +28,8 @@ Implements the standard RV64GC core port interface contract defined in
 `rv64gc_linux.cores.interface`, compiles with zero Python fallback
 blocks (`python_blocks == 0`) under both `CppCompiledPassGroup` and
 `RustCompiledPassGroup`, and runs natively under `DefaultPassGroup`.
+
+Author : Moyang Wang (moyangwang@gmail.com)
 """
 
 from pymtl3 import *

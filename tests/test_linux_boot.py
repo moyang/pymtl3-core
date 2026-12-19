@@ -16,6 +16,8 @@ OpenSBI v1.9 + Linux 7.3.9 LTS + BusyBox 1.38.0 initramfs:
      Optional full boot to BusyBox `/init` U-mode userspace (`uname -a`,
      `/proc/cpuinfo`, `free -m`, `PYMTL3_LINUX_USERSPACE_OK`, clean SBI
      SRST `poweroff -f`), enabled via `RUN_FULL_LINUX_BOOT=1`.
+
+Author : Moyang Wang (moyangwang@gmail.com)
 """
 
 import json

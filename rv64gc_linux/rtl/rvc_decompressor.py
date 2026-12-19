@@ -8,6 +8,8 @@ Pure combinational PyMTL3 RTL decompressor for the RV64C (Zca + Zcd)
 Expands any valid 16-bit RV64C parcel (inst16[1:0] != 2'b11) into its
 equivalent 32-bit RV64GC instruction word, and flags illegal/reserved
 encodings via `illegal = 1`.
+
+Author : Moyang Wang (moyangwang@gmail.com)
 """
 
 from pymtl3 import *

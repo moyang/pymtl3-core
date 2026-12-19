@@ -7,6 +7,8 @@ for the PyMTL3 RV64GC Linux SoC.
 
 Generates a Devicetree Specification v0.4 compliant `.dtb` binary blob
 without requiring an external `dtc` executable.
+
+Author : Moyang Wang (moyangwang@gmail.com)
 """
 
 import struct

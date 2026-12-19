@@ -7,6 +7,8 @@ NS16550A-compatible UART serial console peripheral model.
 Compatible with both OpenSBI's `uart8250` driver and Linux's `8250` /
 `of_serial` driver (including DLAB divisor latch, FIFO control, LSR
 status polling, and RX/THRE interrupt generation to the PLIC).
+
+Author : Moyang Wang (moyangwang@gmail.com)
 """
 
 from collections import deque

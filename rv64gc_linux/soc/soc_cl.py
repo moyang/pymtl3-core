@@ -8,6 +8,8 @@ SiFive Test Finisher (syscon), CLINT, SiFive PLIC, and NS16550A UART.
 
 Works seamlessly under `DefaultPassGroup`, `CppSimPassGroup`,
 `CppCompiledPassGroup`, `RustSimPassGroup`, and `RustCompiledPassGroup`!
+
+Author : Moyang Wang (moyangwang@gmail.com)
 """
 
 import struct

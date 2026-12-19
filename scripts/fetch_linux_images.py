@@ -12,6 +12,8 @@ licenses (see `THIRD_PARTY_NOTICES.md`):
   - OpenSBI  : BSD 2-Clause License
   - Linux    : GNU General Public License v2.0 (GPL-2.0-only)
   - BusyBox  : GNU General Public License v2.0 (GPL-2.0-only)
+
+Author : Moyang Wang (moyangwang@gmail.com)
 """
 
 import argparse

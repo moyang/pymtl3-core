@@ -4,6 +4,8 @@ tests/test_alu_mul_div.py
 ========================================================================
 Unit tests for `AluMulDivRTL` covering RV64I (64-bit and 32-bit *W) and
 RV64M (MUL, MULH, MULHSU, MULHU, MULW, DIV/DIVU/REM/REMU, *W edge cases).
+
+Author : Moyang Wang (moyangwang@gmail.com)
 """
 
 from pymtl3 import DefaultPassGroup

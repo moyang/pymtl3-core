@@ -10,6 +10,8 @@ Register Map (offset from CLINT_BASE = 0x0200_0000):
                          mtime >= mtimecmp)
   - 0xBFF8: mtime       (64-bit real-time counter incremented every
                          `mtime_div` CPU cycles)
+
+Author : Moyang Wang (moyangwang@gmail.com)
 """
 
 from .memory_map import (

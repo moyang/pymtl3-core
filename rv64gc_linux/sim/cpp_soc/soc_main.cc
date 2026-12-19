@@ -11,6 +11,8 @@
 //   - SiFive PLIC            (0x0C00_0000, 31 sources, M & S contexts)
 //   - NS16550A UART          (0x1000_0000, IRQ #10, stdout/log/stdin)
 //   - DRAM                   (0x8000_0000, configurable size)
+//
+// Author : Moyang Wang (moyangwang@gmail.com)
 // =========================================================================
 
 #include <chrono>

@@ -4,6 +4,8 @@ memory_map.py
 ========================================================================
 QEMU `virt`-compatible physical memory map, interrupt numbers, and
 BootROM generator for the PyMTL3 RV64GC Linux System-on-Chip (SoC).
+
+Author : Moyang Wang (moyangwang@gmail.com)
 """
 
 import struct

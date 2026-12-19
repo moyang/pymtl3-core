@@ -4,6 +4,8 @@ tests/test_peripherals.py
 ========================================================================
 Unit tests for SoC peripherals: CLINT, SiFive PLIC, NS16550A UART,
 BootROM reset vector, and pure-Python FDT v17 DTB compiler.
+
+Author : Moyang Wang (moyangwang@gmail.com)
 """
 
 import struct

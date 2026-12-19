@@ -12,6 +12,8 @@ Supports both PyMTL3 `sim_cpp` ABI v1 (`yo-experimental-sim`, PR #298)
 and ABI v2 flat-arena (`feat/large-design-opt-isca-paper`, PR #299).
 
 Adapted from Moyang Wang's `SimCppExporter` (PyMTL3 BSD-3-Clause).
+
+Author : Moyang Wang (moyangwang@gmail.com)
 """
 
 import hashlib

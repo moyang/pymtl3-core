@@ -6,6 +6,8 @@ Pure combinational PyMTL3 RTL 64-bit RV64IM ALU, 128-bit high-half
 multiplier (decomposed into 32x32 partial products so all intermediates
 stay <= 64 bits for full sim_cpp, sim_rust, and Verilog compatibility),
 and exact RISC-V integer divider/remainder unit.
+
+Author : Moyang Wang (moyangwang@gmail.com)
 """
 
 from pymtl3 import *

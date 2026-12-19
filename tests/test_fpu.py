@@ -4,6 +4,8 @@ tests/test_fpu.py
 ========================================================================
 Unit tests for `FpuRTL` (IEEE-754 binary32 & binary64 single-cycle and
 multi-cycle iterative FDIV/FSQRT operations, NaN-boxing, conversions).
+
+Author : Moyang Wang (moyangwang@gmail.com)
 """
 
 import math

@@ -9,6 +9,8 @@ the Linux-capable PyMTL3 RTL RV64GC processor core.
 Adapted in part from Moyang Wang's RV64GC gem5 co-simulation core and
 extended with complete RISC-V Privileged v1.12 (M/S/U) and Sv39 MMU
 definitions.
+
+Author : Moyang Wang (moyangwang@gmail.com)
 """
 
 # ------------------------------------------------------------------------

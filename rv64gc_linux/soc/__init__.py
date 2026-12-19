@@ -4,6 +4,8 @@ rv64gc_linux/soc/__init__.py
 ========================================================================
 QEMU `virt`-compatible System-on-Chip peripherals, FDT/DTB compiler,
 and cycle-level PyMTL3 SoC wrapper.
+
+Author : Moyang Wang (moyangwang@gmail.com)
 """
 
 from .clint import Clint
