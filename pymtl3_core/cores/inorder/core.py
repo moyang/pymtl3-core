@@ -35,7 +35,8 @@ Author : Moyang Wang (moyangwang@gmail.com)
 """
 
 from pymtl3 import *
-from pymtl3.stdlib.mem import MemMasterIfcRTL, MemMsgType, mk_mem_msg
+from pymtl3.stdlib.mem import MemMsgType, mk_mem_msg
+from pymtl3.stdlib.stream.ifcs import MasterIfcRTL, RecvIfcRTL, SendIfcRTL
 
 from ...rtl.alu_mul_div import AluMulDivRTL
 from ...rtl.defs import (
@@ -123,15 +124,18 @@ from ...rtl.defs import (
     CSR_MINSTRET,
     CSR_MIP,
     CSR_MISA,
+    CSR_MNGR2PROC,
     CSR_MSCRATCH,
     CSR_MSTATUS,
     CSR_MTVAL,
     CSR_MTVEC,
     CSR_MVENDORID,
+    CSR_NUMCORES,
     CSR_PMPADDR0,
     CSR_PMPADDR15,
     CSR_PMPCFG0,
     CSR_PMPCFG2,
+    CSR_PROC2MNGR,
     CSR_SATP,
     CSR_SCAUSE,
     CSR_SCOUNTEREN,
@@ -141,6 +145,7 @@ from ...rtl.defs import (
     CSR_SIP,
     CSR_SSCRATCH,
     CSR_SSTATUS,
+    CSR_STATS_EN,
     CSR_STVAL,
     CSR_STVEC,
     CSR_TIME,
@@ -248,8 +253,10 @@ class InOrderRV64GCCoreRTL(Component):
     # ------------------------------------------------------------------
     # Top-level Ports (Standard RV64GC Core Interface Contract)
     # ------------------------------------------------------------------
-    s.imem             = MemMasterIfcRTL(req_cls, resp_cls)
-    s.dmem             = MemMasterIfcRTL(req_cls, resp_cls)
+    s.imem             = MasterIfcRTL(req_cls, resp_cls)
+    s.dmem             = MasterIfcRTL(req_cls, resp_cls)
+    s.mngr2proc        = RecvIfcRTL(Bits64)
+    s.proc2mngr        = SendIfcRTL(Bits64)
     s.core_id          = InPort(Bits64)
     s.reset_pc         = InPort(Bits64)
     s.mtime            = InPort(Bits64)
@@ -265,6 +272,7 @@ class InOrderRV64GCCoreRTL(Component):
     s.priv_out         = OutPort(Bits2)
     s.minstret_out     = OutPort(Bits64)
     s.mcycle_out       = OutPort(Bits64)
+    s.stats_en         = OutPort(Bits1)
     s.halted           = OutPort(Bits1)
 
     # ------------------------------------------------------------------
@@ -309,6 +317,7 @@ class InOrderRV64GCCoreRTL(Component):
     s.csr_scause        = Wire(Bits64)
     s.csr_stval         = Wire(Bits64)
     s.csr_satp          = Wire(Bits64)
+    s.csr_stats_en      = Wire(Bits64)
 
     s.lr_valid  = Wire(Bits1)
     s.lr_addr   = Wire(Bits64)
@@ -840,7 +849,7 @@ class InOrderRV64GCCoreRTL(Component):
           wb_tc = s.mem_wb_exc_cause
           wb_tv = s.mem_wb_exc_tval
         elif s.mem_wb_wait_dmem == b1(1):
-          if s.dmem.resp.en == b1(0):
+          if s.dmem.resp.val == b1(0):
             wb_st = b1(1)
           elif s.dmem.resp.msg.test != b2(0):
             wb_tr = b1(1)
@@ -978,6 +987,10 @@ class InOrderRV64GCCoreRTL(Component):
         csr_val = s.csr_minstret
         if (s.priv != b2(PRIV_M)) & (s.csr_mcounteren[2:3] == b1(0)): csr_ok = b1(0)
         if (s.priv == b2(PRIV_U)) & (s.csr_scounteren[2:3] == b1(0)): csr_ok = b1(0)
+      elif csr_ad == b12(CSR_PROC2MNGR):  csr_val = b64(0)
+      elif csr_ad == b12(CSR_STATS_EN):   csr_val = s.csr_stats_en
+      elif csr_ad == b12(CSR_MNGR2PROC):  csr_val = s.mngr2proc.msg
+      elif csr_ad == b12(CSR_NUMCORES):   csr_val = b64(1)
       else:
         csr_ok = b1(0)
       if s.priv < csr_ad[8:10]:
@@ -1373,7 +1386,7 @@ class InOrderRV64GCCoreRTL(Component):
 
       # Drive FPU (trigger once per EX instruction when WB/MEM are not stalling
       # and no previously squashed iterative FDIV/FSQRT is still draining).
-      wb_st_pre = s.mem_wb_valid & s.mem_wb_wait_dmem & (~s.dmem.resp.en)
+      wb_st_pre = s.mem_wb_valid & s.mem_wb_wait_dmem & (~s.dmem.resp.val)
       mem_is_op_pre = s.ex_mem_valid & (~s.ex_mem_exc) & (
           s.ex_mem_is_load | s.ex_mem_is_store | s.ex_mem_is_lr | s.ex_mem_is_sc | s.ex_mem_is_amo
       )
@@ -1462,7 +1475,7 @@ class InOrderRV64GCCoreRTL(Component):
       ptw_leaf = b1(0)
       ptw_ppn  = b44(0)
       ptw_fl   = b8(0)
-      if (s.ptw_state == b2(PTW_WAIT)) & (~s.ptw_killed) & s.dmem.resp.en & (s.dmem.resp.msg.test == b2(0)):
+      if (s.ptw_state == b2(PTW_WAIT)) & (~s.ptw_killed) & s.dmem.resp.val & (s.dmem.resp.msg.test == b2(0)):
         pte   = s.dmem.resp.msg.data
         p_v   = pte[0:1]
         p_r   = pte[1:2]
@@ -1540,15 +1553,15 @@ class InOrderRV64GCCoreRTL(Component):
           mem_st = b1(1)
         elif s.lsu_state == b3(LSU_SPLIT_WAIT):
           # Wait until final byte completes
-          if (~s.dmem.resp.en) | ((s.dmem.resp.msg.test == b2(0)) & ((s.lsu_byte_idx + b4(1)) < s.ex_mem_mem_size)):
+          if (~s.dmem.resp.val) | ((s.dmem.resp.msg.test == b2(0)) & ((s.lsu_byte_idx + b4(1)) < s.ex_mem_mem_size)):
             mem_st = b1(1)
         elif s.lsu_state == b3(LSU_AMO_RD_WAIT):
-          if (~s.dmem.resp.en) | (s.dmem.resp.msg.test == b2(0)):
+          if (~s.dmem.resp.val) | (s.dmem.resp.msg.test == b2(0)):
             mem_st = b1(1)
         elif s.lsu_state == b3(LSU_AMO_WR_REQ):
           mem_st = b1(1)
         elif s.lsu_state == b3(LSU_AMO_WR_WAIT):
-          if ~s.dmem.resp.en:
+          if ~s.dmem.resp.val:
             mem_st = b1(1)
         elif mem_is_op == b1(1):
           if s.mem_fault == b1(1):
@@ -1605,7 +1618,7 @@ class InOrderRV64GCCoreRTL(Component):
       exec_ser = s.if_id_valid & s.id_is_serial & (~id_is_amo_op) & ahead_empty & (~s.take_irq)
       s.id_exec_serial @= exec_ser
 
-      id_st = ex_st | lu_st | id_ser_st
+      id_st = ex_st | lu_st | id_ser_st | exec_ser
       s.id_stall @= id_st
 
       # IF stall
@@ -1619,9 +1632,9 @@ class InOrderRV64GCCoreRTL(Component):
       s.ptw_start_imem @= st_i_ptw
 
       # ----------------------------------------------------------------
-      # Drive imem (Instruction Fetch Port)
+      # Drive imem (Instruction Fetch Port; val/rdy)
       # ----------------------------------------------------------------
-      s.imem.req.en         @= b1(0)
+      s.imem.req.val        @= b1(0)
       s.imem.req.msg.type_  @= b4(MemMsgType.READ)
       s.imem.req.msg.opaque @= zext(s.if_epoch, 8)
       s.imem.req.msg.addr   @= s.if_paddr & b64(0xFFFFFFFFFFFFFFF8)
@@ -1634,16 +1647,16 @@ class InOrderRV64GCCoreRTL(Component):
       ic_tag   = s.if_paddr[9:56]
       ic_hit   = (trunc(s.ic_valid >> zext(ic_idx, 64), 1) == b1(1)) & (s.ic_tag[ic_idx] == ic_tag)
 
-      imem_resp_match = s.if_wait_imem & s.imem.resp.en & (s.imem.resp.msg.opaque[0:2] == s.if_epoch)
+      imem_resp_match = s.if_wait_imem & s.imem.resp.val & (s.imem.resp.msg.opaque[0:2] == s.if_epoch)
 
-      if (~s.reset) & (~s.if_stall) & (~s.wb_trap) & (~s.take_irq) & (~s.ex_mispred) & (~exec_ser) & (~s.if_wait_imem) & s.if_tlb_ok & (~ic_hit) & s.imem.req.rdy:
-        s.imem.req.en       @= b1(1)
+      if (~s.reset) & (~s.if_stall) & (~s.wb_trap) & (~s.take_irq) & (~s.ex_mispred) & (~exec_ser) & (~s.if_wait_imem) & s.if_tlb_ok & (~ic_hit):
+        s.imem.req.val      @= b1(1)
         s.imem.req.msg.addr @= if_pa_al
 
       # ----------------------------------------------------------------
-      # Drive dmem (Shared by MEM LSU, AMO, and Sv39 PTW)
+      # Drive dmem (Shared by MEM LSU, AMO, and Sv39 PTW; val/rdy)
       # ----------------------------------------------------------------
-      s.dmem.req.en         @= b1(0)
+      s.dmem.req.val        @= b1(0)
       s.dmem.req.msg.type_  @= b4(MemMsgType.READ)
       s.dmem.req.msg.opaque @= b8(1)
       s.dmem.req.msg.addr   @= s.mem_paddr
@@ -1651,23 +1664,23 @@ class InOrderRV64GCCoreRTL(Component):
       s.dmem.req.msg.data   @= s.mem_cur_wdata
       s.dmem.resp.rdy       @= b1(1)
 
-      if (~s.reset) & s.dmem.req.rdy:
+      if ~s.reset:
         if (s.ptw_state == b2(PTW_REQ)) & (~s.ptw_killed) & (~s.wb_trap) & (~s.take_irq):
           if (s.ptw_for_dmem == b1(1)) | ((~s.ex_mispred) & (~exec_ser)):
-            s.dmem.req.en        @= b1(1)
+            s.dmem.req.val       @= b1(1)
             s.dmem.req.msg.type_ @= b4(MemMsgType.READ)
             s.dmem.req.msg.addr  @= s.ptw_pte_addr
             s.dmem.req.msg.len   @= b3(0)
             s.dmem.req.msg.data  @= b64(0)
         elif (s.ptw_state == b2(PTW_IDLE)) & (~s.wb_trap) & (~s.wb_stall) & (~s.take_irq):
           if s.lsu_state == b3(LSU_AMO_WR_REQ):
-            s.dmem.req.en        @= b1(1)
+            s.dmem.req.val       @= b1(1)
             s.dmem.req.msg.type_ @= b4(MemMsgType.WRITE)
             s.dmem.req.msg.addr  @= s.lsu_paddr_r
             s.dmem.req.msg.len   @= b3(4) if s.ex_mem_is_w32 == b1(1) else b3(0)
             s.dmem.req.msg.data  @= s.amo_calc_val
           elif (s.lsu_state == b3(LSU_IDLE)) & mem_is_op & (~s.mem_fault) & s.mem_tlb_ok & (~sc_fail):
-            s.dmem.req.en        @= b1(1)
+            s.dmem.req.val       @= b1(1)
             s.dmem.req.msg.type_ @= b4(MemMsgType.WRITE) if (s.ex_mem_is_store | s.ex_mem_is_sc) else b4(MemMsgType.READ)
             s.dmem.req.msg.addr  @= s.mem_paddr
             s.dmem.req.msg.len   @= s.mem_cur_len
@@ -1704,6 +1717,29 @@ class InOrderRV64GCCoreRTL(Component):
       s.dtlb.refill_level @= s.ptw_level
 
       # ----------------------------------------------------------------
+      # Drive Manager Stream Interfaces (mngr2proc / proc2mngr; val/rdy)
+      # ----------------------------------------------------------------
+      csr_f3     = s.id_inst[12:15]
+      csr_rs1    = s.id_inst[15:20]
+      csr_ad_if  = s.id_inst[20:32]
+      csr_is_op  = (
+          (~s.reset)
+          & exec_ser
+          & (~s.if_id_exc)
+          & (~s.id_illegal)
+          & (s.id_inst[0:7] == b7(OP_SYSTEM))
+          & (csr_f3 != b3(0))
+          & (csr_f3 != b3(4))
+          & s.id_csr_valid
+      )
+      csr_do_wr  = (csr_f3[0:2] == b2(1)) | (csr_rs1 != b5(0))
+      csr_src_if = zext(csr_rs1, 64) if csr_f3[2:3] == b1(1) else s.id_rs1_val
+      csr_wr_val = b64(0) if csr_f3[0:2] == b2(3) else csr_src_if
+      s.mngr2proc.rdy @= csr_is_op & (~csr_do_wr) & (csr_ad_if == b12(CSR_MNGR2PROC))
+      s.proc2mngr.val @= csr_is_op & csr_do_wr & (csr_ad_if == b12(CSR_PROC2MNGR))
+      s.proc2mngr.msg @= csr_wr_val
+
+      # ----------------------------------------------------------------
       # Top-level Observability Outputs
       # ----------------------------------------------------------------
       s.commit_inst      @= s.commit_r
@@ -1713,6 +1749,7 @@ class InOrderRV64GCCoreRTL(Component):
       s.priv_out         @= s.priv
       s.minstret_out     @= s.csr_minstret
       s.mcycle_out       @= s.csr_mcycle
+      s.stats_en         @= s.csr_stats_en[0:1]
       s.halted           @= b1(0)
 
     # ------------------------------------------------------------------
@@ -1754,6 +1791,7 @@ class InOrderRV64GCCoreRTL(Component):
         s.csr_scause        <<= b64(0)
         s.csr_stval         <<= b64(0)
         s.csr_satp          <<= b64(0)
+        s.csr_stats_en      <<= b64(0)
         s.lr_valid          <<= b1(0)
         s.lr_addr           <<= b64(0)
         s.wfi_stall         <<= b1(0)
@@ -2090,78 +2128,85 @@ class InOrderRV64GCCoreRTL(Component):
               if (s.id_csr_valid == b1(0)) | (do_wr & ro_csr):
                 do_trap = b1(1); trap_epc = s.if_id_pc; trap_cause = b6(CAUSE_ILLEGAL_INST); trap_tval = bad_tv; flush_all = b1(1)
               else:
-                if   funct3[0:2] == b2(1): new_v = src_v
-                elif funct3[0:2] == b2(2): new_v = old_v | src_v
-                else:                      new_v = old_v & (~src_v)
+                mngr_stall = (
+                    ((csr_ad == b12(CSR_MNGR2PROC)) & (~s.mngr2proc.val))
+                    | (do_wr & (csr_ad == b12(CSR_PROC2MNGR)) & (~s.proc2mngr.rdy))
+                )
+                if mngr_stall == b1(0):
+                  if   funct3[0:2] == b2(1): new_v = src_v
+                  elif funct3[0:2] == b2(2): new_v = old_v | src_v
+                  else:                      new_v = old_v & (~src_v)
 
-                if rd != b5(0):
-                  s.xreg[rd] <<= old_v
+                  if rd != b5(0):
+                    s.xreg[rd] <<= old_v
 
-                if do_wr == b1(1):
-                  if   csr_ad == b12(CSR_FFLAGS):
-                    s.csr_fcsr    <<= (s.csr_fcsr & b32(0xFFFFFFE0)) | concat(b27(0), new_v[0:5])
-                    s.csr_mstatus <<= s.csr_mstatus | b64(0x6000)
-                  elif csr_ad == b12(CSR_FRM):
-                    s.csr_fcsr    <<= (s.csr_fcsr & b32(0xFFFFFF1F)) | (concat(b29(0), new_v[0:3]) << b32(5))
-                    s.csr_mstatus <<= s.csr_mstatus | b64(0x6000)
-                  elif csr_ad == b12(CSR_FCSR):
-                    s.csr_fcsr    <<= concat(b24(0), new_v[0:8])
-                    s.csr_mstatus <<= s.csr_mstatus | b64(0x6000)
-                  elif csr_ad == b12(CSR_SSTATUS):
-                    s.csr_mstatus <<= (s.csr_mstatus & (~b64(SSTATUS_WR_MASK))) | (new_v & b64(SSTATUS_WR_MASK))
-                  elif csr_ad == b12(CSR_SIE):
-                    smask = s.csr_mideleg & b64(MIE_WR_MASK)
-                    s.csr_mie <<= (s.csr_mie & (~smask)) | (new_v & smask)
-                  elif csr_ad == b12(CSR_STVEC):      s.csr_stvec <<= new_v & b64(0xFFFFFFFFFFFFFFFD)
-                  elif csr_ad == b12(CSR_SCOUNTEREN): s.csr_scounteren <<= new_v & b64(0xFFFFFFFF)
-                  elif csr_ad == b12(CSR_SSCRATCH):   s.csr_sscratch <<= new_v
-                  elif csr_ad == b12(CSR_SEPC):       s.csr_sepc <<= new_v & b64(0xFFFFFFFFFFFFFFFE)
-                  elif csr_ad == b12(CSR_SCAUSE):     s.csr_scause <<= new_v
-                  elif csr_ad == b12(CSR_STVAL):      s.csr_stval <<= new_v
-                  elif csr_ad == b12(CSR_SIP):
-                    if s.csr_mideleg[1:2] == b1(1):
-                      s.csr_mip_sw <<= (s.csr_mip_sw & (~b64(2))) | (new_v & b64(2))
-                  elif csr_ad == b12(CSR_SATP):
-                    nmode = new_v[60:64]
-                    if (nmode == b4(SATP_MODE_BARE)) | (nmode == b4(SATP_MODE_SV39)):
-                      s.csr_satp <<= new_v
-                      flush_icache = b1(1)
-                  elif csr_ad == b12(CSR_MSTATUS):
-                    w_ms = (new_v & b64(MSTATUS_WR_MASK)) | b64(MSTATUS_FIXED_HI)
-                    if w_ms[11:13] == b2(2):
-                      w_ms = w_ms & b64(0xFFFFFFFFFFFFE7FF)
-                    s.csr_mstatus <<= w_ms
-                  elif csr_ad == b12(CSR_MEDELEG):       s.csr_medeleg <<= new_v & b64(MEDELEG_WR_MASK)
-                  elif csr_ad == b12(CSR_MIDELEG):       s.csr_mideleg <<= new_v & b64(MIDELEG_WR_MASK)
-                  elif csr_ad == b12(CSR_MIE):           s.csr_mie <<= new_v & b64(MIE_WR_MASK)
-                  elif csr_ad == b12(CSR_MTVEC):         s.csr_mtvec <<= new_v & b64(0xFFFFFFFFFFFFFFFD)
-                  elif csr_ad == b12(CSR_MCOUNTEREN):    s.csr_mcounteren <<= new_v & b64(0xFFFFFFFF)
-                  elif csr_ad == b12(CSR_MCOUNTINHIBIT): s.csr_mcountinhibit <<= new_v & b64(0x5)
-                  elif csr_ad == b12(CSR_MSCRATCH):      s.csr_mscratch <<= new_v
-                  elif csr_ad == b12(CSR_MEPC):          s.csr_mepc <<= new_v & b64(0xFFFFFFFFFFFFFFFE)
-                  elif csr_ad == b12(CSR_MCAUSE):        s.csr_mcause <<= new_v
-                  elif csr_ad == b12(CSR_MTVAL):         s.csr_mtval <<= new_v
-                  elif csr_ad == b12(CSR_MIP):
-                    if   funct3[0:2] == b2(1): mip_new = src_v
-                    elif funct3[0:2] == b2(2): mip_new = s.csr_mip_sw | src_v
-                    else:                      mip_new = s.csr_mip_sw & (~src_v)
-                    s.csr_mip_sw <<= mip_new & b64(MIP_SW_WR_MASK)
-                  elif csr_ad == b12(CSR_PMPCFG0): s.csr_pmpcfg0 <<= new_v
-                  elif csr_ad == b12(CSR_PMPCFG2): s.csr_pmpcfg2 <<= new_v
-                  elif (csr_ad >= b12(CSR_PMPADDR0)) & (csr_ad <= b12(CSR_PMPADDR15)):
-                    s.csr_pmpaddr[csr_ad[0:4]] <<= new_v
-                  elif csr_ad == b12(CSR_MCYCLE):   s.csr_mcycle <<= new_v
-                  elif csr_ad == b12(CSR_MINSTRET):
-                    s.csr_minstret <<= new_v
-                    wrote_instret = b1(1)
+                  if do_wr == b1(1):
+                    if   csr_ad == b12(CSR_FFLAGS):
+                      s.csr_fcsr    <<= (s.csr_fcsr & b32(0xFFFFFFE0)) | concat(b27(0), new_v[0:5])
+                      s.csr_mstatus <<= s.csr_mstatus | b64(0x6000)
+                    elif csr_ad == b12(CSR_FRM):
+                      s.csr_fcsr    <<= (s.csr_fcsr & b32(0xFFFFFF1F)) | (concat(b29(0), new_v[0:3]) << b32(5))
+                      s.csr_mstatus <<= s.csr_mstatus | b64(0x6000)
+                    elif csr_ad == b12(CSR_FCSR):
+                      s.csr_fcsr    <<= concat(b24(0), new_v[0:8])
+                      s.csr_mstatus <<= s.csr_mstatus | b64(0x6000)
+                    elif csr_ad == b12(CSR_SSTATUS):
+                      s.csr_mstatus <<= (s.csr_mstatus & (~b64(SSTATUS_WR_MASK))) | (new_v & b64(SSTATUS_WR_MASK))
+                    elif csr_ad == b12(CSR_SIE):
+                      smask = s.csr_mideleg & b64(MIE_WR_MASK)
+                      s.csr_mie <<= (s.csr_mie & (~smask)) | (new_v & smask)
+                    elif csr_ad == b12(CSR_STVEC):      s.csr_stvec <<= new_v & b64(0xFFFFFFFFFFFFFFFD)
+                    elif csr_ad == b12(CSR_SCOUNTEREN): s.csr_scounteren <<= new_v & b64(0xFFFFFFFF)
+                    elif csr_ad == b12(CSR_SSCRATCH):   s.csr_sscratch <<= new_v
+                    elif csr_ad == b12(CSR_SEPC):       s.csr_sepc <<= new_v & b64(0xFFFFFFFFFFFFFFFE)
+                    elif csr_ad == b12(CSR_SCAUSE):     s.csr_scause <<= new_v
+                    elif csr_ad == b12(CSR_STVAL):      s.csr_stval <<= new_v
+                    elif csr_ad == b12(CSR_SIP):
+                      if s.csr_mideleg[1:2] == b1(1):
+                        s.csr_mip_sw <<= (s.csr_mip_sw & (~b64(2))) | (new_v & b64(2))
+                    elif csr_ad == b12(CSR_SATP):
+                      nmode = new_v[60:64]
+                      if (nmode == b4(SATP_MODE_BARE)) | (nmode == b4(SATP_MODE_SV39)):
+                        s.csr_satp <<= new_v
+                        flush_icache = b1(1)
+                    elif csr_ad == b12(CSR_MSTATUS):
+                      w_ms = (new_v & b64(MSTATUS_WR_MASK)) | b64(MSTATUS_FIXED_HI)
+                      if w_ms[11:13] == b2(2):
+                        w_ms = w_ms & b64(0xFFFFFFFFFFFFE7FF)
+                      s.csr_mstatus <<= w_ms
+                    elif csr_ad == b12(CSR_MEDELEG):       s.csr_medeleg <<= new_v & b64(MEDELEG_WR_MASK)
+                    elif csr_ad == b12(CSR_MIDELEG):       s.csr_mideleg <<= new_v & b64(MIDELEG_WR_MASK)
+                    elif csr_ad == b12(CSR_MIE):           s.csr_mie <<= new_v & b64(MIE_WR_MASK)
+                    elif csr_ad == b12(CSR_MTVEC):         s.csr_mtvec <<= new_v & b64(0xFFFFFFFFFFFFFFFD)
+                    elif csr_ad == b12(CSR_MCOUNTEREN):    s.csr_mcounteren <<= new_v & b64(0xFFFFFFFF)
+                    elif csr_ad == b12(CSR_MCOUNTINHIBIT): s.csr_mcountinhibit <<= new_v & b64(0x5)
+                    elif csr_ad == b12(CSR_MSCRATCH):      s.csr_mscratch <<= new_v
+                    elif csr_ad == b12(CSR_MEPC):          s.csr_mepc <<= new_v & b64(0xFFFFFFFFFFFFFFFE)
+                    elif csr_ad == b12(CSR_MCAUSE):        s.csr_mcause <<= new_v
+                    elif csr_ad == b12(CSR_MTVAL):         s.csr_mtval <<= new_v
+                    elif csr_ad == b12(CSR_MIP):
+                      if   funct3[0:2] == b2(1): mip_new = src_v
+                      elif funct3[0:2] == b2(2): mip_new = s.csr_mip_sw | src_v
+                      else:                      mip_new = s.csr_mip_sw & (~src_v)
+                      s.csr_mip_sw <<= mip_new & b64(MIP_SW_WR_MASK)
+                    elif csr_ad == b12(CSR_PMPCFG0): s.csr_pmpcfg0 <<= new_v
+                    elif csr_ad == b12(CSR_PMPCFG2): s.csr_pmpcfg2 <<= new_v
+                    elif (csr_ad >= b12(CSR_PMPADDR0)) & (csr_ad <= b12(CSR_PMPADDR15)):
+                      s.csr_pmpaddr[csr_ad[0:4]] <<= new_v
+                    elif csr_ad == b12(CSR_MCYCLE):   s.csr_mcycle <<= new_v
+                    elif csr_ad == b12(CSR_MINSTRET):
+                      s.csr_minstret <<= new_v
+                      wrote_instret = b1(1)
+                    elif csr_ad == b12(CSR_STATS_EN):
+                      s.csr_stats_en <<= new_v
 
-                s.arch_pc  <<= next_pc
-                did_commit  = b1(1)
-                c_pc        = s.if_id_pc
-                c_inst      = inst
-                flush_all   = b1(1)
-                redirect_en = b1(1)
-                redirect_pc = next_pc
+                  s.arch_pc  <<= next_pc
+                  did_commit  = b1(1)
+                  c_pc        = s.if_id_pc
+                  c_inst      = inst
+                  flush_all   = b1(1)
+                  redirect_en = b1(1)
+                  redirect_pc = next_pc
 
         # ==============================================================
         # 4. Pipeline Stage Progression (if no full flush)
@@ -2192,7 +2237,7 @@ class InOrderRV64GCCoreRTL(Component):
             s.ptw_state  <<= b2(PTW_IDLE)
             s.ptw_killed <<= b1(0)
           elif s.ptw_state == b2(PTW_WAIT):
-            if s.dmem.resp.en == b1(1):
+            if s.dmem.resp.val == b1(1):
               s.ptw_state  <<= b2(PTW_IDLE)
               s.ptw_killed <<= b1(0)
             else:
@@ -2231,7 +2276,7 @@ class InOrderRV64GCCoreRTL(Component):
             elif s.dmem.req.rdy:
               s.ptw_state <<= b2(PTW_WAIT)
           elif s.ptw_state == b2(PTW_WAIT):
-            if s.dmem.resp.en:
+            if s.dmem.resp.val:
               if s.ptw_killed == b1(1):
                 s.ptw_state  <<= b2(PTW_IDLE)
                 s.ptw_killed <<= b1(0)
@@ -2316,7 +2361,7 @@ class InOrderRV64GCCoreRTL(Component):
               s.lsu_rdata_acc    <<= b64(0)
               s.ex_mem_valid     <<= b1(0)
             elif s.lsu_state == b3(LSU_SPLIT_WAIT):
-              if s.dmem.resp.en:
+              if s.dmem.resp.val:
                 if s.dmem.resp.msg.test != b2(0):
                   s.mem_wb_valid     <<= b1(1)
                   s.mem_wb_pc        <<= s.ex_mem_pc
@@ -2379,7 +2424,7 @@ class InOrderRV64GCCoreRTL(Component):
               else:
                 s.mem_wb_valid <<= b1(0)
             elif s.lsu_state == b3(LSU_AMO_RD_WAIT):
-              if s.dmem.resp.en:
+              if s.dmem.resp.val:
                 if s.dmem.resp.msg.test != b2(0):
                   s.mem_wb_valid     <<= b1(1)
                   s.mem_wb_pc        <<= s.ex_mem_pc
@@ -2411,7 +2456,7 @@ class InOrderRV64GCCoreRTL(Component):
                   ic_dirty    = b1(1)
                 s.lsu_state <<= b3(LSU_AMO_WR_WAIT)
             elif s.lsu_state == b3(LSU_AMO_WR_WAIT):
-              if s.dmem.resp.en:
+              if s.dmem.resp.val:
                 s.lsu_state <<= b3(LSU_IDLE)
                 if s.dmem.resp.msg.test != b2(0):
                   s.mem_wb_valid     <<= b1(1)
@@ -2637,7 +2682,7 @@ class InOrderRV64GCCoreRTL(Component):
             # 4e. ID -> ID/EX Progression
             # ----------------------------------------------------------
             if s.ex_stall == b1(0):
-              if (s.if_id_valid == b1(1)) & (s.load_use_stall == b1(0)) & (s.id_serial_stall == b1(0)):
+              if (s.if_id_valid == b1(1)) & (s.load_use_stall == b1(0)) & (s.id_serial_stall == b1(0)) & (s.id_exec_serial == b1(0)):
                 s.id_ex_valid       <<= b1(1)
                 s.id_ex_pc          <<= s.if_id_pc
                 s.id_ex_raw         <<= s.if_id_raw
@@ -2698,7 +2743,7 @@ class InOrderRV64GCCoreRTL(Component):
             # 4f. IF -> IF/ID Progression (I-Cache + ITLB + BPU + Straddle)
             # ----------------------------------------------------------
             # Always capture returning imem fill into I-cache if epoch matches
-            imem_ok_resp = s.if_wait_imem & s.imem.resp.en & (s.imem.resp.msg.opaque[0:2] == s.if_epoch)
+            imem_ok_resp = s.if_wait_imem & s.imem.resp.val & (s.imem.resp.msg.opaque[0:2] == s.if_epoch)
             imem_err_resp = imem_ok_resp & (s.imem.resp.msg.test != b2(0))
             imem_val_resp = imem_ok_resp & (s.imem.resp.msg.test == b2(0))
 

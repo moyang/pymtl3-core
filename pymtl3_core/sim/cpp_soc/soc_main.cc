@@ -528,8 +528,11 @@ int main(int argc, char** argv) {
     core.writeU64(SLOT_reset_pc, reset_pc);
     core.writeU64(SLOT_imem__req__rdy, 1);
     core.writeU64(SLOT_dmem__req__rdy, 1);
-    core.writeU64(SLOT_imem__resp__en, 0);
-    core.writeU64(SLOT_dmem__resp__en, 0);
+    core.writeU64(SLOT_imem__resp__val, 0);
+    core.writeU64(SLOT_dmem__resp__val, 0);
+    core.writeU64(SLOT_mngr2proc__val, 0);
+    core.writeU64(SLOT_mngr2proc__msg, 0);
+    core.writeU64(SLOT_proc2mngr__rdy, 1);
     core.writeU64(SLOT_mtime, 0);
     core.writeU64(SLOT_meip, 0);
     core.writeU64(SLOT_seip, 0);
@@ -554,42 +557,52 @@ int main(int argc, char** argv) {
     auto t0 = std::chrono::steady_clock::now();
     uint64_t cycle = 0;
     bool stopped_on_text = false;
+    bool imem_resp_val = false;
+    bool dmem_resp_val = false;
 
     for (; cycle < max_cycles; ++cycle) {
         // 1. Sample core's current combinational outputs
-        const uint64_t imem_en   = core.readU64(SLOT_imem__req__en);
-        const uint64_t imem_addr = core.readU64(SLOT_imem__req__msg__addr);
-        const uint64_t imem_opq  = core.readU64(SLOT_imem__req__msg__opaque);
+        const uint64_t imem_val      = core.readU64(SLOT_imem__req__val);
+        const uint64_t imem_resp_rdy = core.readU64(SLOT_imem__resp__rdy);
+        const uint64_t imem_addr     = core.readU64(SLOT_imem__req__msg__addr);
+        const uint64_t imem_opq      = core.readU64(SLOT_imem__req__msg__opaque);
 
-        const uint64_t dmem_en   = core.readU64(SLOT_dmem__req__en);
-        const uint64_t dmem_type = core.readU64(SLOT_dmem__req__msg__type_);
-        const uint64_t dmem_opq  = core.readU64(SLOT_dmem__req__msg__opaque);
-        const uint64_t dmem_addr = core.readU64(SLOT_dmem__req__msg__addr);
-        const uint64_t dmem_len  = core.readU64(SLOT_dmem__req__msg__len);
-        const uint64_t dmem_data = core.readU64(SLOT_dmem__req__msg__data);
+        const uint64_t dmem_val      = core.readU64(SLOT_dmem__req__val);
+        const uint64_t dmem_resp_rdy = core.readU64(SLOT_dmem__resp__rdy);
+        const uint64_t dmem_type     = core.readU64(SLOT_dmem__req__msg__type_);
+        const uint64_t dmem_opq      = core.readU64(SLOT_dmem__req__msg__opaque);
+        const uint64_t dmem_addr     = core.readU64(SLOT_dmem__req__msg__addr);
+        const uint64_t dmem_len      = core.readU64(SLOT_dmem__req__msg__len);
+        const uint64_t dmem_data     = core.readU64(SLOT_dmem__req__msg__data);
+
+        const bool imem_accept = imem_val && (!imem_resp_val || imem_resp_rdy);
+        const bool dmem_accept = dmem_val && (!dmem_resp_val || dmem_resp_rdy);
 
         // 2. Clock edge: core FF tick + SoC bus tick
         core.tickFf();
         bus.tick();
 
-        if (imem_en) {
+        if (imem_accept) {
             uint64_t fault = 0;
             uint64_t rdata = bus.read(imem_addr, 8, fault);
-            core.writeU64(SLOT_imem__resp__en, 1);
+            imem_resp_val = true;
+            core.writeU64(SLOT_imem__resp__val, 1);
             core.writeU64(SLOT_imem__resp__msg__type_, MEM_TYPE_READ);
             core.writeU64(SLOT_imem__resp__msg__opaque, imem_opq);
             core.writeU64(SLOT_imem__resp__msg__test, fault);
             core.writeU64(SLOT_imem__resp__msg__len, 0);
             core.writeU64(SLOT_imem__resp__msg__data, rdata);
-        } else {
-            core.writeU64(SLOT_imem__resp__en, 0);
+        } else if (imem_resp_rdy) {
+            imem_resp_val = false;
+            core.writeU64(SLOT_imem__resp__val, 0);
         }
 
-        if (dmem_en) {
+        if (dmem_accept) {
             uint32_t sz = (dmem_len == 0) ? 8U : static_cast<uint32_t>(dmem_len);
+            dmem_resp_val = true;
             if (dmem_type == MEM_TYPE_WRITE) {
                 uint64_t fault = bus.write(dmem_addr, sz, dmem_data);
-                core.writeU64(SLOT_dmem__resp__en, 1);
+                core.writeU64(SLOT_dmem__resp__val, 1);
                 core.writeU64(SLOT_dmem__resp__msg__type_, MEM_TYPE_WRITE);
                 core.writeU64(SLOT_dmem__resp__msg__opaque, dmem_opq);
                 core.writeU64(SLOT_dmem__resp__msg__test, fault);
@@ -598,15 +611,16 @@ int main(int argc, char** argv) {
             } else {
                 uint64_t fault = 0;
                 uint64_t rdata = bus.read(dmem_addr, sz, fault);
-                core.writeU64(SLOT_dmem__resp__en, 1);
+                core.writeU64(SLOT_dmem__resp__val, 1);
                 core.writeU64(SLOT_dmem__resp__msg__type_, MEM_TYPE_READ);
                 core.writeU64(SLOT_dmem__resp__msg__opaque, dmem_opq);
                 core.writeU64(SLOT_dmem__resp__msg__test, fault);
                 core.writeU64(SLOT_dmem__resp__msg__len, dmem_len);
                 core.writeU64(SLOT_dmem__resp__msg__data, rdata);
             }
-        } else {
-            core.writeU64(SLOT_dmem__resp__en, 0);
+        } else if (dmem_resp_rdy) {
+            dmem_resp_val = false;
+            core.writeU64(SLOT_dmem__resp__val, 0);
         }
 
         core.writeU64(SLOT_mtime, bus.clint.mtime);
@@ -615,8 +629,16 @@ int main(int argc, char** argv) {
         core.writeU64(SLOT_mtip,  bus.clint.mtipIrq());
         core.writeU64(SLOT_msip,  bus.clint.msipIrq());
 
-        // 3. Evaluate combinational logic for next cycle
+        // 3. Evaluate combinational logic for next cycle and update req.rdy
         core.evalComb();
+        const uint64_t next_imem_rdy = (!imem_resp_val || core.readU64(SLOT_imem__resp__rdy)) ? 1ULL : 0ULL;
+        const uint64_t next_dmem_rdy = (!dmem_resp_val || core.readU64(SLOT_dmem__resp__rdy)) ? 1ULL : 0ULL;
+        if (next_imem_rdy != core.readU64(SLOT_imem__req__rdy) ||
+            next_dmem_rdy != core.readU64(SLOT_dmem__req__rdy)) {
+            core.writeU64(SLOT_imem__req__rdy, next_imem_rdy);
+            core.writeU64(SLOT_dmem__req__rdy, next_dmem_rdy);
+            core.evalComb();
+        }
 
         if (__builtin_expect(bus.poweroff_requested, 0)) {
             if (!stop_on_text.empty() && bus.uart.tx_log.find(stop_on_text) != std::string::npos) {

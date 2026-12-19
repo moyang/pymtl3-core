@@ -321,12 +321,19 @@ def _register_core_ports(top, builder, CppBitsCls) -> Dict[str, int]:
 
   for bus_name in ("imem", "dmem"):
     ifc = getattr(top, bus_name)
-    intern_leaf(f"{bus_name}__req__en", ifc.req.en)
+    intern_leaf(f"{bus_name}__req__val", ifc.req.val)
     intern_leaf(f"{bus_name}__req__rdy", ifc.req.rdy)
     intern_leaf(f"{bus_name}__req__msg", ifc.req.msg)
-    intern_leaf(f"{bus_name}__resp__en", ifc.resp.en)
+    intern_leaf(f"{bus_name}__resp__val", ifc.resp.val)
     intern_leaf(f"{bus_name}__resp__rdy", ifc.resp.rdy)
     intern_leaf(f"{bus_name}__resp__msg", ifc.resp.msg)
+
+  for stream_name in ("mngr2proc", "proc2mngr"):
+    if hasattr(top, stream_name):
+      ifc = getattr(top, stream_name)
+      intern_leaf(f"{stream_name}__val", ifc.val)
+      intern_leaf(f"{stream_name}__rdy", ifc.rdy)
+      intern_leaf(f"{stream_name}__msg", ifc.msg)
 
   return slots
 

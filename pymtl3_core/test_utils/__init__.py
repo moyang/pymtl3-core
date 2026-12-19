@@ -2,14 +2,46 @@
 ==========================================================================
 __init__.py
 ==========================================================================
-Reusable Batten-style processor test harness (`ProcTestHarness`),
-inheritable instruction test suite (`BaseProcTests`), and assembly test
-helpers (`asm_test`).
-
-Populated in Phase 1.
+Reusable Batten-style `val`/`rdy` processor test harness
+(`ProcTestHarness`, `SparseTestMemCL`, `run_proc_test`, `asm_test`) and
+inheritable instruction verification suite (`BaseProcTests`).
 
 Author : Yanghui Ou
   Date : Dec 19, 2026
 """
 
-__all__ = []
+from .BaseProcTests import BaseProcTests
+from .harness import (
+  ProcTestHarness,
+  SparseTestMemCL,
+  asm_test,
+  run_proc_test,
+)
+from .inst_utils import (
+  gen_dword_data,
+  gen_imm_value_test,
+  gen_nops,
+  gen_rr_dest_dep_test,
+  gen_rr_src01_template,
+  gen_rr_src0_dep_test,
+  gen_rr_src1_dep_test,
+  gen_rr_value_test,
+  gen_word_data,
+)
+
+__all__ = [
+  "BaseProcTests",
+  "ProcTestHarness",
+  "SparseTestMemCL",
+  "asm_test",
+  "gen_dword_data",
+  "gen_imm_value_test",
+  "gen_nops",
+  "gen_rr_dest_dep_test",
+  "gen_rr_src01_template",
+  "gen_rr_src0_dep_test",
+  "gen_rr_src1_dep_test",
+  "gen_rr_value_test",
+  "gen_word_data",
+  "run_proc_test",
+]

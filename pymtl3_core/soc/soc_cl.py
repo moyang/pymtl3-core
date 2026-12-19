@@ -16,7 +16,8 @@ import struct
 from typing import Callable, Optional, Type
 
 from pymtl3 import *
-from pymtl3.stdlib.mem import MemMinionIfcRTL, MemMsgType, mk_mem_msg
+from pymtl3.stdlib.mem import MemMsgType, mk_mem_msg
+from pymtl3.stdlib.stream.ifcs import MinionIfcRTL
 
 from ..cores import DEFAULT_CORE, create_core
 from .clint import Clint
@@ -190,8 +191,8 @@ class LinuxSoCCL(Component):
     s.bus = bus
     req_cls, resp_cls = mk_mem_msg(8, 64, 64)
 
-    s.imem  = MemMinionIfcRTL(req_cls, resp_cls)
-    s.dmem  = MemMinionIfcRTL(req_cls, resp_cls)
+    s.imem  = MinionIfcRTL(req_cls, resp_cls)
+    s.dmem  = MinionIfcRTL(req_cls, resp_cls)
     s.mtime = OutPort(Bits64)
     s.meip  = OutPort(Bits1)
     s.seip  = OutPort(Bits1)
@@ -200,9 +201,9 @@ class LinuxSoCCL(Component):
 
     # Registered PyMTL3 signals ensure exact shared-memory parity across
     # DefaultPassGroup, CppCompiledPassGroup, and RustCompiledPassGroup.
-    s.imem_resp_en_r  = Wire(Bits1)
+    s.imem_resp_val_r = Wire(Bits1)
     s.imem_resp_msg_r = Wire(resp_cls)
-    s.dmem_resp_en_r  = Wire(Bits1)
+    s.dmem_resp_val_r = Wire(Bits1)
     s.dmem_resp_msg_r = Wire(resp_cls)
     s.mtime_r         = Wire(Bits64)
     s.meip_r          = Wire(Bits1)
@@ -210,11 +211,9 @@ class LinuxSoCCL(Component):
     s.mtip_r          = Wire(Bits1)
     s.msip_r          = Wire(Bits1)
 
-    s.imem.req.rdy  //= 1
-    s.dmem.req.rdy  //= 1
-    s.imem.resp.en  //= s.imem_resp_en_r
+    s.imem.resp.val //= s.imem_resp_val_r
     s.imem.resp.msg //= s.imem_resp_msg_r
-    s.dmem.resp.en  //= s.dmem_resp_en_r
+    s.dmem.resp.val //= s.dmem_resp_val_r
     s.dmem.resp.msg //= s.dmem_resp_msg_r
     s.mtime         //= s.mtime_r
     s.meip          //= s.meip_r
@@ -224,11 +223,16 @@ class LinuxSoCCL(Component):
 
     s._resp_cls = resp_cls
 
+    @update
+    def up_req_rdy():
+      s.imem.req.rdy @= (~s.imem_resp_val_r) | s.imem.resp.rdy
+      s.dmem.req.rdy @= (~s.dmem_resp_val_r) | s.dmem.resp.rdy
+
     @update_ff
     def up_service_bus():
       if s.reset:
-        s.imem_resp_en_r  <<= b1(0)
-        s.dmem_resp_en_r  <<= b1(0)
+        s.imem_resp_val_r <<= b1(0)
+        s.dmem_resp_val_r <<= b1(0)
         s.mtime_r         <<= b64(s.bus.clint.mtime)
         s.meip_r          <<= b1(0)
         s.seip_r          <<= b1(0)
@@ -239,18 +243,20 @@ class LinuxSoCCL(Component):
       s.bus.tick()
 
       # Instruction fetch port (always 8-byte aligned physical read)
-      if s.imem.req.en:
+      imem_accept = s.imem.req.val & ((~s.imem_resp_val_r) | s.imem.resp.rdy)
+      if imem_accept:
         addr = int(s.imem.req.msg.addr)
         data, fault = s.bus.read(addr, 8)
         s.imem_resp_msg_r <<= s._resp_cls(
             MemMsgType.READ, int(s.imem.req.msg.opaque), fault, 0, data
         )
-        s.imem_resp_en_r  <<= b1(1)
-      else:
-        s.imem_resp_en_r  <<= b1(0)
+        s.imem_resp_val_r <<= b1(1)
+      elif s.imem.resp.rdy:
+        s.imem_resp_val_r <<= b1(0)
 
       # Data port (1/2/4/8-byte read or write)
-      if s.dmem.req.en:
+      dmem_accept = s.dmem.req.val & ((~s.dmem_resp_val_r) | s.dmem.resp.rdy)
+      if dmem_accept:
         addr = int(s.dmem.req.msg.addr)
         mlen = int(s.dmem.req.msg.len)
         size = 8 if mlen == 0 else mlen
@@ -262,9 +268,9 @@ class LinuxSoCCL(Component):
         else:
           data, fault = s.bus.read(addr, size)
           s.dmem_resp_msg_r <<= s._resp_cls(MemMsgType.READ, opaque, fault, mlen, data)
-        s.dmem_resp_en_r  <<= b1(1)
-      else:
-        s.dmem_resp_en_r  <<= b1(0)
+        s.dmem_resp_val_r <<= b1(1)
+      elif s.dmem.resp.rdy:
+        s.dmem_resp_val_r <<= b1(0)
 
       s.mtime_r <<= b64(s.bus.clint.mtime)
       s.meip_r  <<= b1(s.bus.plic.meip)
@@ -305,8 +311,11 @@ class LinuxSoCSystem(Component):
     s.core.seip    //= s.soc.seip
     s.core.mtip    //= s.soc.mtip
     s.core.msip    //= s.soc.msip
-    s.core.core_id  //= 0
-    s.core.reset_pc //= reset_pc
+    s.core.core_id        //= 0
+    s.core.reset_pc       //= reset_pc
+    s.core.mngr2proc.val  //= 0
+    s.core.mngr2proc.msg  //= 0
+    s.core.proc2mngr.rdy  //= 1
 
   def configure_boot(
       s,

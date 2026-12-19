@@ -192,6 +192,13 @@ CSR_CYCLE         = 0xC00
 CSR_TIME          = 0xC01
 CSR_INSTRET       = 0xC02
 
+# Batten / ECE 4750 Custom M-Mode Test & Stats CSRs
+# (0x7C0..0x7FF = M-mode custom R/W; 0xFC0..0xFFF = M-mode custom R/O)
+CSR_PROC2MNGR     = 0x7C0
+CSR_STATS_EN      = 0x7C1
+CSR_MNGR2PROC     = 0xFC0
+CSR_NUMCORES      = 0xFC1
+
 # ------------------------------------------------------------------------
 # MISA Value: RV64IMAFDCSU (MXL=2 + A, C, D, F, I, M, S, U)
 # ------------------------------------------------------------------------

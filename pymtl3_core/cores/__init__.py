@@ -15,6 +15,7 @@ from .interface import (
   EXPORTED_SCALAR_SIGNALS,
   REQUIRED_MEM_INTERFACES,
   REQUIRED_SCALAR_PORTS,
+  REQUIRED_STREAM_INTERFACES,
   validate_core_interface,
 )
 from .ooo import OooProc, OooRV64GCCoreRTL
@@ -42,6 +43,7 @@ __all__ = [
   "OooRV64GCCoreRTL",
   "REQUIRED_MEM_INTERFACES",
   "REQUIRED_SCALAR_PORTS",
+  "REQUIRED_STREAM_INTERFACES",
   "RV64GCLinuxCoreRTL",
   "create_core",
   "get_core_spec",
