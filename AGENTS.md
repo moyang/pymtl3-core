@@ -150,18 +150,26 @@ Follow the Cornell/PyMTL3 RTL style consistently across all hardware modules in
 ## 6. Git Workflow & Commit Hygiene
 
 1. **Check Local & Remote History Before Editing AND Before Pushing**:
+   - The two GitHub remotes are intentionally separate standalone repositories
+     with different visibility:
+     - `origin`: `git@github.com:moyang/pymtl3-core.git` (**public**)
+     - `upstream`: `git@github.com:pymtl/pymtl3-core.git` (**private**; cannot
+       be linked via GitHub fork because forks of private repos cannot be
+       public).
    - Before starting work AND again immediately before pushing, run
      `git status`, `git fetch --all`, and inspect remote commits across **both**
-     configured remotes (`origin`: `git@github.com:moyang/pymtl3-core.git`, and
-     `upstream`: `git@github.com:pymtl/pymtl3-core.git`):
+     configured remotes:
      ```bash
      git fetch --all
      git log --oneline HEAD..origin/main
      git log --oneline HEAD..upstream/main
      ```
-   - If collaborators have pushed new commits to either remote, integrate them
-     cleanly (rebase or merge) and re-run the test suite before pushing. Never
-     force-push over collaborator commits.
+   - Whenever other contributors push updates to `upstream`
+     (`pymtl/pymtl3-core`), cleanly integrate those commits into local `main`
+     (fast-forward, rebase, or merge), re-run the test suite, and **sync them
+     to `origin` (`moyang/pymtl3-core`) as well** so the public repository
+     stays up to date with `upstream`. Never force-push over collaborator
+     commits.
 2. **Small, Focused, Logically Coherent Commits**: Divide work into clean,
    atomic commits (e.g., scaffolding, RTL subunits, core RTL, SoC
    peripherals, simulation/export runners, tests, documentation) with clear,
