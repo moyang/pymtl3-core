@@ -211,51 +211,35 @@ guidelines) in [User Guide §8: Plugging In a New CPU Core Implementation](docs/
 
 ---
 
-## Repository Layout
+## Representative Line Trace Example (`OooProc`, ECE 4750 Style)
+
+All three cores implement fixed-width, label-free **Cornell ECE 4750 /
+Batten-style `line_trace()`** (enabled automatically with `pytest ... -s`).
+Below is a live `OooProc` (`W=5`) trace on a 6-cycle load followed by
+independent ALU operations (`#` = stall/busy, `~` = mispredict squash, ROB
+head→tail strip: `.` pending, `*` completed out-of-order):
 
 ```text
-pymtl3-core/
-├── AGENTS.md                        # Mandatory PyMTL3 RTL & engineering rules
-├── LICENSE                          # BSD 3-Clause License (Moyang Wang)
-├── THIRD_PARTY_NOTICES.md           # Open-source copyright & architectural inspirations
-├── pyproject.toml                   # Python package & pytest configuration
-├── rv64gc_linux/
-│   ├── rtl/                         # Shared reusable PyMTL3 RTL subunits
-│   │   ├── defs.py                  # ISA opcodes, CSRs, traps, Sv39 constants
-│   │   ├── alu_mul_div.py           # RV64IM ALU, multiply & divide
-│   │   ├── rvc_decompressor.py      # RV64C 16-bit -> 32-bit decompressor
-│   │   ├── fpu.py                   # IEEE-754 binary32/64 FPU
-│   │   └── tlb.py                   # Sv39 4 KiB + 2 MiB/1 GiB hardware TLB
-│   ├── cores/                       # Pluggable RV64GC CPU core implementations
-│   │   ├── interface.py             # Standard 17-port contract & validator
-│   │   ├── registry.py              # CoreSpec registry (list_cores / create_core)
-│   │   ├── fsm/                     # Multi-cycle FSM reference core (+ README.md)
-│   │   ├── inorder/                 # 5-stage pipelined in-order core (+ README.md)
-│   │   └── ooo/                     # Configurable 5-wide superscalar OOO core (+ README.md)
-│   ├── soc/                         # Shared QEMU virt-compatible SoC peripherals
-│   │   ├── memory_map.py            # Physical memory map & Reset BootROM
-│   │   ├── dtb.py                   # Pure-Python FDT v17 Device Tree compiler
-│   │   ├── clint.py                 # Core-Local Interruptor (CLINT)
-│   │   ├── plic.py                  # SiFive PLIC (31 sources, M/S contexts)
-│   │   ├── uart.py                  # NS16550A UART (FIFO, DLAB, loopback)
-│   │   └── soc_cl.py                # Core-agnostic PyMTL3 LinuxSoCCL & LinuxSoCSystem
-│   └── sim/                         # Shared 6-backend runner & sim_cpp exporter
-│       ├── cpp_exporter.py          # Core-agnostic PyMTL3 sim_cpp -> C++17 builder
-│       ├── runner.py                # Unified 6-backend simulation API
-│       └── cpp_soc/soc_main.cc      # Zero-Python C++17 SoC driver
-├── benchmarks/                      # Bare-metal RV64GC benchmark suite (C + ASM)
-├── scripts/
-│   ├── fetch_linux_images.py        # SHA-256 verified upstream image fetcher
-│   ├── boot_linux.py                # CLI Linux boot runner (--core / --backend)
-│   └── run_benchmarks.py            # Core performance & 6-backend sim speed harness
-├── tests/                           # 74-test shared + core-specific verification suite
-└── docs/
-    ├── architecture.md              # Multi-core architecture, contract, Sv39 MMU & SoC
-    ├── benchmarks.md                # Detailed core performance & 6-backend speed report
-    ├── user_guide.md                # Setup, usage, Linux boot & core plug-in handbook
-    ├── verification.md              # 74-test matrix, zero-fallback & Linux boot results
-    └── figures/                     # Publication-grade Batten-style SVG/PNG figures
+cyc  mngr2proc        > [F       |D (dispatch)            |X: ALU (5-wide)        |M   |F   |ROB (head->tail)|C (commit)              ] > proc2mngr
+---- ----------------   ----------------------------------------------------------------------------------------------------------------   ----------------
+ 57: .                > [~       |~                       |bne                     |    |    |.               |                        ] >                 
+ 58: .                > [00000210|                        |                        |    |    |*               |bne                     ] >                 
+ 59: .                > [00000224|ld   add  addi addi mul |                        |    |    |                |                        ] >                 
+ 60: .                > [00000238|add  add  addi bne      |addi addi               |ld  |    |.....           |                        ] >                 
+ 61: .                > [#       |#                       |mul  addi               |#   |    |..**.....       |                        ] >                 
+ 62: .                > [#       |#                       |add  bne                |#   |    |..***..*.       |                        ] >                 
+ 63: .                > [#       |#                       |                        |#   |    |..****.**       |                        ] >                 
+ ...                                 (6 younger ops complete OOO behind the 6-cycle load)
+ 66: .                > [#       |#                       |                        |ld* |    |..****.**       |                        ] >                 
+ 67: .                > [#       |#                       |add                     |    |    |*.****.**       |ld                      ] >                 
+ 68: .                > [#       |#                       |add                     |    |    |*****.**        |add  addi addi mul  add ] >                 
+ 69: .                > [#       |#                       |                        |    |    |***             |add  addi bne           ] >                 
+ 70: .                > [00000238|csrw                    |                        |    |    |                |csrw                    ] > 00000000000000c3
 ```
+
+See the [Line Tracing Guide](docs/line_tracing.md) for side-by-side live traces
+comparing `FsmProc`, `InOrderProc`, and `OooProc` (including a 56-cycle `fdiv.d`
+overlap and eager partial branch misprediction recovery example).
 
 ---
 

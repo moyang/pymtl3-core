@@ -2,25 +2,47 @@
 ==========================================================================
 __init__.py
 ==========================================================================
-Shared, reusable PyMTL3 hardware subunits for pymtl3-core processors.
-
-RTL is the default modeling level, so canonical module and class names
-omit the `RTL` suffix (`IntAluMulDiv`, `Fpu`, `RvcDecomp`, `Sv39Tlb`).
-Existing implementations in `pymtl3_core.rtl` are aliased here while
-Phase 2 extracts and decomposes shared subunits cleanly.
+Shared reusable PyMTL3 hardware units for RV64GC processor cores.
 
 Author : Moyang Wang, Yanghui Ou
   Date : Dec 19, 2026
 """
 
-from ..rtl.alu_mul_div import AluMulDivRTL as IntAluMulDiv
-from ..rtl.fpu import FpuRTL as Fpu
-from ..rtl.rvc_decompressor import RvcDecompressorRTL as RvcDecomp
-from ..rtl.tlb import Sv39TlbRTL as Sv39Tlb
+from .AmoAlu import AmoAlu
+from .CsrFile import CsrFile
+from .fpu import Fpu, FpuAddMul, FpuCmpCvt, FpuDivSqrt, FpuPack, FpuUnpack
+from .ImmGen import ImmGen
+from .InstDecode import InstDecode
+from .IntAluMulDiv import IntAluMulDiv
+from .MemAlign import AddrAlignCheck, LoadAlign, StoreAlign
+from .RegFile import FpRegFile, IntRegFile
+from .RvcDecomp import RvcDecomp
+from .Sv39PermCheck import Sv39PermCheck
+from .Sv39Ptw import PTW_IDLE, PTW_REQ, PTW_WAIT, Sv39Ptw
+from .Sv39Tlb import Sv39Tlb
 
 __all__ = [
-  "Fpu",
   "IntAluMulDiv",
   "RvcDecomp",
   "Sv39Tlb",
+  "Sv39PermCheck",
+  "Sv39Ptw",
+  "PTW_IDLE",
+  "PTW_REQ",
+  "PTW_WAIT",
+  "Fpu",
+  "FpuUnpack",
+  "FpuPack",
+  "FpuCmpCvt",
+  "FpuAddMul",
+  "FpuDivSqrt",
+  "ImmGen",
+  "InstDecode",
+  "AmoAlu",
+  "LoadAlign",
+  "StoreAlign",
+  "AddrAlignCheck",
+  "IntRegFile",
+  "FpRegFile",
+  "CsrFile",
 ]

@@ -11,8 +11,11 @@ Author : Yanghui Ou
 """
 
 from collections import deque
+import os
 from random import Random
 import struct
+import subprocess
+import sys
 from typing import Any, Callable, Dict, Optional, Tuple, Type
 
 from pymtl3 import *
@@ -324,3 +327,37 @@ def run_proc_test(
   )
 
   return cycles, int( th.proc.minstret_out ), stats_cycles
+
+#-------------------------------------------------------------------------
+# assert_zero_fallback
+#-------------------------------------------------------------------------
+# Verify `comp_cls(**kwargs)` compiles with `python_blocks == 0` under
+# both `RustCompiledPassGroup` and `CppCompiledPassGroup`.
+
+def assert_zero_fallback( comp_cls: Type[ Component ], **kwargs ) -> None:
+  from pymtl3.passes.sim_rust import RustCompiledPassGroup
+
+  dut = comp_cls( **kwargs )
+  dut.elaborate()
+  dut.apply( RustCompiledPassGroup() )
+  st_rs = dut._sim.rust_stats
+  assert st_rs[ "python_blocks" ]   == 0, st_rs
+  assert st_rs[ "compiled_blocks" ] >  0, st_rs
+
+  env_cpp = dict( os.environ )
+  env_cpp[ "PYMTL_CPP_BITS" ] = "1"
+  env_cpp.pop( "PYMTL_BITS", None )
+  mod_name = comp_cls.__module__
+  cls_name = comp_cls.__name__
+  code_cpp = (
+    f"from {mod_name} import {cls_name}; "
+    "from pymtl3.passes.sim_cpp import CppCompiledPassGroup; "
+    f"dut = {cls_name}( **{kwargs!r} ); dut.elaborate(); "
+    "dut.apply( CppCompiledPassGroup() ); "
+    "st = dut._sim.cpp_stats; "
+    "assert st[ 'python_blocks' ] == 0, st; "
+    "assert st[ 'compiled_blocks' ] > 0, st"
+  )
+  subprocess.run(
+    [ sys.executable, "-c", code_cpp ], env=env_cpp, check=True
+  )

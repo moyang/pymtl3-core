@@ -15,6 +15,7 @@ from .harness import (
   ProcTestHarness,
   SparseTestMemCL,
   asm_test,
+  assert_zero_fallback,
   run_proc_test,
 )
 from .inst_utils import (
@@ -34,6 +35,7 @@ __all__ = [
   "ProcTestHarness",
   "SparseTestMemCL",
   "asm_test",
+  "assert_zero_fallback",
   "gen_dword_data",
   "gen_imm_value_test",
   "gen_nops",

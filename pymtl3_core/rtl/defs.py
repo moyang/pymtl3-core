@@ -309,3 +309,11 @@ MMU_ACCESS_STORE = 2
 CANONICAL_QNAN_F32 = 0xFFFFFFFF7FC00000
 CANONICAL_QNAN_F64 = 0x7FF8000000000000
 NAN_BOX_PREFIX     = 0xFFFFFFFF00000000
+
+# ------------------------------------------------------------------------
+# Branch Predictor Entry Types (BTB / RAS)
+# ------------------------------------------------------------------------
+BTB_COND = 0
+BTB_JMP  = 1
+BTB_CALL = 2
+BTB_RET  = 3

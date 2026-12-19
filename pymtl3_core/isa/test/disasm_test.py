@@ -1,6 +1,6 @@
 """
 ==========================================================================
-test_disasm.py
+disasm_test.py
 ==========================================================================
 Unit tests for `pymtl3_core.isa.disasm` (`disassemble_inst`,
 `disassemble_inst_tiny`, `expand_rvc`) verifying RV64GC + Batten CSR

@@ -33,11 +33,13 @@ from .inst import (
 
 class BaseProcTests:
 
+  ProcType   = None
+  ProcKwargs = {}
+  Backend    = "rust_compiled"
+
   @classmethod
   def setup_class( cls ):
-    cls.ProcType   = None
-    cls.ProcKwargs = {}
-    cls.Backend    = "rust_compiled"
+    pass
 
   def run_sim( s, gen_test, cmdline_opts, *, add_delays: bool = False ):
     assert s.ProcType is not None

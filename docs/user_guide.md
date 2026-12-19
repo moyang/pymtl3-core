@@ -129,7 +129,7 @@ pytest -v tests/test_ooo_microarch.py
 RUN_FULL_LINUX_BOOT=1 pytest -v tests/test_linux_boot.py
 
 # Inspect ECE 4750 / Batten-style cycle-by-cycle line traces on any core
-pytest tests/test_batten_proc_suite.py -k "TestOooProc and test_csr and basic" -s
+pytest pymtl3_core/cores/ooo/test/OooProc_test.py -k "test_csr and basic" -s
 ```
 
 See [Verification Report](verification.md) for the complete module-by-module
