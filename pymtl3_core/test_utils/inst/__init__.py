@@ -16,6 +16,7 @@ from . import (
   inst_fp,
   inst_mem,
   inst_muldiv,
+  inst_priv,
   inst_rvc,
 )
 
@@ -27,5 +28,6 @@ __all__ = [
   "inst_fp",
   "inst_mem",
   "inst_muldiv",
+  "inst_priv",
   "inst_rvc",
 ]

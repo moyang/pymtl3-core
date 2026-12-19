@@ -1,23 +1,20 @@
-# `fsm` Core — Multi-Cycle Finite-State Machine RV64GC Core (`FsmRV64GCCoreRTL`)
+# `fsm` Core — Multi-Cycle Finite-State Machine RV64GC Core (`FsmProc`)
 
-The `fsm` core (`FsmRV64GCCoreRTL`, with backward-compatible alias
-`RV64GCLinuxCoreRTL`) is the **baseline scalar reference implementation** in
-`pymtl3-core`. Written in **100% pure PyMTL3 Register-Transfer Level (RTL)**
-with zero Python fallback blocks, it implements the full **RISC-V 64-bit
-General-Purpose plus Compressed (RV64GC)** Instruction Set Architecture (ISA)
-(`RV64IMAFDC + Zicsr + Zifencei`) and **RISC-V Privileged Architecture v1.12**
-with a hardware **Sv39 Memory Management Unit (MMU)** using a clean 16-state
-non-pipelined Finite-State Machine (FSM).
+The `fsm` core (`FsmProc`, with backward-compatible aliases
+`FsmRV64GCCoreRTL` and `RV64GCLinuxCoreRTL`) is the **baseline scalar reference
+implementation** in `pymtl3-core`. Written in **100% pure PyMTL3 RTL**
+following Christopher Batten / ECE 4750 structural **Control / Datapath
+decomposition**, it implements the full **RISC-V 64-bit General-Purpose plus
+Compressed (RV64GC)** ISA (`RV64IMAFDC + Zicsr + Zifencei`) and **RISC-V
+Privileged Architecture v1.12** with a hardware **Sv39 MMU**.
 
-Because of its minimal hardware state (`553` compiled signal slots across `14`
-native RTL update blocks), `fsm` achieves the **highest raw simulation cycle
-rate** across all six PyMTL3 simulation backends (up to **8.59 Mcycles/s** in
-standalone C++17) and serves as the golden architectural reference when
-developing or debugging new pluggable cores.
-
-- **Implementation**: [core.py](core.py) (`2,085` lines of pure PyMTL3 RTL)
-- **Registry Name**: `fsm` (default core in `rv64gc_linux/cores/registry.py`)
-- **Author**: Moyang Wang (`moyangwang@gmail.com`)
+- **Implementation**:
+  - [FsmProc.py](FsmProc.py) — structural top-level composition & ECE 4750 `line_trace()`
+  - [FsmProcCtrl.py](FsmProcCtrl.py) — non-pipelined control FSM, trap arbitrator & acyclic `val`/`rdy` handshakes
+  - [FsmProcDpath.py](FsmProcDpath.py) — datapath registers & shared units from `pymtl3_core.units` (`RvcDecomp`, `InstDecode`, `IntRegFile`, `FpRegFile`, `IntAluMulDiv`, `Fpu`, `AmoAlu`, `LoadAlign`, `AddrAlignCheck`, `CsrFile`, `Sv39Tlb`, `Sv39PermCheck`, `Sv39Ptw`)
+  - [test/FsmProc_test.py](test/FsmProc_test.py) — co-located `BaseProcTests` & zero-fallback compilation tests
+- **Registry Name**: `fsm` (default core in `pymtl3_core/cores/registry.py`)
+- **Author**: Moyang Wang, Yanghui Ou
 
 ---
 

@@ -164,8 +164,9 @@ register_core(
     core_cls    = FsmProc,
     microarch   = "non-pipelined multi-cycle in-order FSM",
     description = (
-      "Reference single-issue, non-pipelined 16-state in-order FSM "
-      "RV64GC + Privileged v1.12 + Sv39 core (14 native RTL blocks)."
+      "Reference single-issue, non-pipelined multi-cycle FSM RV64GC + "
+      "Privileged v1.12 + Sv39 core (Batten-style FsmProcCtrl / "
+      "FsmProcDpath composed from shared pymtl3_core.units)."
     ),
   )
 )

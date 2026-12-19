@@ -24,6 +24,7 @@ from .inst import (
   inst_fp,
   inst_mem,
   inst_muldiv,
+  inst_priv,
   inst_rvc,
 )
 
@@ -170,3 +171,17 @@ class BaseProcTests:
 
   def test_rvc_rand_delays( s, cmdline_opts ):
     s.run_sim( inst_rvc.gen_rvc_mixed_test, cmdline_opts, add_delays=True )
+
+  #-----------------------------------------------------------------------
+  # Privileged v1.12 Traps, Delegation & Sv39 MMU / PTW
+  #-----------------------------------------------------------------------
+
+  @pytest.mark.parametrize( "name,gen_test", [
+    asm_test( inst_priv.gen_trap_delegation_test ),
+    asm_test( inst_priv.gen_sv39_mmu_test        ),
+  ] )
+  def test_priv( s, name, gen_test, cmdline_opts ):
+    s.run_sim( gen_test, cmdline_opts )
+
+  def test_priv_rand_delays( s, cmdline_opts ):
+    s.run_sim( inst_priv.gen_sv39_mmu_test, cmdline_opts, add_delays=True )

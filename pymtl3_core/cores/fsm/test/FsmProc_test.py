@@ -9,8 +9,12 @@ Author : Yanghui Ou
 """
 
 from pymtl3_core.cores import FsmProc
-from pymtl3_core.test_utils import BaseProcTests
+from pymtl3_core.test_utils import BaseProcTests, assert_zero_fallback
 
 
 class TestFsmProc( BaseProcTests ):
   ProcType = FsmProc
+
+
+def test_zero_fallback_compilation():
+  assert_zero_fallback( FsmProc )

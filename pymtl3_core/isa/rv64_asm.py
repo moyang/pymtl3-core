@@ -695,6 +695,10 @@ def _encode_inst(
     return struct.pack( "<I", 0x10200073 )
   if mnem == "wfi":
     return struct.pack( "<I", 0x10500073 )
+  if mnem == "sfence.vma":
+    rs1 = _parse_xreg( ops[ 0 ] ) if len( ops ) >= 1 else 0
+    rs2 = _parse_xreg( ops[ 1 ] ) if len( ops ) >= 2 else 0
+    return struct.pack( "<I", _enc_r( 0x73, 0, 0, rs1, rs2, 0x09 ) )
 
   # RV64A: lr/sc/amo with optional .aq/.rl/.aqrl
   parts = mnem.split( "." )
