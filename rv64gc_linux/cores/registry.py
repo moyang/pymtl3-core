@@ -11,6 +11,8 @@ out-of-order superscalar processor):
   2. Register a `CoreSpec` entry below via `register_core(...)`.
   3. Run `pytest -v --core <name>` and
      `python scripts/boot_linux.py --core <name> ...`.
+
+Author : Moyang Wang (moyangwang@gmail.com)
 """
 
 import inspect
@@ -21,6 +23,8 @@ from typing import Dict, List, Optional, Tuple, Type
 from pymtl3 import Component
 
 from .fsm import FsmRV64GCCoreRTL
+from .inorder import InOrderRV64GCCoreRTL
+from .ooo import OooRV64GCCoreRTL
 
 
 @dataclass(frozen=True)
@@ -85,10 +89,11 @@ def create_core(
     name: Optional[str] = None,
     *,
     default_reset_pc: int = 0x00001000,
+    **kwargs,
 ) -> Component:
   """Instantiate a registered RV64GC CPU core by *name*."""
   spec = get_core_spec(name)
-  return spec.core_cls(default_reset_pc=default_reset_pc)
+  return spec.core_cls(default_reset_pc=default_reset_pc, **kwargs)
 
 
 # ------------------------------------------------------------------------
@@ -102,6 +107,35 @@ register_core(
         description=(
             "Reference single-issue, non-pipelined 16-state in-order FSM "
             "RV64GC + Privileged v1.12 + Sv39 core (14 native RTL blocks)."
+        ),
+    )
+)
+
+register_core(
+    CoreSpec(
+        name="in-order",
+        core_cls=InOrderRV64GCCoreRTL,
+        microarch="5-stage single-issue in-order pipeline",
+        description=(
+            "5-stage pipelined single-issue in-order RV64GC + Privileged v1.12 "
+            "+ Sv39 core with full EX/MEM/WB bypass, 64-entry BTB/GShare BHT + "
+            "8-entry RAS, 512 B L1 I-cache, and split ITLB/DTLB (inspired by "
+            "UC Berkeley Rocket)."
+        ),
+    )
+)
+
+register_core(
+    CoreSpec(
+        name="ooo",
+        core_cls=OooRV64GCCoreRTL,
+        microarch="5-wide configurable superscalar out-of-order",
+        description=(
+            "Configurable W-wide (default W=5) superscalar out-of-order RV64GC "
+            "+ Privileged v1.12 + Sv39 core with 32-entry ROB, Int/FP register "
+            "renaming, 16-entry age-ordered IQ, W parallel ALU pipes, 8-entry "
+            "SQ with store-to-load forwarding, 1 KiB multi-line I-cache, BTB/"
+            "GShare/RAS, and split ITLB/DTLB (inspired by UC Berkeley BOOM)."
         ),
     )
 )
