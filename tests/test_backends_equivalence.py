@@ -135,21 +135,30 @@ m_fail:
 
 .align 2
 s_trap_entry:
-  # Switch to S-mode kernel stack via sscratch
+  # Switch to S-mode kernel stack via sscratch and save all RV64 caller-saved regs
   csrrw sp, sscratch, sp
-  addi sp, sp, -64
-  sd ra,  0(sp)
-  sd t0,  8(sp)
-  sd t1, 16(sp)
-  sd t2, 24(sp)
-  sd a0, 32(sp)
-  sd a1, 40(sp)
-  sd a7, 48(sp)
+  addi sp, sp, -128
+  sd ra,    0(sp)
+  sd t0,    8(sp)
+  sd t1,   16(sp)
+  sd t2,   24(sp)
+  sd t3,   32(sp)
+  sd t4,   40(sp)
+  sd t5,   48(sp)
+  sd t6,   56(sp)
+  sd a0,   64(sp)
+  sd a1,   72(sp)
+  sd a2,   80(sp)
+  sd a3,   88(sp)
+  sd a4,   96(sp)
+  sd a5,  104(sp)
+  sd a6,  112(sp)
+  sd a7,  120(sp)
 
   csrr a0, scause
   csrr a1, sepc
   mv a2, a7
-  ld a3, 32(sp)
+  ld a3, 64(sp)
   call s_trap_c
   # s_trap_c returns next sepc in a0; overwrite saved a0 only for U-ECALL (scause==8)
   csrw sepc, a0
@@ -159,16 +168,25 @@ s_trap_entry:
   bne t0, t1, 1f
   la t0, s_syscall_ret
   ld t1, 0(t0)
-  sd t1, 32(sp)
+  sd t1, 64(sp)
 1:
-  ld ra,  0(sp)
-  ld t0,  8(sp)
-  ld t1, 16(sp)
-  ld t2, 24(sp)
-  ld a0, 32(sp)
-  ld a1, 40(sp)
-  ld a7, 48(sp)
-  addi sp, sp, 64
+  ld ra,    0(sp)
+  ld t0,    8(sp)
+  ld t1,   16(sp)
+  ld t2,   24(sp)
+  ld t3,   32(sp)
+  ld t4,   40(sp)
+  ld t5,   48(sp)
+  ld t6,   56(sp)
+  ld a0,   64(sp)
+  ld a1,   72(sp)
+  ld a2,   80(sp)
+  ld a3,   88(sp)
+  ld a4,   96(sp)
+  ld a5,  104(sp)
+  ld a6,  112(sp)
+  ld a7,  120(sp)
+  addi sp, sp, 128
   csrrw sp, sscratch, sp
   sret
 
@@ -416,3 +434,64 @@ def test_all_six_backends_bit_exact_equivalence(tmp_path):
     assert r["final_pc"] == ref["final_pc"], f"pc mismatch {backend}: {r} vs {ref}"
     assert r["final_priv"] == ref["final_priv"], f"priv mismatch {backend}: {r} vs {ref}"
     assert r["uart_output"] == ref["uart_output"]
+
+
+def test_stop_on_text_and_stdin_after_parity(tmp_path):
+  """Regression test: verify `stdin_after` and `stop_on_text` produce identical
+  cycle counts and UART output across native Python and `cpp_standalone`."""
+  blob = build_micro_os_binary()
+  bin_path = str(tmp_path / "micro_os.bin")
+  with open(bin_path, "wb") as f:
+    f.write(blob)
+
+  def run_one(backend: str, stdin_text, stdin_after, stop_on):
+    env = dict(os.environ)
+    if backend == "cpp_standalone":
+      env["PYMTL_CPP_BITS"] = "1"
+      env.pop("PYMTL_BITS", None)
+    else:
+      env.pop("PYMTL_CPP_BITS", None)
+      env["PYMTL_BITS"] = "1"
+    code = f"""
+import json
+from rv64gc_linux.sim import run_simulation
+res = run_simulation(
+    backend={backend!r},
+    bios_path={bin_path!r},
+    dram_size=4 * 1024 * 1024,
+    mtime_div=4,
+    max_cycles=100_000,
+    stdin_text={stdin_text!r},
+    stdin_after={stdin_after!r},
+    stop_on_text={stop_on!r},
+    quiet=True,
+)
+print(json.dumps({{
+    "cycles": res.cycles,
+    "instret": res.instret,
+    "final_pc": res.final_pc,
+    "poweroff": res.poweroff,
+    "stop_matched": res.stop_matched,
+    "uart_output": res.uart_output,
+}}))
+"""
+    proc = subprocess.run(
+        [sys.executable, "-c", code],
+        env=env,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    return json.loads(proc.stdout.strip().splitlines()[-1])
+
+  # 1. Verify `stop_on_text` halts early before poweroff on the exact same cycle
+  py_stop = run_one("python", None, None, "S-BOOT")
+  cpp_stop = run_one("cpp_standalone", None, None, "S-BOOT")
+  assert py_stop["stop_matched"] is True and py_stop["poweroff"] is False
+  assert cpp_stop == py_stop, f"stop_on_text mismatch: {cpp_stop} vs {py_stop}"
+
+  # 2. Verify `stdin_after` injects '!' on the exact same cycle and completes boot
+  py_inj = run_one("python", "!", "S-BOOT", None)
+  cpp_inj = run_one("cpp_standalone", "!", "S-BOOT", None)
+  assert py_inj["poweroff"] is True and py_inj["uart_output"] == "S-BOOT\nIRQ-OK\nU-OK\n"
+  assert cpp_inj == py_inj, f"stdin_after mismatch: {cpp_inj} vs {py_inj}"

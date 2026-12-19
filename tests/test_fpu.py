@@ -124,3 +124,51 @@ def test_fpu_binary32_nanboxing_and_conversions():
   assert math.isclose(nanbox_to_f32(f32_pi), 3.1415927, rel_tol=1e-6)
   f64_back = run(FPU_CVT_D_S, 1, f32_to_nanbox(2.5))
   assert u64_to_f64(f64_back) == 2.5
+
+
+def test_fpu_fma_cancellation_and_rdn_zero_sign():
+  """Regression tests for FMA catastrophic cancellation normalization and
+  IEEE-754 RDN (round toward -infinity) sign-of-zero semantics."""
+  run = _mk_fpu()
+
+  # 1. Catastrophic cancellation where product - c cancels the upper 64 bits
+  #    and leaves bit 42 (or bits 63..43) of res_lo set:
+  #    (1 + 2^-20) * (1 - 2^-20) + (-1.0) = -2^-40
+  a = f64_to_u64(1.0 + 2.0**-20)
+  b = f64_to_u64(1.0 - 2.0**-20)
+  c = f64_to_u64(-1.0)
+  res = u64_to_f64(run(FPU_FMADD, 1, a, b, c))
+  assert res == -(2.0**-40), f"Expected -2^-40, got {res!r}"
+
+  # Deeper cancellation: (1 + 2^-30) * (1 + 2^-31) + (-1 - 2^-30 - 2^-31) = 2^-61
+  # (product low bits have bit 42+ non-zero while hi cancels completely)
+  a2 = f64_to_u64(1.0 + 2.0**-30)
+  b2 = f64_to_u64(1.0 + 2.0**-31)
+  c2 = f64_to_u64(-(1.0 + 2.0**-30 + 2.0**-31))
+  res2 = u64_to_f64(run(FPU_FMADD, 1, a2, b2, c2))
+  assert res2 == 2.0**-61, f"Expected 2^-61, got {res2!r}"
+
+  # Even deeper: (1 + 2^-32) * (1 + 2^-32) + (-1 - 2^-31) = 2^-64
+  # In 106-bit product layout (bit 104 = 1.0), 2^-64 lands at bit 40 (< 42),
+  # and (1 + 2^-31) * (1 + 2^-31) + (-1 - 2^-30) = 2^-62 lands right at bit 42!
+  a3 = f64_to_u64(1.0 + 2.0**-31)
+  b3 = f64_to_u64(1.0 + 2.0**-31)
+  c3 = f64_to_u64(-(1.0 + 2.0**-30))
+  res3 = u64_to_f64(run(FPU_FMADD, 1, a3, b3, c3))
+  assert res3 == 2.0**-62, f"Expected 2^-62, got {res3!r}"
+
+  # 2. IEEE-754 RDN (rm=2) exact-zero sign must be -0.0; RNE (rm=0) must be +0.0
+  pos_zero = 0x0000000000000000
+  neg_zero = 0x8000000000000000
+  assert run(FPU_ADD, 1, pos_zero, neg_zero, rm=0) == pos_zero
+  assert run(FPU_ADD, 1, pos_zero, neg_zero, rm=2) == neg_zero
+  assert run(FPU_SUB, 1, f64_to_u64(3.5), f64_to_u64(3.5), rm=0) == pos_zero
+  assert run(FPU_SUB, 1, f64_to_u64(3.5), f64_to_u64(3.5), rm=2) == neg_zero
+  assert run(FPU_FMADD, 1, f64_to_u64(2.0), f64_to_u64(3.0), f64_to_u64(-6.0), rm=0) == pos_zero
+  assert run(FPU_FMADD, 1, f64_to_u64(2.0), f64_to_u64(3.0), f64_to_u64(-6.0), rm=2) == neg_zero
+
+  # Binary32 RDN exact zero must be NaN-boxed -0.0
+  f32_neg_zero = 0xFFFFFFFF80000000
+  f32_pos_zero = 0xFFFFFFFF00000000
+  assert run(FPU_SUB, 0, f32_to_nanbox(4.25), f32_to_nanbox(4.25), rm=0) == f32_pos_zero
+  assert run(FPU_SUB, 0, f32_to_nanbox(4.25), f32_to_nanbox(4.25), rm=2) == f32_neg_zero

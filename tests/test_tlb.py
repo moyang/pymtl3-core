@@ -79,3 +79,23 @@ def test_tlb_2m_megapage_and_1g_gigapage():
   _refill(dut, vpn=giga_vpn_base, asid=3, ppn=0x80000, flags=fl, level=2)
   assert _lookup(dut, giga_vpn_base | 0x3FFFF, 7) == (1, 0x80000, fl, 2)
   assert _lookup(dut, giga_vpn_base + (1 << 18), 7)[0] == 0
+
+
+def test_tlb_global_superpage_refill_overwrites_in_place_across_asids():
+  """Regression test: refilling an existing Global (PTE.G=1) superpage under a
+  different ASID must overwrite the original slot rather than creating a
+  duplicate lower-priority slot that shadows the updated PTE flags."""
+  dut = _mk_tlb()
+  fl_clean = PTE_V | PTE_R | PTE_W | PTE_G | PTE_A
+  fl_dirty = PTE_V | PTE_R | PTE_W | PTE_G | PTE_A | PTE_D
+
+  mega_vpn_base = 0x12000 << 9
+  # Fill slot 0 as Global under ASID 1 with D=0
+  _refill(dut, vpn=mega_vpn_base, asid=1, ppn=0x80200, flags=fl_clean, level=1)
+  assert _lookup(dut, mega_vpn_base | 0x055, 2) == (1, 0x80200, fl_clean, 1)
+
+  # Refill the same Global superpage under ASID 2 with D=1 -> must update slot 0
+  _refill(dut, vpn=mega_vpn_base, asid=2, ppn=0x80200, flags=fl_dirty, level=1)
+  assert _lookup(dut, mega_vpn_base | 0x055, 1) == (1, 0x80200, fl_dirty, 1)
+  assert _lookup(dut, mega_vpn_base | 0x055, 2) == (1, 0x80200, fl_dirty, 1)
+  assert _lookup(dut, mega_vpn_base | 0x055, 99) == (1, 0x80200, fl_dirty, 1)
