@@ -23,6 +23,8 @@ Executes a full RV64GC M/S/U-mode Sv39 Micro-OS workload exercising:
 
 Asserts 100% identical cycle count, retired instruction count (`minstret`),
 final PC, final privilege mode, exit code, and UART console transcript!
+
+Author : Moyang Wang (moyangwang@gmail.com)
 """
 
 import json
@@ -321,9 +323,15 @@ static void s_boot(void) {
   *(volatile uint32_t *)0x0C201000ULL = 0;
   *(volatile uint8_t *)0x10000001ULL = 1; // UART IER = ERBFI
 
-  // Wait via WFI for timer tick and UART RX '!'
-  while (!timer_ticks || rx_char != '!') {
-    asm volatile("wfi");
+  // Wait via WFI for timer tick and UART RX '!' (mask SIE around check to avoid lost wakeup)
+  for (;;) {
+    asm volatile("csrc sstatus, %0" :: "r"(1ULL << 1) : "memory");
+    if (timer_ticks && rx_char == '!') {
+      asm volatile("csrs sstatus, %0" :: "r"(1ULL << 1) : "memory");
+      break;
+    }
+    asm volatile("wfi" ::: "memory");
+    asm volatile("csrs sstatus, %0" :: "r"(1ULL << 1) : "memory");
   }
   sbi_puts("IRQ-OK\n");
   drop_to_u((uint64_t)u_main, (uint64_t)_u_stack_top);
