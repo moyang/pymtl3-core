@@ -195,10 +195,14 @@ def run_simulation(
     sys_top.sim_tick()
     cycles += 1
     if sys_top.bus.poweroff_requested:
+      if stop_on_text and stop_on_text in sys_top.bus.uart.get_tx_text():
+        stop_matched = True
       break
     if (cycles & 0xFF) == 0:
       if not stdin_injected and stdin_after in sys_top.bus.uart.get_tx_text():
+        from ..soc.memory_map import UART_IRQ_ID
         sys_top.bus.uart.push_rx(stdin_text.encode("utf-8"))
+        sys_top.bus.plic.set_irq_level(UART_IRQ_ID, sys_top.bus.uart.irq_level)
         stdin_injected = True
       if stop_on_text and stop_on_text in sys_top.bus.uart.get_tx_text():
         stop_matched = True
@@ -248,10 +252,9 @@ def _run_cpp_standalone(
     with open(bootrom_file, "wb") as f:
       f.write(bootrom)
 
-    dram_mb = max(1, (dram_size + (1024 * 1024 - 1)) // (1024 * 1024))
     cmd = [
         bin_path,
-        "--dram-mb", str(dram_mb),
+        "--dram-bytes", str(dram_size),
         "--mtime-div", str(mtime_div),
         "--max-cycles", str(max_cycles),
         "--reset-pc", hex(reset_pc),

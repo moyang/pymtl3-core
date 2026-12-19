@@ -114,8 +114,31 @@ def main() -> None:
     )
     sys.exit(2)
 
-  initrd_path = None if args.no_initrd else (args.initrd if os.path.isfile(args.initrd) else None)
-  kernel_path = args.kernel if (args.kernel and os.path.isfile(args.kernel)) else None
+  if not os.path.isfile(args.bios):
+    print(
+        f"ERROR: BIOS image not found: {args.bios}\n"
+        f"Run `python scripts/fetch_linux_images.py` first to download OpenSBI and Linux.",
+        file=sys.stderr,
+    )
+    sys.exit(2)
+
+  kernel_path = args.kernel if args.kernel else None
+  if kernel_path and not os.path.isfile(kernel_path):
+    print(
+        f"ERROR: Kernel image not found: {kernel_path}\n"
+        f"Run `python scripts/fetch_linux_images.py` or pass --kernel '' for bare-metal firmware.",
+        file=sys.stderr,
+    )
+    sys.exit(2)
+
+  initrd_path = None if args.no_initrd else (args.initrd if args.initrd else None)
+  if initrd_path and not os.path.isfile(initrd_path):
+    print(
+        f"ERROR: Initrd image not found: {initrd_path}\n"
+        f"Run `python scripts/fetch_linux_images.py` or pass --no-initrd.",
+        file=sys.stderr,
+    )
+    sys.exit(2)
 
   res = run_simulation(
       backend=args.backend,
@@ -146,6 +169,8 @@ def main() -> None:
       f"  Stop Match  : {res.stop_matched}",
       file=sys.stderr,
   )
+  if args.stop_on and not res.stop_matched and not res.poweroff:
+    sys.exit(1)
   sys.exit(res.exit_code if res.poweroff else 0)
 
 

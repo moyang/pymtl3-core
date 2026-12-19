@@ -86,6 +86,7 @@ class LinuxBus:
 
   def tick(self) -> None:
     self.clint.tick()
+    self.uart.tick()
     self.plic.set_irq_level(UART_IRQ_ID, self.uart.irq_level)
 
   def read(self, addr: int, size: int) -> tuple:
@@ -172,7 +173,7 @@ class LinuxBus:
         self.exit_code = 0
       elif code == SYSCON_FAIL:
         self.poweroff_requested = True
-        self.exit_code = (data >> 16) or 1
+        self.exit_code = ((data >> 16) & 0xFFFF) or 1
       elif code == SYSCON_RESET:
         self.reboot_requested = True
       return 0

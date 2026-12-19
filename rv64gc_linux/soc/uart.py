@@ -50,8 +50,16 @@ class Uart16550:
     self.dll = 0
     self.dlm = 0
     self.thre_ip = False
+    self.tx_irq_delay = 0
     self.tx_buffer.clear()
     self.rx_fifo.clear()
+
+  def tick(self) -> None:
+    """Advance TX shift-register countdown to raise THRE IRQ after ISR exit."""
+    if self.tx_irq_delay > 0:
+      self.tx_irq_delay -= 1
+      if self.tx_irq_delay == 0:
+        self.thre_ip = True
 
   def push_rx(self, data: bytes) -> None:
     for b in data:
@@ -120,18 +128,21 @@ class Uart16550:
       elif self.mcr & 0x10:
         # Loopback mode routes TX byte into RX FIFO
         self.rx_fifo.append(byte)
-        self.thre_ip = True
+        self.thre_ip = False
+        self.tx_irq_delay = 64
       else:
         self.tx_buffer.append(byte)
         if self.tx_callback is not None:
           self.tx_callback(byte)
-        self.thre_ip = True
+        # Deassert THRE while burst is in flight; uart.tick() raises THRE after ISR exit
+        self.thre_ip = False
+        self.tx_irq_delay = 64
     elif reg == self.REG_IER_DLM:
       if dlab:
         self.dlm = byte
       else:
         self.ier = byte & 0x0F
-        if self.ier & self.IER_ETBEI:
+        if (self.ier & self.IER_ETBEI) and self.tx_irq_delay == 0:
           self.thre_ip = True
     elif reg == self.REG_IIR_FCR:
       self.fcr = byte

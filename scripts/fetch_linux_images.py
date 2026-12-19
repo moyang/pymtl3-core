@@ -16,6 +16,7 @@ licenses (see `THIRD_PARTY_NOTICES.md`):
 
 import argparse
 import gzip
+import hashlib
 import io
 import lzma
 import os
@@ -23,20 +24,26 @@ import stat
 import struct
 import tarfile
 import urllib.request
-from typing import Dict, List, Tuple
+import zlib
+from typing import List, Optional, Tuple
 
 OPENSBI_URL = (
     "https://github.com/riscv-software-src/opensbi/releases/download/"
     "v1.9/opensbi-1.9-rv-bin.tar.xz"
 )
+OPENSBI_SHA256 = "7deb9e0ca589aa365b8588cae310f615dea68ba18b63917dd059b39577a59e9b"
+
 ALPINE_LINUX_URL = (
-    "https://dl-cdn.alpinelinux.org/alpine/latest-stable/main/riscv64/"
+    "https://dl-cdn.alpinelinux.org/alpine/v3.25/main/riscv64/"
     "linux-lts-7.3.9-r0.apk"
 )
+ALPINE_LINUX_SHA256 = "2255bf0bee2a98350ae97b00b5bba35a4572d140d6c82ef1bdd88f069cfd79ee"
+
 ALPINE_BUSYBOX_URL = (
-    "https://dl-cdn.alpinelinux.org/alpine/latest-stable/main/riscv64/"
+    "https://dl-cdn.alpinelinux.org/alpine/v3.25/main/riscv64/"
     "busybox-static-1.38.0-r13.apk"
 )
+ALPINE_BUSYBOX_SHA256 = "4a1f67a536c4dc40809c55b707d542efb52385d937d70d00556047634bbc0e24"
 
 INIT_SCRIPT = """#!/bin/sh
 mount -t proc proc /proc
@@ -64,33 +71,60 @@ exec /bin/sh
 """
 
 
-def _download(url: str, dst: str) -> None:
+def _sha256_file(path: str) -> str:
+  h = hashlib.sha256()
+  with open(path, "rb") as f:
+    for chunk in iter(lambda: f.read(1024 * 1024), b""):
+      h.update(chunk)
+  return h.hexdigest()
+
+
+def _write_atomic(dst: str, data: bytes) -> None:
+  part = dst + ".part"
+  with open(part, "wb") as f:
+    f.write(data)
+  os.replace(part, dst)
+
+
+def _download(url: str, dst: str, expected_sha256: Optional[str] = None) -> None:
   if os.path.isfile(dst) and os.path.getsize(dst) > 0:
-    print(f"[cached] {dst}")
-    return
+    if expected_sha256 is None or _sha256_file(dst) == expected_sha256:
+      print(f"[cached] {dst}")
+      return
+    print(f"[warn  ] SHA-256 mismatch on cached {dst}; re-downloading")
+    os.remove(dst)
   print(f"[fetch ] {url} -> {dst}")
   os.makedirs(os.path.dirname(dst), exist_ok=True)
   req = urllib.request.Request(url, headers={"User-Agent": "pymtl3-rv64gc-core-linux/0.1"})
-  with urllib.request.urlopen(req, timeout=120) as resp, open(dst + ".part", "wb") as out:
+  part = dst + ".part"
+  h = hashlib.sha256()
+  with urllib.request.urlopen(req, timeout=120) as resp, open(part, "wb") as out:
     while True:
       chunk = resp.read(1024 * 1024)
       if not chunk:
         break
       out.write(chunk)
-  os.replace(dst + ".part", dst)
+      h.update(chunk)
+  if expected_sha256 is not None and h.hexdigest() != expected_sha256:
+    os.remove(part)
+    raise RuntimeError(
+        f"SHA-256 verification failed for {url}: got {h.hexdigest()}, expected {expected_sha256}"
+    )
+  os.replace(part, dst)
 
 
 def _extract_raw_riscv_image(blob: bytes) -> bytes:
   """Unwrap gzip or Linux EFI zboot container if needed to obtain raw `Image`."""
-  # 1. Raw RISC-V Image already? Magic "RISCV\x00\x00\x00" at offset 0x30 or "RSC\x05" at 0x38
   if len(blob) > 0x40 and (blob[0x30:0x36] == b"RISCV\x00" or blob[0x38:0x3C] == b"RSC\x05"):
     return blob
-  # 2. Plain gzip-compressed Image.gz
   if blob[:2] == b"\x1f\x8b":
     return gzip.decompress(blob)
-  # 3. Linux EFI zboot container: header has "zimg" at offset 4, payload offset/size at 8/12
   if len(blob) > 0x30 and blob[4:8] == b"zimg":
     pay_off, pay_sz = struct.unpack_from("<II", blob, 8)
+    if pay_off + pay_sz > len(blob):
+      raise RuntimeError(
+          f"Corrupt EFI zboot header: payload [{pay_off}, {pay_off + pay_sz}) > {len(blob)}"
+      )
     comp_type = blob[0x18:0x20].split(b"\x00")[0].decode("ascii", errors="ignore")
     payload = blob[pay_off : pay_off + pay_sz]
     print(f"[zboot ] unwrapping EFI zboot payload (comp={comp_type!r}, {len(payload)} bytes)")
@@ -167,48 +201,29 @@ def build_busybox_initramfs(busybox_elf: bytes, dst_cpio: str) -> None:
   add_file("init", INIT_SCRIPT.encode("ascii"), 0o755)
   entries.append(_cpio_entry("TRAILER!!!", 0, b"", ino=0))
 
-  with open(dst_cpio, "wb") as f:
-    for e in entries:
-      f.write(e)
+  _write_atomic(dst_cpio, b"".join(entries))
   print(f"[initrd] built {dst_cpio} ({os.path.getsize(dst_cpio):,} bytes)")
 
 
 def _extract_tar_member_bytes(archive_path: str, predicate) -> Tuple[str, bytes]:
   """Read the first tar member matching *predicate(name)* (supports multi-stream .apk)."""
-  # Alpine .apk files are concatenated gzip streams; Python tarfile handles
-  # the data stream directly if we open raw gzip via gzip.open!
   if archive_path.endswith(".apk") or archive_path.endswith(".tar.gz"):
-    with gzip.open(archive_path, "rb") as gz:
-      raw_tar = gz.read()
-    # APK has 1-2 concatenated tar archives (signature/control + data).
-    # Scan tar headers sequentially across all concatenated streams.
-    pos = 0
-    with tarfile.open(fileobj=io.BytesIO(raw_tar), mode="r:") as tf:
-      for m in tf.getmembers():
-        if predicate(m.name):
-          fobj = tf.extractfile(m)
-          if fobj is not None:
-            return m.name, fobj.read()
-    # If .apk had multiple concatenated gzip members, iterate via gzip/zlib
+    # Cleanly iterate over concatenated gzip streams using zlib's unused_data
     with open(archive_path, "rb") as rawf:
-      data = rawf.read()
-    # Find all gzip member headers (\x1f\x8b\x08) and try opening each as tar
-    idx = 0
-    while True:
-      idx = data.find(b"\x1f\x8b\x08", idx)
-      if idx < 0:
-        break
+      remaining = rawf.read()
+    while remaining:
+      decomp = zlib.decompressobj(16 + zlib.MAX_WBITS)
+      tar_bytes = decomp.decompress(remaining) + decomp.flush()
+      remaining = decomp.unused_data
       try:
-        dec = gzip.decompress(data[idx:])
-        with tarfile.open(fileobj=io.BytesIO(dec), mode="r:") as tf:
+        with tarfile.open(fileobj=io.BytesIO(tar_bytes), mode="r:") as tf:
           for m in tf.getmembers():
             if predicate(m.name):
               fobj = tf.extractfile(m)
               if fobj is not None:
                 return m.name, fobj.read()
-      except Exception:
-        pass
-      idx += 3
+      except tarfile.TarError:
+        continue
     raise RuntimeError(f"Matching member not found in {archive_path}")
 
   with tarfile.open(archive_path, mode="r:*") as tf:
@@ -235,20 +250,19 @@ def main() -> None:
 
   # 1. OpenSBI v1.9 (fw_jump.bin)
   opensbi_tar = os.path.join(dl_dir, "opensbi-1.9-rv-bin.tar.xz")
-  _download(OPENSBI_URL, opensbi_tar)
+  _download(OPENSBI_URL, opensbi_tar, OPENSBI_SHA256)
   fw_jump_path = os.path.join(out_dir, "fw_jump.bin")
   if not os.path.isfile(fw_jump_path):
     name, fw_bytes = _extract_tar_member_bytes(
         opensbi_tar,
         lambda n: n.endswith("share/opensbi/lp64/generic/firmware/fw_jump.bin"),
     )
-    with open(fw_jump_path, "wb") as f:
-      f.write(fw_bytes)
+    _write_atomic(fw_jump_path, fw_bytes)
     print(f"[opensbi] extracted {name} -> {fw_jump_path} ({len(fw_bytes):,} bytes)")
 
   # 2. BusyBox static (riscv64) -> uncompressed initramfs.cpio
   bb_apk = os.path.join(dl_dir, "busybox-static-riscv64.apk")
-  _download(ALPINE_BUSYBOX_URL, bb_apk)
+  _download(ALPINE_BUSYBOX_URL, bb_apk, ALPINE_BUSYBOX_SHA256)
   initrd_path = os.path.join(out_dir, "initramfs.cpio")
   if not os.path.isfile(initrd_path):
     name, bb_bytes = _extract_tar_member_bytes(
@@ -261,14 +275,13 @@ def main() -> None:
   # 3. Linux Kernel Image (Alpine Linux 7.3.9 LTS)
   image_path = os.path.join(out_dir, "Image")
   linux_apk = os.path.join(dl_dir, "alpine-linux-lts-riscv64.apk")
-  _download(ALPINE_LINUX_URL, linux_apk)
+  _download(ALPINE_LINUX_URL, linux_apk, ALPINE_LINUX_SHA256)
   if not os.path.isfile(image_path):
     name, vmlinuz = _extract_tar_member_bytes(
         linux_apk, lambda n: "boot/vmlinuz" in n
     )
     raw_img = _extract_raw_riscv_image(vmlinuz)
-    with open(image_path, "wb") as f:
-      f.write(raw_img)
+    _write_atomic(image_path, raw_img)
     print(f"[linux ] extracted {name} -> {image_path} ({len(raw_img):,} bytes)")
 
   print("\nPrepared images in:", out_dir)

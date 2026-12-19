@@ -69,9 +69,9 @@ class Clint:
       self.msip = data & 1
     elif CLINT_MTIMECMP_OFFSET <= offset < CLINT_MTIMECMP_OFFSET + 8:
       shift = (offset - CLINT_MTIMECMP_OFFSET) * 8
-      wmask = mask << shift
-      self.mtimecmp = (self.mtimecmp & ~wmask) | ((data << shift) & wmask)
+      wmask = (mask << shift) & 0xFFFFFFFFFFFFFFFF
+      self.mtimecmp = ((self.mtimecmp & ~wmask) | ((data << shift) & wmask)) & 0xFFFFFFFFFFFFFFFF
     elif CLINT_MTIME_OFFSET <= offset < CLINT_MTIME_OFFSET + 8:
       shift = (offset - CLINT_MTIME_OFFSET) * 8
-      wmask = mask << shift
-      self.mtime = (self.mtime & ~wmask) | ((data << shift) & wmask)
+      wmask = (mask << shift) & 0xFFFFFFFFFFFFFFFF
+      self.mtime = ((self.mtime & ~wmask) | ((data << shift) & wmask)) & 0xFFFFFFFFFFFFFFFF

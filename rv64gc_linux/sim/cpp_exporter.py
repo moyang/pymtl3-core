@@ -803,6 +803,16 @@ def _source_fingerprint() -> str:
     h.update(path.encode("utf-8"))
     with open(path, "rb") as f:
       h.update(f.read())
+  # Include installed PyMTL3 sim_cpp pass files so switching PyMTL3 branches
+  # (e.g. v1 vs v2 arena ABI) automatically invalidates the cache.
+  try:
+    import pymtl3.passes.sim_cpp.CppCodegen as _cg
+    cg_path = os.path.abspath(_cg.__file__)
+    h.update(cg_path.encode("utf-8"))
+    with open(cg_path, "rb") as f:
+      h.update(f.read())
+  except Exception:
+    pass
   return h.hexdigest()[:16]
 
 
@@ -830,8 +840,17 @@ def build_standalone_cpp_binary(
       if f.read().strip() == fp:
         return bin_path
 
-  # Step 1: Export C++17 RTL model (via subprocess if PYMTL_CPP_BITS != 1)
+  # Step 1: Export C++17 RTL model (always verify live CppBits is active,
+  # spawning a clean PYMTL_CPP_BITS=1 subprocess otherwise).
+  can_inproc = False
   if os.environ.get("PYMTL_CPP_BITS") == "1":
+    try:
+      from pymtl3.datatypes import Bits1 as _LiveBits1
+      from pymtl3.datatypes._cpp_ext import load_cpp_ext
+      can_inproc = issubclass(_LiveBits1, load_cpp_ext().Bits)
+    except Exception:
+      can_inproc = False
+  if can_inproc:
     export_core_to_cpp(build_dir)
   else:
     env = dict(os.environ)

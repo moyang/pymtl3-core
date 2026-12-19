@@ -163,8 +163,8 @@ struct Plic {
     }
 
     void write(uint64_t off, uint32_t size, uint64_t data) {
-        uint32_t d = static_cast<uint32_t>(data & 0xFFFFFFFFULL);
-        (void)size;
+        uint64_t mask = (size >= 8) ? ~uint64_t(0) : ((uint64_t(1) << (size * 8)) - 1ULL);
+        uint32_t d = static_cast<uint32_t>(data & mask & 0xFFFFFFFFULL);
         if (off >= 0x000004ULL && off < 0x000080ULL) {
             uint32_t id = static_cast<uint32_t>(off >> 2);
             if (id < 32) priority[id] = d & 0x7U;
@@ -175,11 +175,11 @@ struct Plic {
         } else if (off == 0x200000ULL) {
             threshold[0] = d & 0x7U;
         } else if (off == 0x200004ULL) {
-            if (d >= 1 && d < 32) claimed &= ~(1U << d);
+            if (d >= 1 && d < 32 && (enable[0] & (1U << d))) claimed &= ~(1U << d);
         } else if (off == 0x201000ULL) {
             threshold[1] = d & 0x7U;
         } else if (off == 0x201004ULL) {
-            if (d >= 1 && d < 32) claimed &= ~(1U << d);
+            if (d >= 1 && d < 32 && (enable[1] & (1U << d))) claimed &= ~(1U << d);
         }
     }
 };
@@ -187,10 +187,19 @@ struct Plic {
 struct Uart16550 {
     uint8_t ier = 0, fcr = 0, lcr = 0, mcr = 0, scr = 0, dll = 0, dlm = 0;
     bool thre_ip = false;
+    uint32_t tx_irq_delay = 0;
     bool echo_stdout = true;
     std::deque<uint8_t> rx_fifo;
     std::string tx_log;
     std::ofstream* log_file = nullptr;
+
+    inline void tick() {
+        if (tx_irq_delay > 0) {
+            if (--tx_irq_delay == 0) {
+                thre_ip = true;
+            }
+        }
+    }
 
     inline bool irqLevel() const {
         bool rx = ((ier & 0x01U) != 0) && !rx_fifo.empty();
@@ -254,7 +263,8 @@ struct Uart16550 {
                     dll = byte;
                 } else if (mcr & 0x10U) {
                     rx_fifo.push_back(byte);
-                    thre_ip = true;
+                    thre_ip = false;
+                    tx_irq_delay = 64;
                 } else {
                     tx_log.push_back(static_cast<char>(byte));
                     if (echo_stdout) {
@@ -265,7 +275,8 @@ struct Uart16550 {
                         log_file->put(static_cast<char>(byte));
                         log_file->flush();
                     }
-                    thre_ip = true;
+                    thre_ip = false;
+                    tx_irq_delay = 64;
                 }
                 break;
             case 1:
@@ -273,7 +284,7 @@ struct Uart16550 {
                     dlm = byte;
                 } else {
                     ier = byte & 0x0FU;
-                    if (ier & 0x02U) thre_ip = true;
+                    if ((ier & 0x02U) && tx_irq_delay == 0) thre_ip = true;
                 }
                 break;
             case 2:
@@ -306,6 +317,7 @@ struct LinuxBusCpp {
 
     inline void tick() {
         clint.tick();
+        uart.tick();
         plic.setIrqLevel(UART_IRQ_ID, uart.irqLevel());
     }
 
@@ -408,7 +420,7 @@ uint64_t parseU64(const char* s) {
 } // namespace
 
 int main(int argc, char** argv) {
-    size_t dram_mb = 128;
+    size_t dram_bytes = 128ULL * 1024ULL * 1024ULL;
     uint64_t mtime_div = 10;
     uint64_t max_cycles = 500000000ULL;
     uint64_t reset_pc = BOOTROM_BASE;
@@ -436,7 +448,8 @@ int main(int argc, char** argv) {
             }
             return argv[++i];
         };
-        if (arg == "--dram-mb")          dram_mb = static_cast<size_t>(parseU64(needVal("--dram-mb")));
+        if (arg == "--dram-mb")          dram_bytes = static_cast<size_t>(parseU64(needVal("--dram-mb"))) * 1024ULL * 1024ULL;
+        else if (arg == "--dram-bytes")  dram_bytes = static_cast<size_t>(parseU64(needVal("--dram-bytes")));
         else if (arg == "--mtime-div")   mtime_div = parseU64(needVal("--mtime-div"));
         else if (arg == "--max-cycles")  max_cycles = parseU64(needVal("--max-cycles"));
         else if (arg == "--reset-pc")    reset_pc = parseU64(needVal("--reset-pc"));
@@ -459,7 +472,16 @@ int main(int argc, char** argv) {
         }
     }
 
-    LinuxBusCpp bus(dram_mb * 1024ULL * 1024ULL, mtime_div);
+    if (dram_bytes == 0) {
+        std::fprintf(stderr, "ERROR: DRAM size must be > 0 bytes\n");
+        return 2;
+    }
+    if (mtime_div == 0) {
+        std::fprintf(stderr, "ERROR: --mtime-div must be >= 1\n");
+        return 2;
+    }
+
+    LinuxBusCpp bus(dram_bytes, mtime_div);
     bus.uart.echo_stdout = !quiet;
 
     std::ofstream uart_log_file;
@@ -473,17 +495,26 @@ int main(int argc, char** argv) {
         if (!loadFileInto(bootrom_path, bus.bootrom.data(), bus.bootrom.size(), loaded)) return 2;
     }
     if (!bios_path.empty()) {
-        if (bios_addr < DRAM_BASE || bios_addr >= DRAM_BASE + bus.dram.size()) return 2;
+        if (bios_addr < DRAM_BASE || bios_addr >= DRAM_BASE + bus.dram.size()) {
+            std::fprintf(stderr, "ERROR: --bios-addr 0x%llx outside DRAM\n", static_cast<unsigned long long>(bios_addr));
+            return 2;
+        }
         size_t off = static_cast<size_t>(bios_addr - DRAM_BASE);
         if (!loadFileInto(bios_path, bus.dram.data() + off, bus.dram.size() - off, loaded)) return 2;
     }
     if (!kernel_path.empty()) {
-        if (kernel_addr < DRAM_BASE || kernel_addr >= DRAM_BASE + bus.dram.size()) return 2;
+        if (kernel_addr < DRAM_BASE || kernel_addr >= DRAM_BASE + bus.dram.size()) {
+            std::fprintf(stderr, "ERROR: --kernel-addr 0x%llx outside DRAM\n", static_cast<unsigned long long>(kernel_addr));
+            return 2;
+        }
         size_t off = static_cast<size_t>(kernel_addr - DRAM_BASE);
         if (!loadFileInto(kernel_path, bus.dram.data() + off, bus.dram.size() - off, loaded)) return 2;
     }
     if (!initrd_path.empty()) {
-        if (initrd_addr < DRAM_BASE || initrd_addr >= DRAM_BASE + bus.dram.size()) return 2;
+        if (initrd_addr < DRAM_BASE || initrd_addr >= DRAM_BASE + bus.dram.size()) {
+            std::fprintf(stderr, "ERROR: --initrd-addr 0x%llx outside DRAM\n", static_cast<unsigned long long>(initrd_addr));
+            return 2;
+        }
         size_t off = static_cast<size_t>(initrd_addr - DRAM_BASE);
         if (!loadFileInto(initrd_path, bus.dram.data() + off, bus.dram.size() - off, loaded)) return 2;
     }
@@ -586,12 +617,15 @@ int main(int argc, char** argv) {
         core.evalComb();
 
         if (__builtin_expect(bus.poweroff_requested, 0)) {
+            if (!stop_on_text.empty() && bus.uart.tx_log.find(stop_on_text) != std::string::npos) {
+                stopped_on_text = true;
+            }
             ++cycle;
             break;
         }
 
-        // Periodic checks for scripted stdin / stop-on-text (amortized)
-        if ((cycle & 0x3FFULL) == 0) {
+        // Match Python runner.py polling cadence & phase: ((cycle + 1) & 0xFF) == 0
+        if (((cycle + 1ULL) & 0xFFULL) == 0) {
             if (!stdin_injected && bus.uart.tx_log.find(stdin_trigger) != std::string::npos) {
                 for (char c : stdin_str) bus.uart.rx_fifo.push_back(static_cast<uint8_t>(c));
                 bus.plic.setIrqLevel(UART_IRQ_ID, bus.uart.irqLevel());

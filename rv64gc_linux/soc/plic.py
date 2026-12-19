@@ -112,10 +112,10 @@ class Plic:
     elif offset == 0x200000:
       self.threshold[0] = data & 0x7
     elif offset == 0x200004:
-      if 1 <= data < self.NUM_SOURCES:
+      if 1 <= data < self.NUM_SOURCES and (self.enable[0] & (1 << data)):
         self.claimed &= ~(1 << data)
     elif offset == 0x201000:
       self.threshold[1] = data & 0x7
     elif offset == 0x201004:
-      if 1 <= data < self.NUM_SOURCES:
+      if 1 <= data < self.NUM_SOURCES and (self.enable[1] & (1 << data)):
         self.claimed &= ~(1 << data)

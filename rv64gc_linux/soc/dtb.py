@@ -57,11 +57,11 @@ def _u32_list(vals: List[int]) -> bytes:
 
 
 def _str_prop(text: str) -> bytes:
-  return text.encode("ascii") + b"\x00"
+  return text.encode("utf-8") + b"\x00"
 
 
 def _strlist_prop(items: List[str]) -> bytes:
-  return b"".join(item.encode("ascii") + b"\x00" for item in items)
+  return b"".join(item.encode("utf-8") + b"\x00" for item in items)
 
 
 class FdtNode:
