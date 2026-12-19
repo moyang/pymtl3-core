@@ -205,12 +205,12 @@ def gen_sim_translation_flow() -> str:
   )
 
   py_pass = d.tool_box(16, 70, 160, 44, "Native PyMTL3\nDefaultPassGroup\n(Pure Python, VCD/Trace)", style="neutral", sw=1.0, fs=10.0)
-  rust_pass = d.tool_box(200, 70, 160, 44, "Rust Engine (sim_rust)\nRustSim / RustCompiled\n(Cranelift JIT, ~7.8 MHz)", style="tool", sw=1.0, fs=10.0)
+  rust_pass = d.tool_box(200, 70, 160, 44, "Rust Engine (sim_rust)\nRustSim / RustCompiled\n(Cranelift JIT, ~7.8 Mc/s)", style="tool", sw=1.0, fs=10.0)
   cpp_pass = d.tool_box(384, 70, 160, 44, "C++17 Engine (sim_cpp)\nCppSim / CppCompiled\n& Standalone Export", style="interface", sw=1.0, fs=10.0)
 
   py_exec = d.box(16, 138, 160, 42, "LinuxSoCSystem (CL)\nUnit + Privileged Tests\n& Early Boot Cross-Check", style="neutral", sw=0.95, fs=9.8)
-  rust_exec = d.box(200, 138, 160, 42, "LinuxSoCSystem (JIT)\nFast ISA / Sv39 Suite\n(19/19 Tests in ~6 s)", style="tool", sw=0.95, fs=9.8)
-  cpp_exec = d.box(384, 138, 160, 42, "Zero-Python C++17 SoC\nOpenSBI 1.9 + Linux 7.3\n+ BusyBox (~8.8 MHz)", style="interface", sw=1.05, fs=9.8)
+  rust_exec = d.box(200, 138, 160, 42, "LinuxSoCSystem (JIT)\nFast ISA / Sv39 Suite\n(29 Default / 30 Tests)", style="tool", sw=0.95, fs=9.8)
+  cpp_exec = d.box(384, 138, 160, 42, "Zero-Python C++17 SoC\nOpenSBI 1.9 + Linux 7.3\n+ BusyBox (8.39 Mc/s)", style="interface", sw=1.05, fs=9.8)
 
   parity = d.box(
       16, 204, 528, 30,

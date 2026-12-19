@@ -45,7 +45,7 @@
   </g>
     <text x="280" y="83.8" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10" fill="#000000" text-anchor="middle">Rust Engine (sim_rust)</text>
   <text x="280" y="95.4" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10" fill="#000000" text-anchor="middle">RustSim / RustCompiled</text>
-  <text x="280" y="107" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10" fill="#000000" text-anchor="middle">(Cranelift JIT, ~7.8 MHz)</text>
+  <text x="280" y="107" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10" fill="#000000" text-anchor="middle">(Cranelift JIT, ~7.8 Mc/s)</text>
     <g id="box_4" data-kind="node">
     <rect x="384" y="70" width="160" height="44" rx="5" ry="5" fill="#ffedd7" stroke="#9e5500" stroke-width="1"/>
   </g>
@@ -63,13 +63,13 @@
   </g>
     <text x="280" y="150.96" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="9.8" fill="#000000" text-anchor="middle">LinuxSoCSystem (JIT)</text>
   <text x="280" y="162.33" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="9.8" fill="#000000" text-anchor="middle">Fast ISA / Sv39 Suite</text>
-  <text x="280" y="173.7" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="9.8" fill="#000000" text-anchor="middle">(19/19 Tests in ~6 s)</text>
+  <text x="280" y="173.7" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="9.8" fill="#000000" text-anchor="middle">(29 Default / 30 Tests)</text>
     <g id="box_7" data-kind="node">
     <rect x="384" y="138" width="160" height="42" fill="#ffedd7" stroke="#9e5500" stroke-width="1.05"/>
   </g>
     <text x="464" y="150.96" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="9.8" fill="#000000" text-anchor="middle">Zero-Python C++17 SoC</text>
   <text x="464" y="162.33" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="9.8" fill="#000000" text-anchor="middle">OpenSBI 1.9 + Linux 7.3</text>
-  <text x="464" y="173.7" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="9.8" fill="#000000" text-anchor="middle">+ BusyBox (~8.8 MHz)</text>
+  <text x="464" y="173.7" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="9.8" fill="#000000" text-anchor="middle">+ BusyBox (8.39 Mc/s)</text>
     <g id="box_8" data-kind="node">
     <rect x="16" y="204" width="528" height="30" fill="#ccf59f" stroke="#2b5400" stroke-width="1.15"/>
   </g>
