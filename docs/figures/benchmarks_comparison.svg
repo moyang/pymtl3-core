@@ -1,0 +1,141 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg"
+     xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+     xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+     viewBox="0 0 728 238" width="728" height="238" role="img">
+  <title>RV64GC Core Performance and Multi-Backend Simulation Throughput</title>
+  <desc>(a) Simulated IPC across 6 bare-metal benchmarks and suite average for fsm, in-order, and 5-wide ooo; (b) effective simulation throughput (IPS, log scale) across all 6 PyMTL3 backends.</desc>
+  <sodipodi:namedview pagecolor="#ffffff" bordercolor="#666666" inkscape:document-units="px" showgrid="true">
+    <inkscape:grid type="xygrid" spacingx="10" spacingy="10" empspacing="5" snapvisiblegridlinesonly="true"/>
+  </sodipodi:namedview>
+  <rect id="canvas-bg" x="0" y="0" width="728" height="238" fill="#ffffff" stroke="none"/>
+  <g id="layer-containers" inkscape:groupmode="layer" inkscape:label="Containers &amp; Frames">
+    <rect x="46" y="32" width="316" height="152" fill="#ffffff" stroke="#000000" stroke-width="1.05"/>
+    <rect x="418" y="32" width="302" height="152" fill="#ffffff" stroke="#000000" stroke-width="1.05"/>
+  </g>
+  <g id="layer-wires" inkscape:groupmode="layer" inkscape:label="Wires &amp; Buses">
+    <line x1="43" y1="184.0" x2="46" y2="184.0" stroke="#000000" stroke-width="0.9"/>
+    <line x1="46" y1="153.0" x2="362" y2="153.0" stroke="#b3b3b3" stroke-width="0.65" stroke-dasharray="2.5,2"/>
+    <line x1="43" y1="153.0" x2="46" y2="153.0" stroke="#000000" stroke-width="0.9"/>
+    <line x1="46" y1="122.0" x2="362" y2="122.0" stroke="#b3b3b3" stroke-width="0.65" stroke-dasharray="2.5,2"/>
+    <line x1="43" y1="122.0" x2="46" y2="122.0" stroke="#000000" stroke-width="0.9"/>
+    <line x1="46" y1="90.9" x2="362" y2="90.9" stroke="#b3b3b3" stroke-width="0.65" stroke-dasharray="2.5,2"/>
+    <line x1="43" y1="90.9" x2="46" y2="90.9" stroke="#000000" stroke-width="0.9"/>
+    <line x1="46" y1="59.9" x2="362" y2="59.9" stroke="#b3b3b3" stroke-width="0.65" stroke-dasharray="2.5,2"/>
+    <line x1="43" y1="59.9" x2="46" y2="59.9" stroke="#000000" stroke-width="0.9"/>
+    <line x1="316.9" y1="32" x2="316.9" y2="184" stroke="#8c8c8c" stroke-width="0.85" stroke-dasharray="3,2"/>
+    <line x1="418" y1="168.0" x2="720" y2="168.0" stroke="#b3b3b3" stroke-width="0.65" stroke-dasharray="2.5,2"/>
+    <line x1="415" y1="168.0" x2="418" y2="168.0" stroke="#000000" stroke-width="0.9"/>
+    <line x1="418" y1="137.4" x2="720" y2="137.4" stroke="#b3b3b3" stroke-width="0.65" stroke-dasharray="2.5,2"/>
+    <line x1="415" y1="137.4" x2="418" y2="137.4" stroke="#000000" stroke-width="0.9"/>
+    <line x1="418" y1="106.8" x2="720" y2="106.8" stroke="#b3b3b3" stroke-width="0.65" stroke-dasharray="2.5,2"/>
+    <line x1="415" y1="106.8" x2="418" y2="106.8" stroke="#000000" stroke-width="0.9"/>
+    <line x1="418" y1="76.3" x2="720" y2="76.3" stroke="#b3b3b3" stroke-width="0.65" stroke-dasharray="2.5,2"/>
+    <line x1="415" y1="76.3" x2="418" y2="76.3" stroke="#000000" stroke-width="0.9"/>
+    <line x1="418" y1="45.7" x2="720" y2="45.7" stroke="#b3b3b3" stroke-width="0.65" stroke-dasharray="2.5,2"/>
+    <line x1="415" y1="45.7" x2="418" y2="45.7" stroke="#000000" stroke-width="0.9"/>
+  </g>
+  <g id="layer-blocks" inkscape:groupmode="layer" inkscape:label="Modules &amp; Primitives">
+    <rect x="224" y="8" width="12" height="11" fill="#e6e6e6" stroke="#000000" stroke-width="0.9"/>
+    <rect x="322" y="8" width="12" height="11" fill="#9be3f5" stroke="#004455" stroke-width="0.9"/>
+    <rect x="420" y="8" width="12" height="11" fill="#ccf59f" stroke="#2b5400" stroke-width="0.9"/>
+    <rect x="51.8" y="175.0" width="11.2" height="9.0" fill="#e6e6e6" stroke="#000000" stroke-width="0.95"/>
+    <rect x="63.0" y="163.8" width="11.2" height="20.2" fill="#9be3f5" stroke="#004455" stroke-width="0.95"/>
+    <rect x="74.2" y="147.0" width="11.2" height="37.0" fill="#ccf59f" stroke="#2b5400" stroke-width="0.95"/>
+    <rect x="96.9" y="174.1" width="11.2" height="9.9" fill="#e6e6e6" stroke="#000000" stroke-width="0.95"/>
+    <rect x="108.1" y="159.3" width="11.2" height="24.7" fill="#9be3f5" stroke="#004455" stroke-width="0.95"/>
+    <rect x="119.3" y="138.5" width="11.2" height="45.5" fill="#ccf59f" stroke="#2b5400" stroke-width="0.95"/>
+    <rect x="142.1" y="174.9" width="11.2" height="9.1" fill="#e6e6e6" stroke="#000000" stroke-width="0.95"/>
+    <rect x="153.3" y="158.8" width="11.2" height="25.2" fill="#9be3f5" stroke="#004455" stroke-width="0.95"/>
+    <rect x="164.5" y="123.6" width="11.2" height="60.4" fill="#ccf59f" stroke="#2b5400" stroke-width="0.95"/>
+    <rect x="187.2" y="173.3" width="11.2" height="10.7" fill="#e6e6e6" stroke="#000000" stroke-width="0.95"/>
+    <rect x="198.4" y="157.8" width="11.2" height="26.2" fill="#9be3f5" stroke="#004455" stroke-width="0.95"/>
+    <rect x="209.6" y="128.5" width="11.2" height="55.5" fill="#ccf59f" stroke="#2b5400" stroke-width="0.95"/>
+    <rect x="232.3" y="176.6" width="11.2" height="7.4" fill="#e6e6e6" stroke="#000000" stroke-width="0.95"/>
+    <rect x="243.5" y="162.2" width="11.2" height="21.8" fill="#9be3f5" stroke="#004455" stroke-width="0.95"/>
+    <rect x="254.7" y="144.7" width="11.2" height="39.3" fill="#ccf59f" stroke="#2b5400" stroke-width="0.95"/>
+    <rect x="277.5" y="170.5" width="11.2" height="13.5" fill="#e6e6e6" stroke="#000000" stroke-width="0.95"/>
+    <rect x="288.7" y="153.0" width="11.2" height="31.0" fill="#9be3f5" stroke="#004455" stroke-width="0.95"/>
+    <rect x="299.9" y="52.6" width="11.2" height="131.4" fill="#ccf59f" stroke="#2b5400" stroke-width="0.95"/>
+    <rect x="322.6" y="174.2" width="11.2" height="9.8" fill="#e6e6e6" stroke="#000000" stroke-width="0.95"/>
+    <rect x="333.8" y="159.7" width="11.2" height="24.3" fill="#9be3f5" stroke="#004455" stroke-width="0.95"/>
+    <rect x="345.0" y="134.7" width="11.2" height="49.3" fill="#ccf59f" stroke="#2b5400" stroke-width="0.95"/>
+    <g id="box_1" data-kind="node">
+    <rect x="51" y="37" width="224" height="34" fill="#fffbd7" stroke="#544300" stroke-width="0.9"/>
+  </g>
+    <text x="163" y="51.79" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="9.2" fill="#000000" text-anchor="middle">Linux 7.3 Boot: fsm 1.87B → in-order 740M</text>
+  <text x="163" y="62.46" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="9.2" fill="#000000" text-anchor="middle">→ ooo 466M cycles (2.53× / 4.01× speedup)</text>
+    <rect x="424.6" y="176.0" width="12.4" height="8.0" fill="#e6e6e6" stroke="#000000" stroke-width="0.95"/>
+    <rect x="437.0" y="169.6" width="12.4" height="14.4" fill="#9be3f5" stroke="#004455" stroke-width="0.95"/>
+    <rect x="449.4" y="171.1" width="12.4" height="12.9" fill="#ccf59f" stroke="#2b5400" stroke-width="0.95"/>
+    <rect x="474.9" y="161.4" width="12.4" height="22.6" fill="#e6e6e6" stroke="#000000" stroke-width="0.95"/>
+    <rect x="487.3" y="154.8" width="12.4" height="29.2" fill="#9be3f5" stroke="#004455" stroke-width="0.95"/>
+    <rect x="499.7" y="155.9" width="12.4" height="28.1" fill="#ccf59f" stroke="#2b5400" stroke-width="0.95"/>
+    <rect x="525.2" y="155.0" width="12.4" height="29.0" fill="#e6e6e6" stroke="#000000" stroke-width="0.95"/>
+    <rect x="537.6" y="148.2" width="12.4" height="35.8" fill="#9be3f5" stroke="#004455" stroke-width="0.95"/>
+    <rect x="550.0" y="149.7" width="12.4" height="34.3" fill="#ccf59f" stroke="#2b5400" stroke-width="0.95"/>
+    <rect x="575.6" y="106.9" width="12.4" height="77.1" fill="#e6e6e6" stroke="#000000" stroke-width="0.95"/>
+    <rect x="588.0" y="95.6" width="12.4" height="88.4" fill="#9be3f5" stroke="#004455" stroke-width="0.95"/>
+    <rect x="600.4" y="93.4" width="12.4" height="90.6" fill="#ccf59f" stroke="#2b5400" stroke-width="0.95"/>
+    <rect x="625.9" y="105.2" width="12.4" height="78.8" fill="#e6e6e6" stroke="#000000" stroke-width="0.95"/>
+    <rect x="638.3" y="94.2" width="12.4" height="89.8" fill="#9be3f5" stroke="#004455" stroke-width="0.95"/>
+    <rect x="650.7" y="92.8" width="12.4" height="91.2" fill="#ccf59f" stroke="#2b5400" stroke-width="0.95"/>
+    <rect x="676.2" y="63.0" width="12.4" height="121.0" fill="#e6e6e6" stroke="#000000" stroke-width="0.95"/>
+    <rect x="688.6" y="57.7" width="12.4" height="126.3" fill="#9be3f5" stroke="#004455" stroke-width="0.95"/>
+    <rect x="701.0" y="66.7" width="12.4" height="117.3" fill="#ccf59f" stroke="#2b5400" stroke-width="0.95"/>
+    <g id="box_2" data-kind="node">
+    <rect x="424" y="37" width="198" height="34" fill="#ffedd7" stroke="#9e5500" stroke-width="0.9"/>
+  </g>
+    <text x="523" y="51.77" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="9.3" fill="#000000" text-anchor="middle">Wall-Clock Linux Boot (CppSA)</text>
+  <text x="523" y="62.56" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="9.3" fill="#000000" text-anchor="middle">in-order 152s &lt; fsm 223s &lt; ooo 289s</text>
+  </g>
+  <g id="layer-annotations" inkscape:groupmode="layer" inkscape:label="Labels &amp; Annotations">
+    <text x="241" y="17.24" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="11" fill="#000000" text-anchor="start">fsm</text>
+    <text x="339" y="17.24" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="11" fill="#000000" text-anchor="start">in-order</text>
+    <text x="437" y="17.24" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="11" fill="#000000" text-anchor="start">ooo (W=5)</text>
+    <text x="40" y="187.57" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10.5" fill="#000000" text-anchor="end">0</text>
+    <text x="40" y="156.55" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10.5" fill="#000000" text-anchor="end">1</text>
+    <text x="40" y="125.53" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10.5" fill="#000000" text-anchor="end">2</text>
+    <text x="40" y="94.51" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10.5" fill="#000000" text-anchor="end">3</text>
+    <text x="40" y="63.49" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10.5" fill="#000000" text-anchor="end">4</text>
+    <g transform="rotate(-90,14,108)">
+    <text x="14" y="111.81" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="11.2" fill="#000000" text-anchor="middle">Simulated IPC (inst/cyc)</text>
+  </g>
+    <text x="79.77" y="143.25" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="9.5" fill="#000000" text-anchor="middle">1.19</text>
+    <text x="68.57" y="199" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10.3" fill="#000000" text-anchor="middle">Dhry</text>
+    <text x="124.91" y="134.72" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="9.5" fill="#000000" text-anchor="middle">1.47</text>
+    <text x="113.71" y="199" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10.3" fill="#000000" text-anchor="middle">CoreM</text>
+    <text x="170.06" y="119.83" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="9.5" fill="#000000" text-anchor="middle">1.95</text>
+    <text x="158.86" y="199" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10.3" fill="#000000" text-anchor="middle">MatMul</text>
+    <text x="215.2" y="124.73" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="9.5" fill="#000000" text-anchor="middle">1.79</text>
+    <text x="204" y="199" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10.3" fill="#000000" text-anchor="middle">Qsort</text>
+    <text x="260.34" y="140.96" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="9.5" fill="#000000" text-anchor="middle">1.27</text>
+    <text x="249.14" y="199" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10.3" fill="#000000" text-anchor="middle">DAXPY</text>
+    <text x="305.49" y="48.86" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="9.5" fill="#000000" text-anchor="middle">4.24</text>
+    <text x="294.29" y="199" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10.3" fill="#000000" text-anchor="middle">ILP-5</text>
+    <text x="350.63" y="130.94" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="9.5" fill="#000000" text-anchor="middle" font-weight="bold">1.59</text>
+    <text x="339.43" y="199" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10.3" fill="#000000" text-anchor="middle" font-weight="bold">Suite</text>
+    <text x="204" y="226.97" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="11.5" fill="#000000" text-anchor="middle">(a) Simulated Core IPC &amp; Linux Boot Cycles</text>
+    <text x="412" y="171.48" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10.2" fill="#000000" text-anchor="end">1k</text>
+    <text x="412" y="140.89" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10.2" fill="#000000" text-anchor="end">10k</text>
+    <text x="412" y="110.31" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10.2" fill="#000000" text-anchor="end">100k</text>
+    <text x="412" y="79.73" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10.2" fill="#000000" text-anchor="end">1M</text>
+    <text x="412" y="49.14" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10.2" fill="#000000" text-anchor="end">10M</text>
+    <g transform="rotate(-90,378,108)">
+    <text x="378" y="111.81" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="11.2" fill="#000000" text-anchor="middle">Throughput (IPS, log)</text>
+  </g>
+    <text x="443.17" y="165.82" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="9.5" fill="#000000" text-anchor="middle" font-weight="bold">0.9k</text>
+    <text x="443.17" y="199" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10.3" fill="#000000" text-anchor="middle">Py</text>
+    <text x="493.5" y="151.08" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="9.5" fill="#000000" text-anchor="middle" font-weight="bold">2.7k</text>
+    <text x="493.5" y="199" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10.3" fill="#000000" text-anchor="middle">RustS</text>
+    <text x="543.83" y="144.42" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="9.5" fill="#000000" text-anchor="middle" font-weight="bold">4.4k</text>
+    <text x="543.83" y="199" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10.3" fill="#000000" text-anchor="middle">CppS</text>
+    <text x="606.57" y="89.6" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="9.5" fill="#000000" text-anchor="middle" font-weight="bold">276k</text>
+    <text x="594.17" y="199" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10.3" fill="#000000" text-anchor="middle">RustC</text>
+    <text x="656.9" y="89.05" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="9.5" fill="#000000" text-anchor="middle" font-weight="bold">287k</text>
+    <text x="644.5" y="199" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10.3" fill="#000000" text-anchor="middle">CppC</text>
+    <text x="694.83" y="53.9" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="9.5" fill="#000000" text-anchor="middle" font-weight="bold">4.05M</text>
+    <text x="694.83" y="199" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10.3" fill="#000000" text-anchor="middle">CppSA</text>
+    <text x="569" y="226.97" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="11.5" fill="#000000" text-anchor="middle">(b) Effective Simulation Speed Across 6 Backends</text>
+  </g>
+</svg>
