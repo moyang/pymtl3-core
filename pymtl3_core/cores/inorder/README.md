@@ -1,19 +1,20 @@
-# `in-order` Core — 5-Stage Pipelined In-Order RV64GC Core (`InOrderRV64GCCoreRTL`)
+# `in-order` Core — 5-Stage Pipelined In-Order RV64GC Core (`InOrderProc`)
 
-The `in-order` core (`InOrderRV64GCCoreRTL`) is a **5-stage pipelined scalar
-in-order** RISC-V 64-bit General-Purpose plus Compressed (RV64GC) processor
-core written in **100% pure PyMTL3 Register-Transfer Level (RTL)** with zero
-Python fallback blocks. Architecturally inspired by classic 5-stage scalar
-RISC-V pipelines such as UC Berkeley's Rocket core, `in-order` delivers **2.50×
-higher bare-metal Instructions Per Cycle (IPC)** and **2.53× fewer Linux boot
-cycles** than `fsm`, while achieving the **fastest wall-clock upstream Linux
-boot time** (`152.0 s`, `4.05` Million Instructions Per Second (MIPS)) in
-`cpp_standalone` simulation.
+The `in-order` core (`InOrderProc`, with backward-compatible alias
+`InOrderRV64GCCoreRTL`) is a **5-stage pipelined scalar in-order** RV64GC
+processor core written in **100% pure PyMTL3 RTL** following Batten-style
+**Control / Datapath decomposition**. Architecturally inspired by classic
+5-stage scalar RISC-V pipelines such as UC Berkeley's Rocket core, `in-order`
+delivers **2.50× higher bare-metal IPC** and **2.53× fewer Linux boot cycles**
+than `fsm`.
 
-- **Implementation**: [core.py](core.py) (`2,924` lines of pure PyMTL3 RTL)
-- **Dedicated Microarchitecture Tests**: [tests/test_inorder_microarch.py](../../../tests/test_inorder_microarch.py)
+- **Implementation**:
+  - [InOrderProc.py](InOrderProc.py) — structural top-level composition & ECE 4750 `[F|D|X|M|W]` `line_trace()`
+  - [InOrderProcCtrl.py](InOrderProcCtrl.py) — pipeline hazard/stall control, LSU/PTW arbitration, traps & acyclic `val`/`rdy` handshakes
+  - [InOrderProcDpath.py](InOrderProcDpath.py) — pipeline registers, EX/MEM/WB bypass & shared `pymtl3_core.{units,structures}` (`BranchPred`, `L1ICache`, `InstDecode`, `CsrFile`, `Fpu`, `Sv39Tlb`/`Sv39PermCheck`/`Sv39Ptw`, etc.)
+  - [test/InOrderProc_test.py](test/InOrderProc_test.py) — co-located `BaseProcTests` & zero-fallback compilation tests
 - **Registry Name**: `in-order`
-- **Author**: Moyang Wang (`moyangwang@gmail.com`)
+- **Author**: Moyang Wang, Yanghui Ou
 
 ---
 
