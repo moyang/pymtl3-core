@@ -1,0 +1,37 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.venv/
+venv/
+dist/
+
+# Compiled simulation artifacts & caches
+build/
+*.o
+*.so
+*.dylib
+*.a
+*.elf
+*.bin
+*.dtb
+*.cpio
+*.cpio.gz
+*_simcpp.hh
+*_simcpp.cc
+
+# Downloaded Linux / OpenSBI / BusyBox images (fetched via scripts/fetch_linux_images.py)
+images/
+.cache/
+
+# Waveforms & logs
+*.vcd
+*.fst
+*.log
+
+# OS / IDE
+.DS_Store
+.vscode/
+.idea/
