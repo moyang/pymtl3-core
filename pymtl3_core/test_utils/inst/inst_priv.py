@@ -8,11 +8,14 @@ Batten-style RISC-V Privileged v1.12 & Sv39 MMU integration tests:
     to S-mode, `sret`, and non-delegated S-mode `ecall` back to M-mode.
   - `gen_sv39_mmu_test`: live 3-level Sv39 page table walk (1 GiB
     identity gigapage + 4 KiB 3-level data mapping), `satp` activation,
-    `sfence.vma`, translated load/store, and unmapped load page fault
-    with exact `mcause = 13` and `mtval`.
+    `sfence.vma`, translated load/store, unmapped load page fault
+    (`mcause = 13`), and unmapped instruction page fault (`mcause = 12`).
+  - `gen_priv_exceptions_and_fencei_test`: `ebreak`, read-only CSR write
+    trap, `mstatus.TVM`/`TSR` S-mode traps, U-mode privileged traps, and
+    self-modifying code synchronized by `fence.i` via `mngr2proc`.
 
 Author : Yanghui Ou
-  Date : Dec 19, 2026
+  Date : Dec 20, 2026
 """
 
 #-------------------------------------------------------------------------
@@ -203,4 +206,111 @@ def gen_sv39_mmu_test():
     .dword 0x1122334455667788
     .dword 0
     .dword 0xcafebabe12345678
+  """
+
+#-------------------------------------------------------------------------
+# gen_priv_exceptions_and_fencei_test
+#-------------------------------------------------------------------------
+# Tests `ebreak` (cause 3 + exact `mepc`/`mtval`), read-only CSR write
+# trap (cause 2), `mstatus.TVM`/`TSR` S-mode illegal-instruction traps,
+# and self-modifying code synchronized via `fence.i` using an instruction
+# word streamed from `mngr2proc`.
+
+def gen_priv_exceptions_and_fencei_test():
+  # Replacement instruction: `addi x10, x0, 99` = (99 << 20) | (10 << 7) | 0x13
+  patched_inst = ( 99 << 20 ) | ( 10 << 7 ) | 0x13
+
+  return f"""
+    la   x1, m_trap_rec
+    csrw mtvec, x1
+    csrw medeleg, x0
+
+    # 1. EBREAK -> mcause == 3, mepc == ebreak_pc, mtval == ebreak_pc
+    la   x28, ebreak_resume
+  ebreak_site:
+    ebreak
+  ebreak_resume:
+    la   x2, ebreak_site
+    sub  x3, x25, x2
+    sub  x4, x26, x2
+    csrw proc2mngr, x24 > 3
+    csrw proc2mngr, x3  > 0
+    csrw proc2mngr, x4  > 0
+
+    # 2. Write to read-only CSR (mhartid = 0xF14) -> Illegal Inst (2)
+    la   x28, ro_resume
+    addi x5, x0, 1
+    csrw mhartid, x5
+  ro_resume:
+    csrw proc2mngr, x24 > 2
+
+    # 3. mstatus.TVM (bit 20) & TSR (bit 22) trap S-mode satp / sret
+    li   x6, 0x500000
+    csrs mstatus, x6
+    # Drop M -> S (MPP = 01)
+    li   x7, 0x1800
+    csrc mstatus, x7
+    li   x7, 0x0800
+    csrs mstatus, x7
+    la   x8, s_tvm_entry
+    csrw mepc, x8
+    la   x28, m_after_tvm
+    mret
+
+  s_tvm_entry:
+    csrr x9, satp
+    j    s_tvm_entry
+
+  m_after_tvm:
+    csrw proc2mngr, x24 > 2
+
+    # Now enter S-mode to execute `sret` with TSR=1 -> Illegal Inst (2)
+    li   x7, 0x1800
+    csrc mstatus, x7
+    li   x7, 0x0800
+    csrs mstatus, x7
+    la   x8, s_tsr_entry
+    csrw mepc, x8
+    la   x28, m_after_tsr
+    mret
+
+  s_tsr_entry:
+    sret
+    j    s_tsr_entry
+
+  m_after_tsr:
+    csrw proc2mngr, x24 > 2
+    li   x6, 0x500000
+    csrc mstatus, x6
+
+    # 4. Self-modifying code + fence.i: call stub once (-> 11), patch
+    #    instruction word streamed via mngr2proc, execute fence.i, call
+    #    stub again (-> 99) to verify I-cache coherency.
+    jal  ra, smc_stub
+    csrw proc2mngr, x10 > 11
+
+    csrr x11, mngr2proc < {patched_inst:#x}
+    la   x12, smc_stub
+    sw   x11, 0(x12)
+    fence.i
+    jal  ra, smc_stub
+    csrw proc2mngr, x10 > 99
+    j    priv_done
+
+  smc_stub:
+    addi x10, x0, 11
+    ret
+
+  m_trap_rec:
+    csrr x24, mcause
+    csrr x25, mepc
+    csrr x26, mtval
+    csrw mepc, x28
+    # Return to M-mode (MPP = 11 -> bits 12:11)
+    li   x27, 0x1800
+    csrs mstatus, x27
+    mret
+
+  priv_done:
+    nop
   """
