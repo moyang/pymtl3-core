@@ -2,11 +2,12 @@
 ========================================================================
 cpp_exporter.py
 ========================================================================
-Exports `RV64GCLinuxCoreRTL` to a 100% standalone, zero-Python C++17
-model class using PyMTL3's `pymtl3.passes.sim_cpp` scheduling and
-AST-to-C++17 compiler (`CppGenDAGPass`, `CppSchedulePass`,
-`CppKernelBuilder`), and compiles it together with the C++17 SoC driver
-(`cpp_soc/soc_main.cc`) into a high-speed native Linux-booting binary.
+Exports a registered RV64GC core (`FsmProc`, `InOrderProc`, `OooProc`,
+etc.) to a 100% standalone, zero-Python C++17 model class using PyMTL3's
+`pymtl3.passes.sim_cpp` scheduling and AST-to-C++17 compiler
+(`CppGenDAGPass`, `CppSchedulePass`, `CppKernelBuilder`), and compiles
+it together with the C++17 SoC driver (`cpp_soc/soc_main.cc`) into a
+high-speed native Linux-booting binary (`pymtl3_core_sim`).
 
 Supports both PyMTL3 `sim_cpp` ABI v1 (`yo-experimental-sim`, PR #298)
 and ABI v2 flat-arena (`feat/large-design-opt-isca-paper`, PR #299).
@@ -372,7 +373,7 @@ class {model_cls} {{
 
 def _emit_ports_header(port_slots: Dict[str, int]) -> str:
   lines = [
-      "// Auto-generated port slot indices for RV64GCLinuxCoreRTL.",
+      "// Auto-generated port slot indices for exported RV64GC core.",
       "#ifndef __RV64GC_CORE_PORTS_HH__",
       "#define __RV64GC_CORE_PORTS_HH__",
       "#include <cstddef>",
@@ -849,7 +850,7 @@ def build_standalone_cpp_binary(
     build_dir: Optional[str] = None,
     force_rebuild: bool = False,
 ) -> str:
-  """Translate registered *core* via `sim_cpp` and build `rv64gc_linux_sim`.
+  """Translate registered *core* via `sim_cpp` and build `pymtl3_core_sim`.
 
   Automatically spawns a subprocess with `PYMTL_CPP_BITS=1` if the current
   Python process did not import `pymtl3` with `PYMTL_CPP_BITS=1`.
@@ -873,7 +874,7 @@ def build_standalone_cpp_binary(
 
   fp = _source_fingerprint(core=spec.name)
   stamp_path = os.path.join(build_dir, "build.stamp")
-  bin_path = os.path.join(build_dir, "rv64gc_linux_sim")
+  bin_path = os.path.join(build_dir, "pymtl3_core_sim")
 
   if not force_rebuild and os.path.isfile(bin_path) and os.path.isfile(stamp_path):
     with open(stamp_path, "r", encoding="utf-8") as f:

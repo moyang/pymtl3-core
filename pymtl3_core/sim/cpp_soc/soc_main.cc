@@ -2,7 +2,7 @@
 // soc_main.cc
 // =========================================================================
 // Zero-Python C++17 QEMU-virt-compatible SoC driver linked directly with
-// `RV64GCLinuxCoreRTL` translated via PyMTL3's `sim_cpp` pass.
+// an RV64GC core translated via PyMTL3's `sim_cpp` pass.
 //
 // Matches `pymtl3_core/soc/soc_cl.py` cycle-for-cycle and bit-for-bit:
 //   - BootROM + embedded DTB (0x0000_1000, 64 KiB)

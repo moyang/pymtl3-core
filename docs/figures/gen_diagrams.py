@@ -53,7 +53,7 @@ def gen_core_soc_architecture() -> str:
   # ------------------------------------------------------------------
   core_box = d.container(
       10, 10, 354, 320,
-      title="Pluggable Core Slot (rv64gc_linux/cores/<name>)",
+      title="Pluggable Core Slot (pymtl3_core/cores/<name>)",
       style="neutral",
       dashed=False,
       sw=1.25,
@@ -74,10 +74,10 @@ def gen_core_soc_architecture() -> str:
       fs=10.3,
   )
 
-  # Row 3: Shared Functional Subunits (rv64gc_linux/rtl/)
-  alu = d.box(22, 136, 108, 44, "AluMulDivRTL\nRV64I + RV64M", style="neutral", sw=0.95, fs=10.3)
-  fpu = d.box(144, 136, 100, 44, "FpuRTL (FD)\nIEEE-754 + FS", style="neutral", sw=0.95, fs=10.3)
-  amo = d.box(256, 136, 96, 44, "RV64A Unit\nLR/SC + AMO", style="neutral", sw=0.95, fs=10.3)
+  # Row 3: Shared Functional Subunits (pymtl3_core/units/)
+  alu = d.box(22, 136, 108, 44, "IntAluMulDiv\nRV64I + RV64M", style="neutral", sw=0.95, fs=10.3)
+  fpu = d.box(144, 136, 100, 44, "Fpu (FD)\nIEEE-754 + FS", style="neutral", sw=0.95, fs=10.3)
+  amo = d.box(256, 136, 96, 44, "AmoAlu\nLR/SC + AMO", style="neutral", sw=0.95, fs=10.3)
 
   # Row 4: Sv39 MMU & Load/Store Subsystem (align LSU cx with AMO cx = 304)
   mmu_box = d.container(
@@ -88,8 +88,8 @@ def gen_core_soc_architecture() -> str:
       sw=0.85,
       fs=10.5,
   )
-  tlb = d.sram(32, 228, 108, 48, "Sv39TlbRTL\n64×4K + 4×2M/1G", clk=True, style="reg", sw=0.95, fs=10.0)
-  ptw = d.box(152, 228, 94, 48, "Sv39 PTW\n3-Level Walk", style="control", sw=0.95, fs=10.0)
+  tlb = d.sram(32, 228, 108, 48, "Sv39Tlb\n64×4K + 4×2M/1G", clk=True, style="reg", sw=0.95, fs=10.0)
+  ptw = d.box(152, 228, 94, 48, "Sv39Ptw\n3-Level Walk", style="control", sw=0.95, fs=10.0)
   lsu = d.box(260, 228, 88, 48, "LSU / OOO SQ\n1/2/4/8B Split", style="interface", sw=0.95, fs=10.0)
   sfence = d.box(32, 286, 316, 22, "SFENCE.VMA (1-cyc Flush)  |  ASID / SUM / MXR / A,D", style="neutral", sw=0.85, fs=9.5)
 
@@ -200,11 +200,11 @@ def gen_cores_microarch() -> str:
   a_x, a_w = 10, 192
   p_a = d.container(a_x, 10, a_w, 322, title="fsm (Multi-Cycle FSM)", style="neutral", sw=1.15, fs=11.5)
 
-  a_fe = d.box(20, 34, 172, 38, "8B Fetch Buffer (ibuf)\n1× RvcDecompressorRTL", style="reg", sw=0.95, fs=10.6)
+  a_fe = d.box(20, 34, 172, 38, "8B Fetch Buffer (ibuf)\n1× RvcDecomp", style="reg", sw=0.95, fs=10.6)
   a_fsm = d.box(20, 86, 172, 42, "16-State Control FSM\nFetch→Dec→Ex→Mem→WB", style="control", sw=0.95, fs=10.5)
-  a_alu = d.box(20, 144, 82, 38, "AluMulDiv\nRV64IM", style="neutral", sw=0.95, fs=10.5)
-  a_fpu = d.box(110, 144, 82, 38, "FpuRTL +\nRV64A", style="neutral", sw=0.95, fs=10.5)
-  a_mmu = d.sram(20, 196, 172, 42, "Shared Sv39TlbRTL + PTW\nMisaligned Byte-Split LSU", clk=True, style="interface", sw=0.95, fs=10.4)
+  a_alu = d.box(20, 144, 82, 38, "IntAluMulDiv\nRV64IM", style="neutral", sw=0.95, fs=10.5)
+  a_fpu = d.box(110, 144, 82, 38, "Fpu +\nAmoAlu", style="neutral", sw=0.95, fs=10.5)
+  a_mmu = d.sram(20, 196, 172, 42, "Shared Sv39Tlb + Sv39Ptw\nMisaligned Byte-Split LSU", clk=True, style="interface", sw=0.95, fs=10.4)
   a_rf  = d.array_box(20, 252, 172, 36, "x0..x31 / f0..f31 / CSRs", ticks=4, style="reg", sw=0.95, fs=10.6)
   a_stat = d.box(20, 298, 172, 24, "14 Blks | 0.32 IPC | 1.87B Boot", style="gray_tint", sw=0.85, fs=10.0)
 
@@ -224,8 +224,8 @@ def gen_cores_microarch() -> str:
 
   b_if  = d.box(224, 34, 184, 40, "IF: 512B L1 I$ + 64E BTB\n64E 2b-GShare + 8E RAS", style="reg", sw=0.95, fs=10.5)
   b_id  = d.box(224, 86, 184, 36, "ID: RVC Decomp + RegRead\nScoreboard & Load-Use Stall", style="control", sw=0.95, fs=10.4)
-  b_ex  = d.box(224, 134, 184, 42, "EX: AluMulDiv + FpuRTL\nFull Int/FP Bypass + BrChk", style="neutral", sw=0.95, fs=10.5)
-  b_mem = d.sram(224, 188, 184, 44, "MEM: Split I/D Sv39TlbRTL\nShared PTW + LSU + RV64A", clk=True, style="interface", sw=0.95, fs=10.4)
+  b_ex  = d.box(224, 134, 184, 42, "EX: IntAluMulDiv + Fpu\nFull Int/FP Bypass + BrChk", style="neutral", sw=0.95, fs=10.5)
+  b_mem = d.sram(224, 188, 184, 44, "MEM: Split I/D Sv39Tlb\nShared Sv39Ptw + LSU + AmoAlu", clk=True, style="interface", sw=0.95, fs=10.4)
   b_wb  = d.array_box(224, 246, 184, 40, "WB: Int/FP RF Writeback\nCSR Commit + I$ Store Snoop", ticks=4, style="reg", sw=0.95, fs=10.4)
   b_stat = d.box(224, 298, 208, 24, "15 Blks | 0.78 IPC | 740M Boot", style="gray_tint", sw=0.85, fs=10.0)
 
@@ -267,9 +267,9 @@ def gen_cores_microarch() -> str:
   c_iq = d.array_box(464, 136, 224, 32, "16-Entry Age-Ordered Issue Queue", ticks=4, style="tool", sw=0.95, fs=10.4)
 
   # Three parallel execution lanes under IQ
-  c_alu = d.stacked_box(464, 182, 74, 46, "W×AluMul\n(5 Pipes)", copies=2, offset=3.0, style="neutral", sw=0.9, fs=9.8)
+  c_alu = d.stacked_box(464, 182, 74, 46, "W×IntAlu\n(5 Pipes)", copies=2, offset=3.0, style="neutral", sw=0.9, fs=9.8)
   c_lsu = d.box(546, 182, 86, 46, "OOO LSU\n8-SQ + STLF\nSplit I/D TLB", style="interface", sw=0.95, fs=9.4)
-  c_fpu = d.box(638, 182, 50, 46, "FpuRTL\n(FD)", style="neutral", sw=0.95, fs=9.8)
+  c_fpu = d.box(638, 182, 50, 46, "Fpu\n(FD)", style="neutral", sw=0.95, fs=9.8)
 
   c_wb = d.box(464, 242, 224, 44, "W+3 CDB Wakeup & In-Order Commit\nW-Wide Retire + MMIO/CSR + SQ", style="highlight", sw=0.95, fs=10.2)
   c_stat = d.box(464, 298, 252, 24, "22 Blks | 1.59 IPC | 466M Boot", style="gray_tint", sw=0.85, fs=10.0)
@@ -321,7 +321,7 @@ def gen_sim_translation_flow() -> str:
 
   rtl_src = d.box(
       70, 10, 420, 36,
-      "Pluggable PyMTL3 RV64GC Cores (rv64gc_linux/cores/<name>)\n"
+      "Pluggable PyMTL3 RV64GC Cores (pymtl3_core/cores/<name>)\n"
       "fsm (14) | in-order (15) | ooo W=5 (22) RTL Blks  —  0 Python Fallback",
       style="reg",
       sw=1.2,

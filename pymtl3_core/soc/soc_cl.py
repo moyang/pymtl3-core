@@ -3,7 +3,7 @@
 soc_cl.py
 ========================================================================
 Cycle-level PyMTL3 SoC bus and top-level system (`LinuxSoCCL` and
-`LinuxSoCSystem`) connecting `RV64GCLinuxCoreRTL` to DRAM, BootROM+DTB,
+`LinuxSoCSystem`) connecting any registered RV64GC core to DRAM, BootROM+DTB,
 SiFive Test Finisher (syscon), CLINT, SiFive PLIC, and NS16550A UART.
 
 Works seamlessly under `DefaultPassGroup`, `CppSimPassGroup`,
@@ -185,7 +185,7 @@ class LinuxBus:
 
 
 class LinuxSoCCL(Component):
-  """PyMTL3 CL SoC component bridging `RV64GCLinuxCoreRTL` to `LinuxBus`."""
+  """PyMTL3 CL SoC component bridging a registered RV64GC core to `LinuxBus`."""
 
   def construct(s, bus: LinuxBus):
     s.bus = bus
