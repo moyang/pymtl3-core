@@ -1,6 +1,6 @@
-# `ooo` Core — Configurable `W`-Wide Superscalar Out-of-Order RV64GC Core (`OooRV64GCCoreRTL`)
+# `ooo` Core — Configurable `W`-Wide Superscalar Out-of-Order RV64GC Core (`OooProc`)
 
-The `ooo` core (`OooRV64GCCoreRTL`) is a **configurable `W`-wide superscalar
+The `ooo` core (`OooProc`, legacy alias `OooRV64GCCoreRTL`) is a **configurable `W`-wide superscalar
 out-of-order (OOO)** (`1 <= width <= 8`, **default `width = 5`**) RISC-V 64-bit
 General-Purpose plus Compressed (RV64GC) processor core written in **100% pure
 PyMTL3 Register-Transfer Level (RTL)** with zero Python fallback blocks.
@@ -12,7 +12,12 @@ unmodified **OpenSBI v1.9 + Alpine Linux 7.3.9 Long-Term Support (LTS) +
 BusyBox 1.38.0** in **`466,295,812` cycles** (**4.01×** fewer cycles than `fsm`
 and **1.59×** fewer cycles than `in-order`).
 
-- **Implementation**: [core.py](core.py) (`3,797` lines of pure PyMTL3 RTL)
+- **Top-Level Composition**: [OooProc.py](OooProc.py) (structurally composes
+  [FetchFrontend.py](FetchFrontend.py), [DecodeRenameUnit.py](DecodeRenameUnit.py),
+  [ExecCluster.py](ExecCluster.py), [OooLsuUnit.py](OooLsuUnit.py),
+  [CommitUnit.py](CommitUnit.py), plus shared structures in
+  `pymtl3_core/structures/` and shared functional units in `pymtl3_core/units/`)
+- **Co-Located Processor Tests**: [test/OooProc_test.py](test/OooProc_test.py)
 - **Dedicated Microarchitecture Tests**: [tests/test_ooo_microarch.py](../../../tests/test_ooo_microarch.py)
 - **Registry Name**: `ooo` (default configuration: `width=5`)
 - **Author**: Moyang Wang (`moyangwang@gmail.com`)
@@ -21,29 +26,27 @@ and **1.59×** fewer cycles than `in-order`).
 
 ## Configurable Superscalar Width (`width`)
 
-`OooRV64GCCoreRTL` is parameterized by `width` (`construct(s, default_reset_pc=0x00001000, width=5)`):
+`OooProc` is parameterized by `width` (`construct(s, default_reset_pc=0x00001000, width=5)`):
 
 - **Valid Range**: `1 <= width <= 8` (validated in `construct()`, default `width=5`).
 - **What Scales with `width`**:
-  - Parallel RV64C decompressors (`width × RvcDecompressorRTL`)
-  - Fetch-to-Decode (`F2D`) dispatch bandwidth (up to `width` instructions/cycle)
-  - Parallel rename and Reorder Buffer (ROB) allocation ports (up to `width`/cycle)
-  - Parallel integer Arithmetic Logic Unit (ALU) / Multiply-Divide execution
-    pipes (`width × AluMulDivRTL`)
-  - Common Data Bus (CDB) wakeup & bypass ports (`width + 3` simultaneous
-    broadcasts: `width` parallel ALU pipes (`alu_cdb`) + returning `dmem`
-    speculative load response (`lsu_resp_cdb`) + 1-cycle Store-to-Load
-    Forwarding (`lsu_fwd_cdb`) + Floating-Point Unit (FPU) completion
-    (`fpu_cdb`))
-  - In-order ROB retirement width (up to `width` instructions committed/cycle)
+  - Parallel RV64C decompressors (`width × RvcDecomp`) and decoders (`width × InstDecode`)
+  - Fetch-to-Decode (`FetchQueue`) dispatch bandwidth (up to `width` instructions/cycle)
+  - Parallel rename (`RenameTable`) and `ReorderBuffer` allocation ports (up to `width`/cycle)
+  - Parallel integer ALU / Multiply-Divide execution pipes (`width × IntAluMulDiv`)
+  - Common Data Bus (CDB) wakeup & bypass ports (`width + 4` channels in `IssueQueue`:
+    `width` parallel ALU pipes (`alu_cdb`) + returning `dmem` speculative load response
+    (`lsu_resp_cdb`) + 1-cycle Store-to-Load Forwarding (`lsu_fwd_cdb`) + Floating-Point
+    Unit (`Fpu`) completion (`fpu_cdb`) + head misaligned-load wakeup)
+  - In-order `ReorderBuffer` retirement width (up to `width` instructions committed/cycle)
 
 Instantiate a custom width directly in Python (or via `create_core("ooo", width=4)`):
 
 ```python
-from rv64gc_linux.cores.ooo import OooRV64GCCoreRTL
+from pymtl3_core.cores import OooProc
 
-core_4wide = OooRV64GCCoreRTL(width=4)   # 4-wide superscalar OOO
-core_5wide = OooRV64GCCoreRTL()          # Default 5-wide superscalar OOO
+core_4wide = OooProc(width=4)   # 4-wide superscalar OOO
+core_5wide = OooProc()          # Default 5-wide superscalar OOO
 ```
 
 ---
@@ -77,9 +80,9 @@ core_5wide = OooRV64GCCoreRTL()          # Default 5-wide superscalar OOO
   - **16-Entry Age-Ordered Issue Queue (IQ)** selecting up to `width` ready
     integer/branch operations, 1 ready memory operation, and 1 ready
     floating-point operation per cycle, prioritizing oldest-first.
-  - **`W` Parallel `AluMulDivRTL` Pipes** (5 pipes by default), **1 `FpuRTL`
+  - **`W` Parallel `IntAluMulDiv` Pipes** (5 pipes by default), **1 `Fpu`
     Pipe** (IEEE-754 binary32/64 with lazy `mstatus.FS` trapping and iterative
-    `FDIV`/`FSQRT`), and **1 Out-of-Order Load/Store Unit (LSU)**.
+    `FDIV`/`FSQRT`), and **1 Out-of-Order Load/Store Unit (`OooLsuUnit`)**.
   - **`W + 3` Simultaneous CDB Wakeup**: Captures results directly into
     waiting IQ operand fields and ROB entries in the same cycle.
 - **Out-of-Order Load/Store Unit with Store-to-Load Forwarding (STLF)**:

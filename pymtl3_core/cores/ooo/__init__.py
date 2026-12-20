@@ -9,11 +9,21 @@ Author : Moyang Wang, Yanghui Ou
   Date : Dec 19, 2026
 """
 
-from .core import OooRV64GCCoreRTL
+from .CommitUnit import CommitUnit
+from .DecodeRenameUnit import DecodeRenameUnit
+from .ExecCluster import ExecCluster
+from .FetchFrontend import FetchFrontend
+from .OooLsuUnit import OooLsuUnit
+from .OooProc import OooProc
 
-OooProc = OooRV64GCCoreRTL
+OooRV64GCCoreRTL = OooProc
 
 __all__ = [
+  "CommitUnit",
+  "DecodeRenameUnit",
+  "ExecCluster",
+  "FetchFrontend",
+  "OooLsuUnit",
   "OooProc",
   "OooRV64GCCoreRTL",
 ]
