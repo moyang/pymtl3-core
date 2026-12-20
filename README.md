@@ -1,5 +1,7 @@
 # `pymtl3-core`
 
+[![CI](https://github.com/pymtl/pymtl3-core/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/pymtl/pymtl3-core/actions/workflows/ci.yml)
+
 A **pluggable, 100% pure PyMTL3 Register-Transfer Level (RTL) RISC-V 64-bit
 General-Purpose plus Compressed (RV64GC)** multi-core processor platform where
 **three distinct hardware microarchitectures**—a multi-cycle Finite-State
