@@ -60,7 +60,7 @@ CPU core implementations):
 8. **Single Source of Truth for Constants & Core Interface Contract**:
    - Define all ISA opcodes, ALU/FPU operation codes, CSR addresses, trap
      cause encodings, privilege mode values, and Sv39 PTE bitfields in
-     `pymtl3_core/rtl/defs.py` (re-exported via `pymtl3_core.isa`).
+     `pymtl3_core/isa/defs.py` (re-exported via `pymtl3_core.isa`).
    - Define all SoC physical memory map addresses and IRQ numbers in
      `pymtl3_core/soc/memory_map.py`.
    - Place reusable functional units (`IntAluMulDiv`, `RvcDecomp`, `InstDecode`,

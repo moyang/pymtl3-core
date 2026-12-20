@@ -13,7 +13,7 @@ Author : Moyang Wang, Yanghui Ou
 
 from pymtl3 import *
 
-from ...rtl.defs import (
+from ...isa.defs import (
   CANONICAL_QNAN_F32,
   CANONICAL_QNAN_F64,
   FPU_DIV,

@@ -3,7 +3,7 @@
 tests/test_inorder_microarch.py
 ========================================================================
 Microarchitecture-specific verification suite for the 5-stage pipelined
-in-order RV64GC core (`in-order`, `InOrderRV64GCCoreRTL`), verifying:
+in-order RV64GC core (`in-order`, `InOrderProc`), verifying:
   1. Full EX-to-EX, MEM/WB-to-EX, and WB-to-ID integer & FP forwarding
      (back-to-back RAW chains, x0 non-forwarding, store-data forwarding).
   2. Load-use 1-cycle stall correctness (integer and FP loads followed

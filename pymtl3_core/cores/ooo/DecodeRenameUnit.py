@@ -24,7 +24,7 @@ Author : Moyang Wang, Yanghui Ou
 
 from pymtl3 import *
 
-from ...rtl.defs import OP_MISC_MEM
+from ...isa.defs import OP_MISC_MEM
 from ...structures.IssueQueue import FU_ALU, FU_FPU, FU_MEM
 from ...structures.RenameTable import RenameTable
 from ...units.InstDecode import InstDecode

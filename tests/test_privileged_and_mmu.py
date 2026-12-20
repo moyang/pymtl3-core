@@ -2,7 +2,7 @@
 ========================================================================
 tests/test_privileged_and_mmu.py
 ========================================================================
-Extensive architectural verification of `RV64GCLinuxCoreRTL` covering:
+Extensive architectural verification of the RV64GC cores covering:
   1. M-mode -> S-mode -> U-mode privilege transitions (`MRET` / `SRET`)
      and delegated `ECALL` / `EBREAK` trap handling.
   2. CSR privilege / read-only / WARL enforcement (`mstatus.TVM`,

@@ -20,7 +20,7 @@ Author : Moyang Wang, Yanghui Ou
 
 from pymtl3 import *
 
-from ..rtl.defs import (
+from ..isa.defs import (
   MMU_ACCESS_FETCH,
   MMU_ACCESS_LOAD,
   PRIV_M,

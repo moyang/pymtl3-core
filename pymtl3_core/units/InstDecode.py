@@ -16,7 +16,7 @@ Author : Moyang Wang, Yanghui Ou
 
 from pymtl3 import *
 
-from ..rtl.defs import (
+from ..isa.defs import (
   ALU_ADD,
   ALU_ADDW,
   ALU_AND,

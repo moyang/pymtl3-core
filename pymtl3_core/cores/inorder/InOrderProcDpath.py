@@ -19,7 +19,7 @@ Author : Moyang Wang, Yanghui Ou
 from pymtl3 import *
 from pymtl3.stdlib.mem import MemMsgType, mk_mem_msg
 
-from ...rtl.defs import (
+from ...isa.defs import (
   CAUSE_INST_ACCESS_FAULT,
   CAUSE_INST_PAGE_FAULT,
   CAUSE_LOAD_ACCESS_FAULT,

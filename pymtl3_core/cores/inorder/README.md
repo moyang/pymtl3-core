@@ -1,7 +1,6 @@
 # `in-order` Core — 5-Stage Pipelined In-Order RV64GC Core (`InOrderProc`)
 
-The `in-order` core (`InOrderProc`, with backward-compatible alias
-`InOrderRV64GCCoreRTL`) is a **5-stage pipelined scalar in-order** RV64GC
+The `in-order` core (`InOrderProc`) is a **5-stage pipelined scalar in-order** RV64GC
 processor core written in **100% pure PyMTL3 RTL** following Batten-style
 **Control / Datapath decomposition**. Architecturally inspired by classic
 5-stage scalar RISC-V pipelines such as UC Berkeley's Rocket core, `in-order`

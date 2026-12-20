@@ -15,7 +15,7 @@ Author : Moyang Wang, Yanghui Ou
 
 from pymtl3 import *
 
-from ..rtl.defs import NAN_BOX_PREFIX
+from ..isa.defs import NAN_BOX_PREFIX
 
 #-------------------------------------------------------------------------
 # LoadAlign

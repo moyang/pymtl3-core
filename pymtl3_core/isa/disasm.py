@@ -86,7 +86,7 @@ def _csr_name( addr: int ) -> str:
 # expand_rvc
 #-------------------------------------------------------------------------
 # Expands a 16-bit RV64C parcel into its canonical 32-bit RV64GC encoding
-# (matching `RvcDecompressorRTL`); returns 0 for illegal encodings.
+# (matching `RvcDecomp`); returns 0 for illegal encodings.
 
 def expand_rvc( inst16: int ) -> int:
   c    = inst16 & 0xffff

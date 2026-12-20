@@ -23,7 +23,7 @@ Author : Moyang Wang, Yanghui Ou
 
 from pymtl3 import *
 
-from ...rtl.defs import (
+from ...isa.defs import (
   CAUSE_BREAKPOINT,
   CAUSE_ECALL_M,
   CAUSE_ECALL_S,

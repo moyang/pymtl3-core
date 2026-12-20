@@ -21,7 +21,7 @@ Author : Moyang Wang, Yanghui Ou
 
 from pymtl3 import *
 
-from ...rtl.defs import ALU_ADD, FPU_ADD
+from ...isa.defs import ALU_ADD, FPU_ADD
 from ...units.fpu import Fpu
 from ...units.IntAluMulDiv import IntAluMulDiv
 

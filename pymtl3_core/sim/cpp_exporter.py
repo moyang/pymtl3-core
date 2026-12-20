@@ -807,7 +807,7 @@ def _source_fingerprint(core: str = DEFAULT_CORE) -> str:
   files: List[str] = []
 
   # All shared RTL subunit sources under pymtl3_core/
-  for sub in ( "rtl", "isa", "units", "structures" ):
+  for sub in ( "isa", "units", "structures" ):
     sub_dir = os.path.join( pkg_root, sub )
     if not os.path.isdir( sub_dir ):
       continue

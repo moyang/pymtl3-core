@@ -18,7 +18,7 @@ Author : Moyang Wang, Yanghui Ou
 
 from pymtl3 import *
 
-from ..rtl.defs import BTB_CALL, BTB_COND, BTB_RET
+from ..isa.defs import BTB_CALL, BTB_COND, BTB_RET
 
 #-------------------------------------------------------------------------
 # BranchPred

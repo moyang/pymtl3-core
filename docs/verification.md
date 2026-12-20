@@ -13,9 +13,9 @@ unmodified upstream Linux boot validation across all three built-in cores
 Verification is organized into five escalating layers:
 
 1. **Shared Subunit Register-Transfer Level (RTL) and Peripheral Unit Tests**:
-   Verify arithmetic/multiply/divide (`AluMulDivRTL`), compressed instruction
-   expansion (`RvcDecompressorRTL`), IEEE-754 floating-point arithmetic
-   (`FpuRTL`), Sv39 Translation Lookaside Buffer (TLB) (`Sv39TlbRTL`), and
+   Verify arithmetic/multiply/divide (`IntAluMulDiv`), compressed instruction
+   expansion (`RvcDecomp`), IEEE-754 floating-point arithmetic
+   (`Fpu`), Sv39 Translation Lookaside Buffer (TLB) (`Sv39Tlb`), and
    System-on-Chip (SoC) peripherals (Core-Local Interruptor (CLINT), SiFive
    Platform-Level Interrupt Controller (PLIC), NS16550A Universal Asynchronous
    Receiver-Transmitter (UART), BootROM, and Flattened Device Tree (FDT v17)
@@ -68,7 +68,7 @@ skip cleanly, yielding 65 passed and 9 skipped):
 | `tests/test_alu_mul_div.py` | 2 | Shared RTL | RV64I arithmetic/logic/shifts (`*W` sign extension); RV64M `MUL`, `MULH`, `MULHSU`, `MULHU`, `MULW`, `DIV*`, `REM*` including divide-by-zero and `INT64_MIN / -1` overflow |
 | `tests/test_rvc_decompressor.py` | 2 | Shared RTL | RV64C Quadrants 0, 1, and 2 decompression, 32-bit pass-through, and illegal/reserved compressed encodings (`C.LWSP rd=0`, `C.ADDI16SP imm=0`, `C.LUI rd=0/2`) |
 | `tests/test_fpu.py` | 3 | Shared RTL | IEEE-754 binary64/binary32 arithmetic, NaN-boxing, conversions (`FCVT.*`), iterative restoring `FDIV`/`FSQRT`, Fused Multiply-Add (FMA) cancellation, and Round-Down (`RDN`) zero sign |
-| `tests/test_tlb.py` | 3 | Shared RTL | `Sv39TlbRTL` 4 KiB direct-mapped lookup, 2 MiB & 1 GiB superpages, Address Space Identifier (ASID) isolation, Global (`PTE.G=1`) cross-ASID overwrite, and 1-cycle `SFENCE.VMA` flush |
+| `tests/test_tlb.py` | 3 | Shared RTL | `Sv39Tlb` 4 KiB direct-mapped lookup, 2 MiB & 1 GiB superpages, Address Space Identifier (ASID) isolation, Global (`PTE.G=1`) cross-ASID overwrite, and 1-cycle `SFENCE.VMA` flush |
 | `tests/test_peripherals.py` | 4 | Shared SoC | CLINT `mtime`/`mtimecmp`/`msip`, SiFive PLIC priority/claim/complete, NS16550A UART Transmit (`TX`), Receive (`RX`), Divisor Latch Access Bit (`DLAB`), loopback, and Interrupt Request (`IRQ`) behavior, plus FDT v17 DTB & BootROM |
 | `tests/test_core_registry.py` | 5 | Pluggability | Incomplete-core validator rejection & registry lookup/duplicate guard (2 tests) + metadata, source discovery, and `validate_core_interface()` contract compliance across all 3 cores (3 tests) |
 | `tests/test_privileged_and_mmu.py` | 33 | Shared (11 × 3 cores) | M/S/U transitions & trap delegation; CSR privilege/WARL & `satp` Sv48/Sv57 rejection; Sv39 4K/2M/1G + `SUM`/`MXR`/`A=0`/`D=0`/non-canonical faults & page-straddling 32-bit fetch (`stval = pc+2`); `mstatus.MPRV`; lazy FPU trapping & `mstatus.SD`; RV64A Load-Reserved (`LR`), Store-Conditional (`SC`), and Atomic Memory Operations (`AMO`); misaligned page-crossing loads/stores; CLINT + PLIC + `WFI` interrupts; `CSR_MIP` non-latching of PLIC `seip`; `FCVT.S.D`/`D.S` invalid `rs2` trap; M-mode vs. S-mode IRQ priority; zero Python fallback compilation (`sim_cpp` & `sim_rust`) |
@@ -89,12 +89,12 @@ both `CppCompiledPassGroup` and `RustCompiledPassGroup`:
 
 | Core | `CppCompiledPassGroup` Native / Fallback | `RustCompiledPassGroup` Native / Fallback | Signal Slots (C++ / Rust) |
 |---|---:|---:|---:|
-| `fsm` (`FsmRV64GCCoreRTL`) | **14 / 14** (`0` fallback) | **14 / 14** (`0` fallback) | `553` / `553` |
-| `in-order` (`InOrderRV64GCCoreRTL`) | **15 / 15** (`0` fallback) | **15 / 15** (`0` fallback) | `1,399` / `1,399` |
-| `ooo` (`OooRV64GCCoreRTL`, `width=5`) | **22 / 22** (`0` fallback) | **22 / 22** (`0` fallback) | `3,367` / `3,345` |
+| `fsm` (`FsmProc`) | **14 / 14** (`0` fallback) | **14 / 14** (`0` fallback) | `553` / `553` |
+| `in-order` (`InOrderProc`) | **15 / 15** (`0` fallback) | **15 / 15** (`0` fallback) | `1,399` / `1,399` |
+| `ooo` (`OooProc`, `width=5`) | **22 / 22** (`0` fallback) | **22 / 22** (`0` fallback) | `3,367` / `3,345` |
 
 `tests/test_ooo_microarch.py` additionally verifies `python_blocks == 0` for
-`OooRV64GCCoreRTL(width=w)` across `w ∈ {1, 2, 4, 5, 8}`.
+`OooProc(width=w)` across `w ∈ {1, 2, 4, 5, 8}`.
 
 ---
 

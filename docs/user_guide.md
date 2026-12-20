@@ -293,7 +293,7 @@ pymtl3_core/cores/my_core/
 
 Reuse the verified shared units from `pymtl3_core.units` and microarchitectural
 structures from `pymtl3_core.structures`:
-- `pymtl3_core.isa` (`pymtl3_core.rtl.defs`) — Opcodes, ALU/FPU ops, CSRs, trap
+- `pymtl3_core.isa` (`pymtl3_core.isa.defs`) — Opcodes, ALU/FPU ops, CSRs, trap
   causes, Sv39 constants, `assemble()`, `disassemble_inst_tiny()`
 - `pymtl3_core.units` — `IntAluMulDiv`, `RvcDecomp`, `InstDecode`, `ImmGen`,
   `Fpu`, `AmoAlu`, `LoadAlign`/`StoreAlign`/`AddrAlignCheck`,

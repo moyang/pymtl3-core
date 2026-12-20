@@ -20,7 +20,7 @@ from typing import Dict, List, Optional, Tuple, Union
 
 from pymtl3.stdlib.proc.SparseMemoryImage import SparseMemoryImage
 
-from ..rtl.defs import (
+from .defs import (
   CSR_CYCLE,
   CSR_FCSR,
   CSR_FFLAGS,

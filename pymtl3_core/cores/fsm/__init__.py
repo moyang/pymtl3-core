@@ -14,14 +14,8 @@ from .FsmProc import FsmProc
 from .FsmProcCtrl import FsmProcCtrl
 from .FsmProcDpath import FsmProcDpath
 
-# Legacy aliases retained for backward compatibility
-FsmRV64GCCoreRTL   = FsmProc
-RV64GCLinuxCoreRTL = FsmProc
-
 __all__ = [
   "FsmProc",
   "FsmProcCtrl",
   "FsmProcDpath",
-  "FsmRV64GCCoreRTL",
-  "RV64GCLinuxCoreRTL",
 ]

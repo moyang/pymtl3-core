@@ -67,12 +67,12 @@ respected as listed below.
   Specifications (`https://riscv.org/technical/specifications/`), licensed
   under Creative Commons Attribution 4.0 International (`CC-BY-4.0`).
 - **Architectural Inspiration**:
-  - The 5-stage pipelined in-order core (`in-order`, `InOrderRV64GCCoreRTL`)
+  - The 5-stage pipelined in-order core (`in-order`, `InOrderProc`)
     and QEMU `virt`-compatible Sv39 platform design draw architectural
     inspiration from **UC Berkeley's Rocket Chip** generator (`Apache-2.0` /
     `BSD-3-Clause`).
   - The configurable `W`-wide (default 5-wide) superscalar out-of-order core
-    (`ooo`, `OooRV64GCCoreRTL`) draws architectural inspiration from **UC
+    (`ooo`, `OooProc`) draws architectural inspiration from **UC
     Berkeley's BOOM (Berkeley Out-of-Order Machine)** / SonicBOOM
     (`BSD-3-Clause` / `Apache-2.0`).
   - Both cores are 100% original, clean-room PyMTL3 RTL implementations named

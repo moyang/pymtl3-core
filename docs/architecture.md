@@ -19,14 +19,14 @@ unprivileged Instruction Set Architecture (ISA) plus the **Zicsr** and
 
 | Extension | Description | Implementing RTL Module(s) |
 |---|---|---|
-| **RV64I** | 64-bit base integer ISA (including 32-bit `*W` operations) | `AluMulDivRTL` + core control/datapath |
-| **RV64M** | 64-bit / 32-bit integer multiply (`MUL`, `MULH`, `MULHSU`, `MULHU`, `MULW`) and exact RISC-V division/remainder (`DIV*`, `REM*`) | `AluMulDivRTL` |
-| **RV64A** | Load-Reserved (`LR.W/D`), Store-Conditional (`SC.W/D`), and all 9 Atomic Memory Operations (`AMO*.W/D`: `SWAP`, `ADD`, `XOR`, `AND`, `OR`, `MIN`, `MAX`, `MINU`, `MAXU`) | Core Load/Store Unit (LSU) Read-Modify-Write Arithmetic Logic Unit (ALU) + physical reservation register |
-| **RV64F / RV64D** | IEEE-754 binary32 (NaN-boxed in 64-bit floating-point registers) and binary64 arithmetic, fused multiply-add (`FMADD*`), comparisons, conversions, sign injection, classify, and iterative restoring `FDIV`/`FSQRT` | `FpuRTL` (Floating-Point Unit, FPU) |
-| **RV64C** | 16-bit compressed instructions (Quadrants 0, 1, 2: `Zca` + `Zcd`) with illegal/reserved encoding detection and page-boundary-straddling 32-bit fetch support | `RvcDecompressorRTL` + core fetch engine |
-| **Zicsr / Zifencei** | Atomic Control and Status Register (CSR) read/write/set/clear instructions and instruction-cache/buffer coherence flush (`FENCE.I`) | Core CSR & front-end control |
-| **Privileged v1.12** | Machine (`M`), Supervisor (`S`), and User (`U`) modes; `medeleg`/`mideleg` trap delegation; Direct & Vectored `mtvec`/`stvec`; `MRET`, `SRET`, `WFI`, `SFENCE.VMA`; 16 Physical Memory Protection (PMP) CSRs; `mcounteren`/`scounteren` counter gating | Core privileged state machine / commit stage |
-| **Sv39 Memory Management Unit (MMU)** | 39-bit canonical virtual addressing, 3-level hardware Page Table Walker (PTW) supporting 4 KiB pages, 2 MiB megapages, and 1 GiB gigapages, hardware Translation Lookaside Buffer (TLB), Address Space Identifier (ASID), Global Page Table Entry (`PTE.G`), `SUM`, `MXR`, `MPRV`, and Accessed/Dirty (`A`/`D`) bit checking | `Sv39TlbRTL` + core PTW / LSU |
+| **RV64I** | 64-bit base integer ISA (including 32-bit `*W` operations) | `IntAluMulDiv` + core control/datapath |
+| **RV64M** | 64-bit / 32-bit integer multiply (`MUL`, `MULH`, `MULHSU`, `MULHU`, `MULW`) and exact RISC-V division/remainder (`DIV*`, `REM*`) | `IntAluMulDiv` |
+| **RV64A** | Load-Reserved (`LR.W/D`), Store-Conditional (`SC.W/D`), and all 9 Atomic Memory Operations (`AMO*.W/D`: `SWAP`, `ADD`, `XOR`, `AND`, `OR`, `MIN`, `MAX`, `MINU`, `MAXU`) | `AmoAlu` + core Load/Store Unit (LSU) physical reservation register |
+| **RV64F / RV64D** | IEEE-754 binary32 (NaN-boxed in 64-bit floating-point registers) and binary64 arithmetic, fused multiply-add (`FMADD*`), comparisons, conversions, sign injection, classify, and iterative restoring `FDIV`/`FSQRT` | `Fpu` (`pymtl3_core/units/fpu/`) |
+| **RV64C** | 16-bit compressed instructions (Quadrants 0, 1, 2: `Zca` + `Zcd`) with illegal/reserved encoding detection and page-boundary-straddling 32-bit fetch support | `RvcDecomp` + core fetch engine |
+| **Zicsr / Zifencei** | Atomic Control and Status Register (CSR) read/write/set/clear instructions and instruction-cache/buffer coherence flush (`FENCE.I`) | `CsrFile` + core front-end control |
+| **Privileged v1.12** | Machine (`M`), Supervisor (`S`), and User (`U`) modes; `medeleg`/`mideleg` trap delegation; Direct & Vectored `mtvec`/`stvec`; `MRET`, `SRET`, `WFI`, `SFENCE.VMA`; 16 Physical Memory Protection (PMP) CSRs; `mcounteren`/`scounteren` counter gating | `CsrFile` + core privileged control / commit stage |
+| **Sv39 Memory Management Unit (MMU)** | 39-bit canonical virtual addressing, 3-level hardware Page Table Walker (PTW) supporting 4 KiB pages, 2 MiB megapages, and 1 GiB gigapages, hardware Translation Lookaside Buffer (TLB), Address Space Identifier (ASID), Global Page Table Entry (`PTE.G`), `SUM`, `MXR`, `MPRV`, and Accessed/Dirty (`A`/`D`) bit checking | `Sv39Tlb`, `Sv39PermCheck`, `Sv39Ptw` + core LSU |
 
 ---
 
@@ -38,7 +38,7 @@ harness, and verification suite**, the codebase enforces a clean architectural
 boundary between three layers:
 
 1. **Shared Reusable Units & Structures (`pymtl3_core/units/`, `pymtl3_core/structures/`)**:
-   - `pymtl3_core/rtl/defs.py` (re-exported via `pymtl3_core.isa`) — Single source
+   - `pymtl3_core/isa/defs.py` (re-exported via `pymtl3_core.isa`) — Single source
      of truth for opcodes, ALU/FPU operation codes, CSRs, trap causes, privilege
      levels, and Sv39 PTE bitfields.
    - `pymtl3_core/units/` — 15 verified units: `IntAluMulDiv`, `RvcDecomp`,
@@ -103,11 +103,11 @@ operations and compiling with **zero Python fallback blocks**
 | **Detailed Core Docs** | [cores/fsm/README.md](../pymtl3_core/cores/fsm/README.md) | [cores/inorder/README.md](../pymtl3_core/cores/inorder/README.md) | [cores/ooo/README.md](../pymtl3_core/cores/ooo/README.md) |
 | **Microarchitecture** | Non-pipelined 16-state multi-cycle Finite-State Machine (FSM) | 5-stage pipelined scalar in-order (Instruction Fetch (`IF`), Instruction Decode (`ID`), Execute (`EX`), Memory (`MEM`), Writeback (`WB`)) | Configurable `W`-wide superscalar out-of-order (OOO) (`1 <= W <= 8`, default `W = 5`) |
 | **Architectural Inspiration** | Minimal reference RV64GC FSM | Classic 5-stage scalar RISC-V pipelines (inspired by UC Berkeley Rocket) | Superscalar out-of-order RISC-V cores (inspired by UC Berkeley Berkeley Out-of-Order Machine (BOOM)) |
-| **Instruction Fetch / Level-1 Instruction Cache (L1 I-Cache)** | 8-byte fetch buffer (`ibuf`), 1× `RvcDecompressorRTL` | 512 B direct-mapped L1 I-Cache (`64 × 8 B`) + store snoop | 1 KiB multi-line L1 I-Cache (`128 × 8 B`, up to 32 B/cycle) + `W × RvcDecompressorRTL` + store snoop |
-| **Branch Prediction** | None (resolve in Execute) | 64-entry Branch Target Buffer (BTB) + 64-entry 2-bit GShare Branch History Table (BHT) + 8-entry Return Address Stack (RAS) | 64-entry BTB + 64-entry 2-bit GShare BHT + 8-entry RAS + eager OOO misprediction squash |
-| **Issue / Execution Units** | 1× `AluMulDivRTL`, 1× `FpuRTL`, 1× LSU | 1× `AluMulDivRTL`, 1× `FpuRTL`, 1× LSU, full Int/FP forwarding | 16-entry age-ordered Issue Queue (IQ), `W × AluMulDivRTL` (5 pipes), 1× `FpuRTL`, OOO LSU + 8-entry Store Queue (SQ) with 1-cycle Store-to-Load Forwarding (STLF) |
-| **Renaming & Commit** | Direct architectural Register File (RF) | In-order WB stage | 32-entry Int/FP Register Alias Tables (RAT/FRAT), 32-entry circular Reorder Buffer (ROB), `W + 3` Common Data Bus (CDB) wakeups, `W`-wide in-order commit |
-| **Sv39 MMU / TLB** | Unified `Sv39TlbRTL` + 3-level PTW | Split `itlb` + `dtlb` (`2 × Sv39TlbRTL`) + shared 3-level PTW | Split `itlb` + `dtlb` (`2 × Sv39TlbRTL`) + shared 3-level PTW + non-speculative Memory-Mapped Input/Output (MMIO) load guard |
+| **Instruction Fetch / Level-1 Instruction Cache (L1 I-Cache)** | 8-byte fetch buffer (`ibuf`), 1× `RvcDecomp` | 512 B direct-mapped `L1ICache` (`64 × 8 B`) + store snoop | 1 KiB multi-line `L1ICache` (`128 × 8 B`, up to 32 B/cycle) + `W × RvcDecomp` + store snoop |
+| **Branch Prediction** | None (resolve in Execute) | `BranchPred`: 64-entry BTB + 64-entry 2-bit GShare BHT + 8-entry RAS | `BranchPred`: 64-entry BTB + 64-entry 2-bit GShare BHT + 8-entry RAS + eager OOO misprediction squash |
+| **Issue / Execution Units** | 1× `IntAluMulDiv`, 1× `Fpu`, 1× LSU | 1× `IntAluMulDiv`, 1× `Fpu`, 1× LSU, full Int/FP forwarding | 16-entry `IssueQueue`, `W × IntAluMulDiv` (5 pipes), 1× `Fpu`, `OooLsuUnit` + 8-entry `StoreQueue` with 1-cycle Store-to-Load Forwarding (STLF) |
+| **Renaming & Commit** | Direct architectural Register File (`IntRegFile`/`FpRegFile`) | In-order WB stage | `RenameTable` (32-entry Int/FP RAT/FRAT), 32-entry `ReorderBuffer`, `W + 3` Common Data Bus (CDB) wakeups, `W`-wide `CommitUnit` |
+| **Sv39 MMU / TLB** | Unified `Sv39Tlb` + `Sv39Ptw` | Split `itlb` + `dtlb` (`2 × Sv39Tlb`) + shared `Sv39Ptw` | Split `itlb` + `dtlb` (`2 × Sv39Tlb`) + shared `Sv39Ptw` + non-speculative Memory-Mapped Input/Output (MMIO) load guard |
 | **Native RTL Blocks / Fallback** | **14** blocks / **0** fallback (`553` slots) | **15** blocks / **0** fallback (`1,399` slots) | **22** blocks / **0** fallback (`3,367` C++ / `3,345` Rust slots) |
 | **Suite Instructions Per Cycle (IPC) / Linux Boot Cycles** | `0.315` IPC / `1.87B` cycles | `0.784` IPC / `740M` cycles (**2.53×**) | **1.589 IPC** / **466M cycles (4.01×)** |
 
@@ -115,7 +115,7 @@ operations and compiling with **zero Python fallback blocks**
 
 - **Combinational Directed Acyclic Graph (DAG)**: Every core structures
   its MMU and control combinational paths as a DAG (`up_mmu_req ->
-  Sv39TlbRTL.up_lookup -> up_mmu_resp`) so PyMTL3 schedules zero combinational
+  Sv39Tlb.up_lookup -> up_mmu_resp`) so PyMTL3 schedules zero combinational
   Strongly Connected Components (SCCs).
 - **Page-Straddling 32-Bit Instruction Fetch**: Fetching a 32-bit instruction
   starting at offset `0xFFE` of a 4 KiB page independently translates `PC + 2`
@@ -135,7 +135,7 @@ operations and compiling with **zero Python fallback blocks**
 
 ### 3.2 Sv39 Hardware TLB (`pymtl3_core/units/Sv39Tlb.py`)
 
-`Sv39TlbRTL` combines a **64-entry direct-mapped 4 KiB TLB** (indexed by
+`Sv39Tlb` combines a **64-entry direct-mapped 4 KiB TLB** (indexed by
 `vpn[5:0]`, valid bits packed in a single `Bits64`) and a **4-entry
 fully-associative superpage TLB** supporting 2 MiB megapages (`level=1`) and
 1 GiB gigapages (`level=2`) with Global (`PTE.G=1`) cross-ASID matching and
@@ -200,7 +200,7 @@ throughput numbers.
 
 ## 6. Known Architectural Limitations and Design Scope
 
-1. **Floating-Point Accrued Exception Flags (`fcsr.fflags`)**: `FpuRTL`
+1. **Floating-Point Accrued Exception Flags (`fcsr.fflags`)**: `Fpu`
    implements IEEE-754 binary32 (NaN-boxed) and binary64 arithmetic, all five
    rounding modes—Round to Nearest, ties to Even (`RNE`), Round towards Zero
    (`RTZ`), Round Down towards $-\infty$ (`RDN`), Round Up towards $+\infty$
@@ -219,7 +219,7 @@ throughput numbers.
    (`pmpaddr0`–`pmpaddr15`) and configuration CSRs (`pmpcfg0`, `pmpcfg2`)
    implement architectural storage for OpenSBI probing and domain setup,
    without hardware PMP access-permission enforcement on memory transactions.
-4. **Conservative `SFENCE.VMA` Granularity**: `Sv39TlbRTL` invalidates all TLB
+4. **Conservative `SFENCE.VMA` Granularity**: `Sv39Tlb` invalidates all TLB
    entries in 1 cycle on every `SFENCE.VMA` regardless of optional `rs1` or
    `rs2` operands (explicitly permitted by the RISC-V Privileged Specification).
 5. **Single Hardware Thread (Hart)**: The current SoC instantiates a single

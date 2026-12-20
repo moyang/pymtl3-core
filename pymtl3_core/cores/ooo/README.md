@@ -1,6 +1,6 @@
 # `ooo` Core — Configurable `W`-Wide Superscalar Out-of-Order RV64GC Core (`OooProc`)
 
-The `ooo` core (`OooProc`, legacy alias `OooRV64GCCoreRTL`) is a **configurable `W`-wide superscalar
+The `ooo` core (`OooProc`) is a **configurable `W`-wide superscalar
 out-of-order (OOO)** (`1 <= width <= 8`, **default `width = 5`**) RISC-V 64-bit
 General-Purpose plus Compressed (RV64GC) processor core written in **100% pure
 PyMTL3 Register-Transfer Level (RTL)** with zero Python fallback blocks.

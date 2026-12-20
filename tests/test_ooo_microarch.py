@@ -4,7 +4,7 @@ tests/test_ooo_microarch.py
 ========================================================================
 Microarchitecture-specific verification suite for the configurable
 W-wide (default W=5) superscalar out-of-order RV64GC core (`ooo`,
-`OooRV64GCCoreRTL`), verifying:
+`OooProc`), verifying:
   1. Configurable superscalar width (`width = 1, 2, 4, 5`): interface
      conformance, zero-Python-fallback compilation, and true superscalar
      IPC scaling (`width=5` sustaining > 2.0 IPC on parallel ILP loops!).
@@ -24,7 +24,7 @@ Author : Moyang Wang (moyangwang@gmail.com)
 
 from pymtl3.passes.sim_rust import RustCompiledPassGroup
 
-from pymtl3_core.cores import OooRV64GCCoreRTL, validate_core_interface
+from pymtl3_core.cores import OooProc, validate_core_interface
 from pymtl3_core.sim import run_simulation
 from pymtl3_core.soc import LinuxSoCSystem
 from pymtl3_core.soc.memory_map import DRAM_BASE
@@ -69,10 +69,10 @@ def _run_ooo(asm_src: str, max_cycles: int = 80_000, stdin_text=None, backend: s
 
 
 def _run_ooo_width(asm_src: str, width: int, max_cycles: int = 50_000):
-  """Run *asm_src* on `OooRV64GCCoreRTL(width=width)` under RustCompiledPassGroup."""
+  """Run *asm_src* on `OooProc(width=width)` under RustCompiledPassGroup."""
   blob = compile_rv64_asm_to_bin(_ASM_HEADER + asm_src)
 
-  class _WideOoo(OooRV64GCCoreRTL):
+  class _WideOoo(OooProc):
     def construct(s, default_reset_pc=0x00001000):
       super().construct(default_reset_pc=default_reset_pc, width=width)
 
@@ -111,7 +111,7 @@ def _run_ooo_width(asm_src: str, width: int, max_cycles: int = 50_000):
 
 
 def test_ooo_configurable_width_and_superscalar_ipc_scaling():
-  """Verify OooRV64GCCoreRTL works across configurable widths (1, 2, 4, 5, 8)
+  """Verify OooProc works across configurable widths (1, 2, 4, 5, 8)
   with zero Python fallbacks and achieves genuine superscalar IPC > 2.0 at
   the default 5-wide configuration."""
   asm = r"""

@@ -82,7 +82,7 @@ bit-for-bit across all three cores):
   ceiling).
 - **5-Wide Superscalar Out-of-Order (`ooo` vs. `in-order`, 2.03× overall; vs.
   `fsm`, 5.05× overall)**: Multi-line L1 I-Cache fetch (32 bytes/cycle),
-  5-wide decode/rename/retire, 5 parallel `AluMulDivRTL` pipes, out-of-order
+  5-wide decode/rename/retire, 5 parallel `IntAluMulDiv` pipes, out-of-order
   Dynamic Random-Access Memory (DRAM) loads with 1-cycle Store-to-Load
   Forwarding (STLF), and eager branch misprediction recovery lift IPC to
   **`1.19` on Dhrystone (`1.662` DMIPS/MHz)**, **`1.47` on CoreMark-Algorithm**,

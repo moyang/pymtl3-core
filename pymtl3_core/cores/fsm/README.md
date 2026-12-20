@@ -1,7 +1,6 @@
 # `fsm` Core — Multi-Cycle Finite-State Machine RV64GC Core (`FsmProc`)
 
-The `fsm` core (`FsmProc`, with backward-compatible aliases
-`FsmRV64GCCoreRTL` and `RV64GCLinuxCoreRTL`) is the **baseline scalar reference
+The `fsm` core (`FsmProc`) is the **baseline scalar reference
 implementation** in `pymtl3-core`. Written in **100% pure PyMTL3 RTL**
 following Christopher Batten / ECE 4750 structural **Control / Datapath
 decomposition**, it implements the full **RISC-V 64-bit General-Purpose plus
@@ -25,7 +24,7 @@ Privileged Architecture v1.12** with a hardware **Sv39 MMU**.
   no pipeline hazards, speculation, or forwarding complexity.
 - **8-Byte Instruction Fetch Buffer (`ibuf`) + RV64C Decompression**: Buffers
   8-byte aligned physical fetches from `imem` and expands 16-bit compressed
-  instructions through the shared `RvcDecompressorRTL` subunit. Supports
+  instructions through the shared `RvcDecomp` subunit. Supports
   page-boundary-straddling 32-bit instructions (`ST_FETCH_HI_XLATE`), raising
   exact Instruction Page Faults (`epc = Program Counter (PC)`, `tval = PC + 2`).
 - **Zero-Bubble Memory Request Issue**: Combinationally drives `imem.req` on an
@@ -52,7 +51,7 @@ Privileged Architecture v1.12** with a hardware **Sv39 MMU**.
   Load-Reserved (`LR.W/D`), Store-Conditional (`SC.W/D`), and all nine Atomic
   Memory Operations (`AMO*.W/D`) are implemented in RTL.
 - **Acyclic Combinational Scheduling**: Splits the MMU path into three acyclic
-  stages (`up_mmu_req -> Sv39TlbRTL.up_lookup -> up_mmu_resp`) to avoid
+  stages (`up_mmu_req -> Sv39Tlb.up_lookup -> up_mmu_resp`) to avoid
   combinational cycles during PyMTL3 scheduling.
 
 ---

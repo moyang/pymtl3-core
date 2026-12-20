@@ -16,8 +16,6 @@ from .FetchFrontend import FetchFrontend
 from .OooLsuUnit import OooLsuUnit
 from .OooProc import OooProc
 
-OooRV64GCCoreRTL = OooProc
-
 __all__ = [
   "CommitUnit",
   "DecodeRenameUnit",
@@ -25,5 +23,4 @@ __all__ = [
   "FetchFrontend",
   "OooLsuUnit",
   "OooProc",
-  "OooRV64GCCoreRTL",
 ]

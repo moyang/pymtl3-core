@@ -22,7 +22,7 @@ Author : Moyang Wang, Yanghui Ou
 
 from pymtl3 import *
 
-from ..rtl.defs import CAUSE_STORE_ACCESS_FAULT
+from ..isa.defs import CAUSE_STORE_ACCESS_FAULT
 
 #-------------------------------------------------------------------------
 # ReorderBuffer

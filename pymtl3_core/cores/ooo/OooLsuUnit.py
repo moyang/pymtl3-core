@@ -29,7 +29,7 @@ Author : Moyang Wang, Yanghui Ou
 from pymtl3 import *
 from pymtl3.stdlib.mem import MemMsgType
 
-from ...rtl.defs import (
+from ...isa.defs import (
   CAUSE_LOAD_ACCESS_FAULT,
   CAUSE_LOAD_PAGE_FAULT,
   CAUSE_STORE_ACCESS_FAULT,

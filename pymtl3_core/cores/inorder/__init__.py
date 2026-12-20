@@ -14,12 +14,8 @@ from .InOrderProc import InOrderProc
 from .InOrderProcCtrl import InOrderProcCtrl
 from .InOrderProcDpath import InOrderProcDpath
 
-# Legacy alias retained for backward compatibility
-InOrderRV64GCCoreRTL = InOrderProc
-
 __all__ = [
   "InOrderProc",
   "InOrderProcCtrl",
   "InOrderProcDpath",
-  "InOrderRV64GCCoreRTL",
 ]

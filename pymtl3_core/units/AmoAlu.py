@@ -13,7 +13,7 @@ Author : Moyang Wang, Yanghui Ou
 
 from pymtl3 import *
 
-from ..rtl.defs import (
+from ..isa.defs import (
   AMO_ADD,
   AMO_AND,
   AMO_MAX,
