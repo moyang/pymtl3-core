@@ -1200,10 +1200,19 @@ class InOrderProcDpath( Component ):
           s.mem_wb_next_pc   <<= s.ex_mem_next_pc
           s.mem_wb_raw       <<= s.ex_mem_raw
           s.mem_wb_is_rvc    <<= s.ex_mem_is_rvc
+          s.mem_wb_rd        <<= s.ex_mem_rd
+          s.mem_wb_we_x      <<= s.ex_mem_we_x
+          s.mem_wb_we_f      <<= s.ex_mem_we_f
+          s.mem_wb_val       <<= s.ex_mem_val
+          s.mem_wb_vaddr     <<= s.ex_mem_val
+          s.mem_wb_wait_dmem <<= b1( 0 )
           s.mem_wb_is_store  <<= s.ex_mem_is_store
+          s.mem_wb_is_sc     <<= s.ex_mem_is_sc
+          s.mem_wb_is_lr     <<= s.ex_mem_is_lr
           s.mem_wb_is_fp_mem <<= s.ex_mem_is_fp_mem
           s.mem_wb_mem_size  <<= s.ex_mem_mem_size
           s.mem_wb_mem_uns   <<= s.ex_mem_mem_uns
+          s.mem_wb_exc       <<= b1( 0 )
           s.mem_wb_fflags    <<= b5( 0 )
 
           if s.mem_wb_src == b3( 1 ):
@@ -1212,9 +1221,6 @@ class InOrderProcDpath( Component ):
             s.mem_wb_we_x      <<= b1( 0 )
             s.mem_wb_we_f      <<= b1( 0 )
             s.mem_wb_val       <<= b64( 0 )
-            s.mem_wb_wait_dmem <<= b1( 0 )
-            s.mem_wb_is_sc     <<= s.ex_mem_is_sc
-            s.mem_wb_is_lr     <<= s.ex_mem_is_lr
             s.mem_wb_vaddr     <<= s.ptw.fault_tval
             s.mem_wb_exc       <<= b1( 1 )
             s.mem_wb_exc_cause <<= s.ptw.fault_cause
@@ -1224,7 +1230,6 @@ class InOrderProcDpath( Component ):
             s.mem_wb_rd        <<= b5( 0 )
             s.mem_wb_we_x      <<= b1( 0 )
             s.mem_wb_we_f      <<= b1( 0 )
-            s.mem_wb_wait_dmem <<= b1( 0 )
             s.mem_wb_exc       <<= b1( 1 )
             s.mem_wb_exc_cause <<= (
               b6( CAUSE_STORE_ACCESS_FAULT ) if s.ex_mem_is_store
@@ -1233,43 +1238,31 @@ class InOrderProcDpath( Component ):
             s.mem_wb_exc_tval  <<= s.mem_cur_va
           elif s.mem_wb_src == b3( 3 ):
             # Split load/store complete
-            s.mem_wb_rd        <<= s.ex_mem_rd
-            s.mem_wb_we_x      <<= s.ex_mem_we_x
-            s.mem_wb_we_f      <<= s.ex_mem_we_f
-            s.mem_wb_val       <<= (
+            s.mem_wb_val   <<= (
               s.split_acc_next if s.ex_mem_is_store else s.split_ld_align.out
             )
-            s.mem_wb_wait_dmem <<= b1( 0 )
-            s.mem_wb_is_sc     <<= b1( 0 )
-            s.mem_wb_is_lr     <<= b1( 0 )
-            s.mem_wb_vaddr     <<= s.ex_mem_val
-            s.mem_wb_exc       <<= b1( 0 )
+            s.mem_wb_is_sc <<= b1( 0 )
+            s.mem_wb_is_lr <<= b1( 0 )
           elif ( s.mem_wb_src == b3( 4 ) ) | ( s.mem_wb_src == b3( 5 ) ):
             # AMO read or write bus error
             s.mem_wb_rd        <<= b5( 0 )
             s.mem_wb_we_x      <<= b1( 0 )
             s.mem_wb_we_f      <<= b1( 0 )
-            s.mem_wb_wait_dmem <<= b1( 0 )
             s.mem_wb_exc       <<= b1( 1 )
             s.mem_wb_exc_cause <<= b6( CAUSE_STORE_ACCESS_FAULT )
             s.mem_wb_exc_tval  <<= s.ex_mem_val
           elif s.mem_wb_src == b3( 6 ):
             # AMO write complete
-            s.mem_wb_rd        <<= s.ex_mem_rd
-            s.mem_wb_we_x      <<= s.ex_mem_we_x
             s.mem_wb_we_f      <<= b1( 0 )
             s.mem_wb_val       <<= (
               sext( s.amo_old_r[ 0:32 ], 64 ) if s.ex_mem_is_w32
               else s.amo_old_r
             )
-            s.mem_wb_wait_dmem <<= b1( 0 )
             s.mem_wb_is_store  <<= b1( 0 )
             s.mem_wb_is_sc     <<= b1( 0 )
             s.mem_wb_is_lr     <<= b1( 0 )
             s.mem_wb_is_fp_mem <<= b1( 0 )
             s.mem_wb_mem_uns   <<= b1( 0 )
-            s.mem_wb_vaddr     <<= s.ex_mem_val
-            s.mem_wb_exc       <<= b1( 0 )
           else:
             # Fast-path MEM -> WB advance
             mem_op_now = ( ~s.ex_mem_exc ) & (
@@ -1277,21 +1270,11 @@ class InOrderProcDpath( Component ):
               s.ex_mem_is_lr   | s.ex_mem_is_sc    | s.ex_mem_is_amo
             )
             is_st_k = s.ex_mem_is_store | s.ex_mem_is_sc | s.ex_mem_is_amo
-            s.mem_wb_rd    <<= s.ex_mem_rd
-            s.mem_wb_we_x  <<= s.ex_mem_we_x
-            s.mem_wb_we_f  <<= s.ex_mem_we_f
-            s.mem_wb_is_sc <<= s.ex_mem_is_sc
-            s.mem_wb_is_lr <<= s.ex_mem_is_lr
-            s.mem_wb_vaddr <<= s.ex_mem_val
             if s.ex_mem_exc == b1( 1 ):
-              s.mem_wb_val       <<= s.ex_mem_val
-              s.mem_wb_wait_dmem <<= b1( 0 )
               s.mem_wb_exc       <<= b1( 1 )
               s.mem_wb_exc_cause <<= s.ex_mem_exc_cause
               s.mem_wb_exc_tval  <<= s.ex_mem_exc_tval
             elif mem_op_now & s.dmmu.fault:
-              s.mem_wb_val       <<= s.ex_mem_val
-              s.mem_wb_wait_dmem <<= b1( 0 )
               s.mem_wb_exc       <<= b1( 1 )
               s.mem_wb_exc_cause <<= (
                 b6( CAUSE_STORE_PAGE_FAULT ) if is_st_k
@@ -1299,18 +1282,11 @@ class InOrderProcDpath( Component ):
               )
               s.mem_wb_exc_tval  <<= s.mem_cur_va
             elif mem_op_now & s.mem_sc_fail:
-              s.mem_wb_val       <<= b64( 1 )
-              s.mem_wb_wait_dmem <<= b1( 0 )
-              s.mem_wb_exc       <<= b1( 0 )
+              s.mem_wb_val <<= b64( 1 )
             elif mem_op_now == b1( 1 ):
-              s.mem_wb_val       <<= s.ex_mem_val
               s.mem_wb_wait_dmem <<= b1( 1 )
-              s.mem_wb_exc       <<= b1( 0 )
             else:
-              s.mem_wb_val       <<= s.ex_mem_val
-              s.mem_wb_fflags    <<= s.ex_mem_fflags
-              s.mem_wb_wait_dmem <<= b1( 0 )
-              s.mem_wb_exc       <<= b1( 0 )
+              s.mem_wb_fflags <<= s.ex_mem_fflags
 
         # EX -> EX/MEM pipeline register & FPU result capture
         if s.ex_fpu_cap_en == b1( 1 ):
@@ -1418,15 +1394,14 @@ class InOrderProcDpath( Component ):
             s.if_id_ghr         <<= s.bpu.ghr_out
             s.if_id_ras_sp      <<= s.bpu.ras_sp_out
             s.if_id_exc         <<= b1( 1 )
+            s.if_id_exc_tval    <<= s.if_va
             if s.if_id_exc_src == b2( 0 ):
               s.if_id_exc_cause <<= s.ptw.fault_cause
               s.if_id_exc_tval  <<= s.ptw.fault_tval
             elif s.if_id_exc_src == b2( 1 ):
               s.if_id_exc_cause <<= b6( CAUSE_INST_ACCESS_FAULT )
-              s.if_id_exc_tval  <<= s.if_va
             else:
               s.if_id_exc_cause <<= b6( CAUSE_INST_PAGE_FAULT )
-              s.if_id_exc_tval  <<= s.if_va
           else:
             s.if_id_raw         <<= s.if_raw32_w
             s.if_id_pred_taken  <<= s.bpu.pred_taken[ 0 ]

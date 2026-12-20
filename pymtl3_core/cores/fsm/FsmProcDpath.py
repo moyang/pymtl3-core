@@ -605,8 +605,14 @@ class FsmProcDpath( Component ):
       else:
         s.imem_req_msg.addr @= s.fetch_paddr_r & b64( 0xFFFFFFFFFFFFFFF8 )
 
-      # Data memory request payload
+      # Data memory request payload (default: slow-path latched request)
       s.dmem_req_msg.opaque @= b8( 1 )
+      s.dmem_req_msg.type_  @= (
+        b4( MemMsgType.WRITE ) if s.mem_is_wr_r else b4( MemMsgType.READ )
+      )
+      s.dmem_req_msg.addr   @= s.mem_paddr_r
+      s.dmem_req_msg.len    @= s.mem_len_r
+      s.dmem_req_msg.data   @= s.mem_wdata_r
       if s.dmem_req_sel == b2( DMEM_SEL_PTW ):
         s.dmem_req_msg.type_ @= b4( MemMsgType.READ )
         s.dmem_req_msg.addr  @= s.ptw.mem_req_addr
@@ -623,16 +629,7 @@ class FsmProcDpath( Component ):
         s.dmem_req_msg.data  @= s.lsu_cur_wdata
       elif s.dmem_req_sel == b2( DMEM_SEL_AMO_WR ):
         s.dmem_req_msg.type_ @= b4( MemMsgType.WRITE )
-        s.dmem_req_msg.addr  @= s.mem_paddr_r
-        s.dmem_req_msg.len   @= s.mem_len_r
         s.dmem_req_msg.data  @= s.amo.new_val
-      else:
-        s.dmem_req_msg.type_ @= (
-          b4( MemMsgType.WRITE ) if s.mem_is_wr_r else b4( MemMsgType.READ )
-        )
-        s.dmem_req_msg.addr  @= s.mem_paddr_r
-        s.dmem_req_msg.len   @= s.mem_len_r
-        s.dmem_req_msg.data  @= s.mem_wdata_r
 
     #---------------------------------------------------------------------
     # 5. Load Formatter & Writeback / CSR / Trap Muxes
