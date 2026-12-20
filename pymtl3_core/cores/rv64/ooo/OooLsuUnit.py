@@ -29,7 +29,7 @@ Author : Moyang Wang, Yanghui Ou
 from pymtl3 import *
 from pymtl3.stdlib.mem import MemMsgType
 
-from ...isa.defs import (
+from ....isa.defs import (
   CAUSE_LOAD_ACCESS_FAULT,
   CAUSE_LOAD_PAGE_FAULT,
   CAUSE_STORE_ACCESS_FAULT,
@@ -38,12 +38,12 @@ from ...isa.defs import (
   MMU_ACCESS_LOAD,
   MMU_ACCESS_STORE,
 )
-from ...structures.StoreQueue import StoreQueue
-from ...units.AmoAlu import AmoAlu
-from ...units.MemAlign import AddrAlignCheck, LoadAlign
-from ...units.Sv39PermCheck import Sv39PermCheck
-from ...units.Sv39Ptw import PTW_IDLE, PTW_REQ, PTW_WAIT, Sv39Ptw
-from ...units.Sv39Tlb import Sv39Tlb
+from ....structures.StoreQueue import StoreQueue
+from ....units.AmoAlu import AmoAlu
+from ....units.MemAlign import AddrAlignCheck, LoadAlign
+from ....units.Sv39PermCheck import Sv39PermCheck
+from ....units.Sv39Ptw import PTW_IDLE, PTW_REQ, PTW_WAIT, Sv39Ptw
+from ....units.Sv39Tlb import Sv39Tlb
 
 #-------------------------------------------------------------------------
 # OOO LSU Bus Owner, MMIO Range & Head Engine State Constants

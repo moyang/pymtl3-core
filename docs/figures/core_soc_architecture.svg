@@ -184,7 +184,7 @@
   <text x="488" y="168.83" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="9.6" fill="#000000" text-anchor="middle">Dec</text>
   </g>
   <g id="layer-annotations" inkscape:groupmode="layer" inkscape:label="Labels &amp; Annotations">
-    <text x="92" y="20.58" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="11" fill="#000000" text-anchor="start" font-weight="bold">Pluggable RV64GC Core (pymtl3_core/cores)</text>
+    <text x="92" y="20.58" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="11" fill="#000000" text-anchor="start" font-weight="bold">Pluggable RV64GC Core (cores/rv64)</text>
     <text x="46" y="45.47" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10.2" fill="#000000" text-anchor="middle">mngr2proc</text>
     <text x="46" y="109.47" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10.2" fill="#000000" text-anchor="middle">proc2mngr</text>
     <text x="48" y="175.4" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10" fill="#000000" text-anchor="middle">commit_*</text>

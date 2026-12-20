@@ -129,7 +129,7 @@ pytest -v tests/test_ooo_microarch.py
 RUN_FULL_LINUX_BOOT=1 pytest -v tests/test_linux_boot.py
 
 # Inspect ECE 4750 / Batten-style cycle-by-cycle line traces on any core
-pytest pymtl3_core/cores/ooo/test/OooProc_test.py -k "test_csr and basic" -s
+pytest pymtl3_core/cores/rv64/ooo/test/OooProc_test.py -k "test_csr and basic" -s
 ```
 
 See [Verification Report](verification.md) for the complete module-by-module
@@ -275,13 +275,13 @@ verification suites**, and never breaks existing registered cores (`fsm`,
 `in-order`, `ooo`).
 
 Follow these six steps to plug in a new core (for example, registry name
-`my-core` implemented in Python package `pymtl3_core/cores/my_core/`, just as
-`in-order` maps to `pymtl3_core/cores/inorder/`):
+`my-core` implemented in Python package `pymtl3_core/cores/rv64/my_core/`, just
+as `in-order` maps to `pymtl3_core/cores/rv64/inorder/`):
 
-### Step 1 — Create Your Core Subpackage Under `pymtl3_core/cores/<name>/`
+### Step 1 — Create Your Core Subpackage Under `pymtl3_core/cores/<xlen>/<name>/`
 
 ```text
-pymtl3_core/cores/my_core/
+pymtl3_core/cores/rv64/my_core/
 ├── __init__.py       # Exports MyCoreProc
 ├── MyCoreProc.py     # Top-level structural Component
 ├── MyCoreProcCtrl.py # Control logic
@@ -356,11 +356,12 @@ To guarantee **zero Python fallback blocks** (`python_blocks == 0`) under both
 ### Step 3 — Register the Core in `pymtl3_core/cores/registry.py` (or via `entry_points`)
 
 Add one `register_core(...)` entry in `pymtl3_core/cores/registry.py` (and export
-the class in `pymtl3_core/cores/__init__.py`), or publish it from an external pip
-package using `[project.entry-points."pymtl3_core.cores"]`:
+the class in `pymtl3_core/cores/rv64/__init__.py` and `pymtl3_core/cores/__init__.py`),
+or publish it from an external pip package using
+`[project.entry-points."pymtl3_core.cores"]`:
 
 ```python
-from pymtl3_core.cores.my_core import MyCoreProc
+from pymtl3_core.cores.rv64.my_core import MyCoreProc
 
 register_core(
     CoreSpec(
@@ -368,6 +369,8 @@ register_core(
         core_cls=MyCoreProc,
         microarch="custom RV64GC microarchitecture",
         description="Short description of my-core.",
+        xlen=64,
+        isa="rv64gc",
     )
 )
 ```
@@ -395,9 +398,9 @@ pytest -v
 
 ### Step 5 — Add Co-Located Processor Tests & Core README
 
-Create `pymtl3_core/cores/my_core/test/MyCoreProc_test.py` subclassing
+Create `pymtl3_core/cores/rv64/my_core/test/MyCoreProc_test.py` subclassing
 `BaseProcTests` plus any microarchitecture-specific tests, and document its
-architecture and features in `pymtl3_core/cores/my_core/README.md`.
+architecture and features in `pymtl3_core/cores/rv64/my_core/README.md`.
 
 ### Step 6 — Boot Unmodified Linux & Benchmark Against Existing Cores
 

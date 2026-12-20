@@ -24,12 +24,14 @@ from typing import Dict, List, Optional, Tuple, Type
 
 from pymtl3 import Component
 
-from .fsm import FsmProc
-from .inorder import InOrderProc
-from .ooo import OooProc
+from .rv64 import FsmProc, InOrderProc, OooProc
 
 CORE_ENTRY_POINT_GROUP = "pymtl3_core.cores"
 DEFAULT_CORE           = "fsm"
+
+RV64GC_EXTENSIONS: Tuple[ str, ... ] = (
+  "I", "M", "A", "F", "D", "C", "Zicsr", "Zifencei",
+)
 
 _REGISTRY: Dict[ str, "CoreSpec" ] = {}
 _ENTRY_POINTS_LOADED               = False
@@ -37,7 +39,7 @@ _ENTRY_POINTS_LOADED               = False
 #-------------------------------------------------------------------------
 # CoreSpec
 #-------------------------------------------------------------------------
-# Descriptor for a registered RV64GC CPU core implementation.
+# Descriptor for a registered RISC-V CPU core implementation.
 
 @dataclass( frozen=True )
 class CoreSpec:
@@ -46,6 +48,10 @@ class CoreSpec:
   core_cls           : Type[ Component ]
   microarch          : str
   description        : str
+  xlen               : int               = 64
+  isa                : str               = "rv64gc"
+  extensions         : Tuple[ str, ... ] = RV64GC_EXTENSIONS
+  has_mmu            : bool              = True
   extra_source_files : Tuple[ str, ... ] = ()
 
   #-----------------------------------------------------------------------
@@ -121,11 +127,23 @@ def load_entry_point_cores( *, force: bool = False ) -> Tuple[ str, ... ]:
 #-------------------------------------------------------------------------
 # list_cores
 #-------------------------------------------------------------------------
-# Return all registered CPU core names in registration order.
+# Return registered CPU core names in registration order, optionally
+# filtered by XLEN (e.g., 32 or 64) and/or ISA string (e.g., "rv64gc").
 
-def list_cores() -> Tuple[ str, ... ]:
+def list_cores(
+  *,
+  xlen : Optional[ int ] = None,
+  isa  : Optional[ str ] = None,
+) -> Tuple[ str, ... ]:
   load_entry_point_cores()
-  return tuple( _REGISTRY.keys() )
+  out: List[ str ] = []
+  for name, spec in _REGISTRY.items():
+    if xlen is not None and spec.xlen != xlen:
+      continue
+    if isa is not None and spec.isa != isa:
+      continue
+    out.append( name )
+  return tuple( out )
 
 #-------------------------------------------------------------------------
 # get_core_spec

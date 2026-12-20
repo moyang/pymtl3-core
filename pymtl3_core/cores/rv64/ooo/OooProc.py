@@ -28,9 +28,9 @@ from pymtl3 import *
 from pymtl3.stdlib.mem import MemMsgType, mk_mem_msg
 from pymtl3.stdlib.stream.ifcs import MasterIfcRTL, RecvIfcRTL, SendIfcRTL
 
-from ...isa.disasm import disassemble_inst_tiny
-from ...structures.IssueQueue import IssueQueue
-from ...structures.ReorderBuffer import ReorderBuffer
+from ....isa.disasm import disassemble_inst_tiny
+from ....structures.IssueQueue import IssueQueue
+from ....structures.ReorderBuffer import ReorderBuffer
 from .CommitUnit import CommitUnit
 from .DecodeRenameUnit import DecodeRenameUnit
 from .ExecCluster import ExecCluster

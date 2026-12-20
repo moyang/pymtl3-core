@@ -19,18 +19,18 @@ userspace and clean Supervisor Binary Interface (SBI) poweroff.
 ## Project Highlights
 
 - **Three Complete 100% Pure PyMTL3 RTL Linux-Booting RV64GC Cores**:
-  - **[`fsm`](pymtl3_core/cores/fsm/README.md)** (`FsmProc`):
+  - **[`fsm`](pymtl3_core/cores/rv64/fsm/README.md)** (`FsmProc`):
     Baseline 16-state multi-cycle FSM reference core decomposed into Batten-style
     `FsmProcCtrl` / `FsmProcDpath` (`0` Python fallback, `0` SCCs, **8.59 Mcycles/s**
     in standalone C++17).
-  - **[`in-order`](pymtl3_core/cores/inorder/README.md)** (`InOrderProc`):
+  - **[`in-order`](pymtl3_core/cores/rv64/inorder/README.md)** (`InOrderProc`):
     5-stage pipelined scalar in-order core (`IF`, `ID`, `EX`, `MEM`, `WB`)
     decomposed into `InOrderProcCtrl` / `InOrderProcDpath` with full integer/FP
     bypassing, `L1ICache(64,1)` (512 B store-snooped), and `BranchPred(1,1)`
     (64-entry BTB, 2-bit GShare BHT, 8-entry RAS) (inspired by UC Berkeley's
     Rocket; `0` Python fallback, `0` SCCs, **2.53×** fewer Linux boot cycles,
     **fastest wall-clock Linux boot at 2m 32s / 4.05 MIPS**).
-  - **[`ooo`](pymtl3_core/cores/ooo/README.md)** (`OooProc`):
+  - **[`ooo`](pymtl3_core/cores/rv64/ooo/README.md)** (`OooProc`):
     **Configurable `W`-wide (`1 <= width <= 8`, default `width = 5`)**
     superscalar out-of-order core composed of `FetchFrontend`, `DecodeRenameUnit`,
     `ReorderBuffer`, `IssueQueue`, `ExecCluster`, `OooLsuUnit`, and `CommitUnit`
@@ -83,9 +83,9 @@ configuration parameters, dedicated verification tests, and performance profile:
 
 | Core Name | RTL Class | Microarchitecture | Fallback / SCCs | Suite IPC | Linux 7.3 Boot Cycles | Dedicated Docs |
 |---|---|---|---:|---:|---:|---|
-| **`fsm`** *(default)* | `FsmProc` | 16-state multi-cycle FSM (`FsmProcCtrl` / `FsmProcDpath`) | `0` / `0` | `0.315` | `1,871,702,139` (`1.00×`) | [cores/fsm/README.md](pymtl3_core/cores/fsm/README.md) |
-| **`in-order`** | `InOrderProc` | 5-stage scalar (`InOrderProcCtrl` / `InOrderProcDpath`) + BPU + L1 I-Cache | `0` / `0` | `0.784` | `739,579,105` (**2.53×**) | [cores/inorder/README.md](pymtl3_core/cores/inorder/README.md) |
-| **`ooo`** | `OooProc` | Configurable `W`-wide superscalar OOO (`width=5`, modular 7-unit pipeline) | `0` / `0` | **1.589** | **`466,295,812` (4.01×)** | [cores/ooo/README.md](pymtl3_core/cores/ooo/README.md) |
+| **`fsm`** *(default)* | `FsmProc` | 16-state multi-cycle FSM (`FsmProcCtrl` / `FsmProcDpath`) | `0` / `0` | `0.315` | `1,871,702,139` (`1.00×`) | [cores/rv64/fsm/README.md](pymtl3_core/cores/rv64/fsm/README.md) |
+| **`in-order`** | `InOrderProc` | 5-stage scalar (`InOrderProcCtrl` / `InOrderProcDpath`) + BPU + L1 I-Cache | `0` / `0` | `0.784` | `739,579,105` (**2.53×**) | [cores/rv64/inorder/README.md](pymtl3_core/cores/rv64/inorder/README.md) |
+| **`ooo`** | `OooProc` | Configurable `W`-wide superscalar OOO (`width=5`, modular 7-unit pipeline) | `0` / `0` | **1.589** | **`466,295,812` (4.01×)** | [cores/rv64/ooo/README.md](pymtl3_core/cores/rv64/ooo/README.md) |
 
 ---
 
@@ -193,8 +193,9 @@ contract in `pymtl3_core/cores/interface.py`, plugging in a new RV64GC core
 requires **no changes to existing cores or shared infrastructure**:
 
 1. **Implement your PyMTL3 RTL `Component`** in
-   `pymtl3_core/cores/<name>/` (reusing shared units in `pymtl3_core/units/`
-   and structures in `pymtl3_core/structures/`), accepting
+   `pymtl3_core/cores/<xlen>/<name>/` (for example `pymtl3_core/cores/rv64/<name>/`,
+   reusing shared units in `pymtl3_core/units/` and structures in
+   `pymtl3_core/structures/`), accepting
    `default_reset_pc=0x00001000` and exposing the 20 standard ports validated by
    `validate_core_interface()` (`imem`, `dmem`, `mngr2proc`, `proc2mngr`,
    `core_id`, `reset_pc`, `mtime`, `meip`, `seip`, `mtip`, `msip`,
@@ -250,9 +251,9 @@ overlap and eager partial branch misprediction recovery example).
 ## Documentation Index
 
 - **Per-Core Documentation**:
-  - [`fsm` Core README](pymtl3_core/cores/fsm/README.md) — 16-state multi-cycle FSM reference core
-  - [`in-order` Core README](pymtl3_core/cores/inorder/README.md) — 5-stage pipelined in-order core (forwarding, BPU, store-snooped L1 I-Cache)
-  - [`ooo` Core README](pymtl3_core/cores/ooo/README.md) — Configurable `W`-wide (default 5-wide) superscalar out-of-order core
+  - [`fsm` Core README](pymtl3_core/cores/rv64/fsm/README.md) — 16-state multi-cycle FSM reference core
+  - [`in-order` Core README](pymtl3_core/cores/rv64/inorder/README.md) — 5-stage pipelined in-order core (forwarding, BPU, store-snooped L1 I-Cache)
+  - [`ooo` Core README](pymtl3_core/cores/rv64/ooo/README.md) — Configurable `W`-wide (default 5-wide) superscalar out-of-order core
 - **Platform & Engineering Documentation**:
   - [Line Tracing Guide](docs/line_tracing.md) — ECE 4750 / Batten-style fixed-width line traces comparing `fsm`, `in-order`, and `ooo` (including out-of-order issue, ROB completion strips, partial misprediction squash, and 5-wide commit)
   - [Architecture Specification](docs/architecture.md) — ISA coverage, pluggable core contract, side-by-side core design, Sv39 MMU/TLB, QEMU `virt` SoC, and multi-backend translation

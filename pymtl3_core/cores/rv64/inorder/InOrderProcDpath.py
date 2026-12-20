@@ -19,7 +19,7 @@ Author : Moyang Wang, Yanghui Ou
 from pymtl3 import *
 from pymtl3.stdlib.mem import MemMsgType, mk_mem_msg
 
-from ...isa.defs import (
+from ....isa.defs import (
   CAUSE_INST_ACCESS_FAULT,
   CAUSE_INST_PAGE_FAULT,
   CAUSE_LOAD_ACCESS_FAULT,
@@ -32,8 +32,8 @@ from ...isa.defs import (
   MMU_ACCESS_LOAD,
   MMU_ACCESS_STORE,
 )
-from ...structures import BranchPred, L1ICache
-from ...units import (
+from ....structures import BranchPred, L1ICache
+from ....units import (
   AddrAlignCheck,
   AmoAlu,
   CsrFile,
@@ -48,7 +48,7 @@ from ...units import (
   Sv39Ptw,
   Sv39Tlb,
 )
-from ...units.Sv39Ptw import PTW_WAIT
+from ....units.Sv39Ptw import PTW_WAIT
 from .InOrderProcCtrl import (
   DMEM_SEL_AMO_WR,
   DMEM_SEL_PTW,

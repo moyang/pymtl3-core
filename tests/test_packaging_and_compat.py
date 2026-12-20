@@ -107,6 +107,9 @@ def test_canonical_package_exports():
   assert pymtl3_core.FsmProc     is pkg_cores.FsmProc
   assert pymtl3_core.InOrderProc is pkg_cores.InOrderProc
   assert pymtl3_core.OooProc     is pkg_cores.OooProc
+  assert pkg_cores.rv64.FsmProc     is pymtl3_core.FsmProc
+  assert pkg_cores.rv64.InOrderProc is pymtl3_core.InOrderProc
+  assert pkg_cores.rv64.OooProc     is pymtl3_core.OooProc
 
   assert hasattr( pkg_units, "IntAluMulDiv" )
   assert hasattr( pkg_units, "Fpu" )

@@ -23,7 +23,7 @@ Author : Moyang Wang, Yanghui Ou
 
 from pymtl3 import *
 
-from ...isa.defs import (
+from ....isa.defs import (
   CAUSE_BREAKPOINT,
   CAUSE_ECALL_M,
   CAUSE_ECALL_S,
@@ -39,7 +39,7 @@ from ...isa.defs import (
   PRIV_S,
   PRIV_U,
 )
-from ...units.Sv39Ptw import PTW_IDLE, PTW_REQ
+from ....units.Sv39Ptw import PTW_IDLE, PTW_REQ
 
 #-------------------------------------------------------------------------
 # LSU Sub-FSM & Mux Encodings

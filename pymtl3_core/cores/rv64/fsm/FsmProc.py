@@ -27,8 +27,8 @@ from pymtl3 import *
 from pymtl3.stdlib.mem import mk_mem_msg
 from pymtl3.stdlib.stream.ifcs import MasterIfcRTL, RecvIfcRTL, SendIfcRTL
 
-from ...isa.disasm import disassemble_inst
-from ...units.Sv39Ptw import PTW_REQ
+from ....isa.disasm import disassemble_inst
+from ....units.Sv39Ptw import PTW_REQ
 from .FsmProcCtrl import (
   FsmProcCtrl,
   ST_AMO_WR_REQ,

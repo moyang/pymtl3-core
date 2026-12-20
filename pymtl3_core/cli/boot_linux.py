@@ -130,11 +130,14 @@ def main() -> None:
   args = parser.parse_args()
 
   if args.list_cores:
-    print("Registered RV64GC CPU cores:")
+    print("Registered CPU cores:")
     for cname in list_cores():
       spec = get_core_spec(cname)
       tag = " (default)" if cname == DEFAULT_CORE else ""
-      print(f"  - {spec.name}{tag}: [{spec.microarch}] {spec.description}")
+      print(
+          f"  - {spec.name}{tag}: [{spec.isa} | {spec.microarch}] "
+          f"{spec.description}"
+      )
     sys.exit(0)
 
   if args.backend in ("cpp_sim", "cpp_compiled") and os.environ.get("PYMTL_CPP_BITS") != "1":

@@ -27,6 +27,9 @@ def test_registered_cores_conform_to_interface(core_name):
   contract validator, and expose its Python source files for caching."""
   spec = get_core_spec(core_name)
   assert spec.name == core_name
+  assert spec.xlen == 64
+  assert spec.isa == "rv64gc"
+  assert spec.has_mmu is True
   assert spec.microarch
   assert spec.description
   srcs = spec.source_files()
@@ -34,7 +37,7 @@ def test_registered_cores_conform_to_interface(core_name):
 
   dut = create_core(core_name)
   dut.elaborate()
-  validate_core_interface(dut)
+  validate_core_interface(dut, xlen=spec.xlen)
 
 
 def test_interface_validator_rejects_incomplete_core():
@@ -45,7 +48,9 @@ def test_interface_validator_rejects_incomplete_core():
 
   bad = IncompleteCore()
   bad.elaborate()
-  with pytest.raises(TypeError, match="violates RV64GC core interface contract") as exc:
+  with pytest.raises(
+    TypeError, match="violates RV64 core interface contract"
+  ) as exc:
     validate_core_interface(bad)
   msg = str(exc.value)
   assert "mngr2proc" in msg
@@ -53,6 +58,11 @@ def test_interface_validator_rejects_incomplete_core():
   assert "stats_en" in msg
   assert "imem" in msg
   assert "dmem" in msg
+
+  with pytest.raises(
+    TypeError, match="violates RV32 core interface contract"
+  ):
+    validate_core_interface(bad, xlen=32)
 
 
 def test_interface_validator_rejects_legacy_en_rdy_ports():
@@ -91,9 +101,16 @@ def test_interface_validator_rejects_legacy_en_rdy_ports():
     validate_core_interface(legacy)
 
 
+#-------------------------------------------------------------------------
+# test_registry_lookup_and_duplicate_guard
+#-------------------------------------------------------------------------
+# Verify default core lookup, ISA/XLEN filtering, unknown core error, and
+# duplicate registration guard.
+
 def test_registry_lookup_and_duplicate_guard():
-  """Verify default core lookup, unknown core error, and duplicate guard."""
   assert DEFAULT_CORE in list_cores()
+  assert list_cores(xlen=64) == list_cores(isa="rv64gc")
+  assert list_cores(xlen=32) == ()
   assert get_core_spec() == get_core_spec(DEFAULT_CORE)
 
   with pytest.raises(ValueError, match="Unknown core"):

@@ -46,7 +46,7 @@ Just like Cornell ECE 4750 labs, pass `-s` (or `-s --linetrace`) to any test
 using `ProcTestHarness` / `BaseProcTests`:
 
 ```bash
-pytest pymtl3_core/cores/ooo/test/OooProc_test.py -k "test_csr and basic" -s
+pytest pymtl3_core/cores/rv64/ooo/test/OooProc_test.py -k "test_csr and basic" -s
 ```
 
 ### Programmatically with `ProcTestHarness`

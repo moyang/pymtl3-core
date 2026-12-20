@@ -27,7 +27,7 @@ from pymtl3 import *
 from pymtl3.stdlib.mem import mk_mem_msg
 from pymtl3.stdlib.stream.ifcs import MasterIfcRTL, RecvIfcRTL, SendIfcRTL
 
-from ...isa.disasm import disassemble_inst, disassemble_inst_tiny
+from ....isa.disasm import disassemble_inst, disassemble_inst_tiny
 from .InOrderProcCtrl import InOrderProcCtrl
 from .InOrderProcDpath import InOrderProcDpath
 

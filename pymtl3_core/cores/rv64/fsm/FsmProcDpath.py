@@ -26,12 +26,12 @@ Author : Moyang Wang, Yanghui Ou
 from pymtl3 import *
 from pymtl3.stdlib.mem import MemMsgType, mk_mem_msg
 
-from ...isa.defs import (
+from ....isa.defs import (
   MMU_ACCESS_FETCH,
   MMU_ACCESS_LOAD,
   MMU_ACCESS_STORE,
 )
-from ...units import (
+from ....units import (
   AddrAlignCheck,
   AmoAlu,
   CsrFile,

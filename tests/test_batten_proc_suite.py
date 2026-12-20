@@ -6,9 +6,9 @@ Cross-core `ProcTestHarness` backend equivalence check (`python` vs.
 `rust_compiled`) across all registered RV64GC processor cores.
 
 Per-core Batten `BaseProcTests` suites live next to each core under:
-  - `pymtl3_core/cores/fsm/test/FsmProc_test.py`
-  - `pymtl3_core/cores/inorder/test/InOrderProc_test.py`
-  - `pymtl3_core/cores/ooo/test/OooProc_test.py`
+  - `pymtl3_core/cores/rv64/fsm/test/FsmProc_test.py`
+  - `pymtl3_core/cores/rv64/inorder/test/InOrderProc_test.py`
+  - `pymtl3_core/cores/rv64/ooo/test/OooProc_test.py`
 
 Author : Yanghui Ou
   Date : Dec 19, 2026

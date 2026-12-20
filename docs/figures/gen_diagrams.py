@@ -68,7 +68,7 @@ def gen_core_soc_architecture() -> str:
   core_w = 294.0
   core_box = d.container(
       core_x, 8, core_w, 318,
-      title="Pluggable RV64GC Core (pymtl3_core/cores)",
+      title="Pluggable RV64GC Core (cores/rv64)",
       style="neutral",
       dashed=False,
       fill="white",

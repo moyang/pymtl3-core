@@ -24,16 +24,16 @@ Author : Moyang Wang, Yanghui Ou
 
 from pymtl3 import *
 
-from ...isa.defs import (
+from ....isa.defs import (
   CAUSE_INST_ACCESS_FAULT,
   CAUSE_INST_PAGE_FAULT,
   MMU_ACCESS_FETCH,
 )
-from ...structures.BranchPred import BranchPred
-from ...structures.FetchQueue import FetchQueue
-from ...structures.L1ICache import L1ICache
-from ...units.Sv39PermCheck import Sv39PermCheck
-from ...units.Sv39Tlb import Sv39Tlb
+from ....structures.BranchPred import BranchPred
+from ....structures.FetchQueue import FetchQueue
+from ....structures.L1ICache import L1ICache
+from ....units.Sv39PermCheck import Sv39PermCheck
+from ....units.Sv39Tlb import Sv39Tlb
 
 #-------------------------------------------------------------------------
 # FetchFrontend

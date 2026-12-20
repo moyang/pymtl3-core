@@ -30,7 +30,7 @@ Author : Moyang Wang, Yanghui Ou
 
 from pymtl3 import *
 
-from ...isa.defs import (
+from ....isa.defs import (
   CAUSE_BREAKPOINT,
   CAUSE_ECALL_M,
   CAUSE_ECALL_S,
@@ -47,8 +47,8 @@ from ...isa.defs import (
   PRIV_S,
   PRIV_U,
 )
-from ...units.CsrFile import CsrFile
-from ...units.RegFile import FpRegFile, IntRegFile
+from ....units.CsrFile import CsrFile
+from ....units.RegFile import FpRegFile, IntRegFile
 from .OooLsuUnit import DM_COMMIT_ST, DM_NONE, HEAD_IDLE
 
 #-------------------------------------------------------------------------

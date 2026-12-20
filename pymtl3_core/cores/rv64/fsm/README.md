@@ -122,16 +122,16 @@ cyc  mngr2proc        > [(ST)PC      |disasm                ] > proc2mngr
 132: .                > [(EX)00000234|csrw proc2mngr, x11   ] > 00000000000000c3
 ```
 
-See the [Line Tracing Guide](../../../docs/line_tracing.md) for the full
+See the [Line Tracing Guide](../../../../docs/line_tracing.md) for the full
 side-by-side comparison and legend.
 
 ---
 
 ## Further Reading
 
-- [Top-Level Project README](../../../README.md)
-- [Line Tracing Guide](../../../docs/line_tracing.md)
-- [Architecture Specification](../../../docs/architecture.md)
-- [Benchmark Report](../../../docs/benchmarks.md)
-- [Verification Report](../../../docs/verification.md)
-- [User Guide & Core Plug-In Instructions](../../../docs/user_guide.md)
+- [Top-Level Project README](../../../../README.md)
+- [Line Tracing Guide](../../../../docs/line_tracing.md)
+- [Architecture Specification](../../../../docs/architecture.md)
+- [Benchmark Report](../../../../docs/benchmarks.md)
+- [Verification Report](../../../../docs/verification.md)
+- [User Guide & Core Plug-In Instructions](../../../../docs/user_guide.md)

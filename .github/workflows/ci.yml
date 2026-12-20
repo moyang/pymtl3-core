@@ -85,13 +85,13 @@ jobs:
       matrix:
         include:
           - core: fsm
-            core_dir: fsm
+            core_dir: rv64/fsm
             extra_tests: ""
           - core: in-order
-            core_dir: inorder
+            core_dir: rv64/inorder
             extra_tests: tests/test_inorder_microarch.py
           - core: ooo
-            core_dir: ooo
+            core_dir: rv64/ooo
             extra_tests: tests/test_ooo_microarch.py
     steps:
       - name: Checkout pymtl3-core

@@ -49,11 +49,14 @@ boundary between three layers:
      `BranchPred`, `L1ICache`, `FetchQueue`, `RenameTable`, `ReorderBuffer`,
      `StoreQueue`, and `IssueQueue`.
 2. **Standard Core Interface Contract & Registry (`pymtl3_core/cores/`)**:
-   - `interface.py` defines and validates (`validate_core_interface()`) the
-     acyclic `val`/`rdy` 20-port top-level contract required of every core
+   - Cores are grouped by XLEN under `pymtl3_core/cores/rv64/` (extensible to
+     `rv32/` for future 32-bit cores).
+   - `interface.py` defines and validates (`validate_core_interface(..., xlen=64)`)
+     the acyclic `val`/`rdy` 20-port top-level contract required of every core
      (including Batten-style `mngr2proc`, `proc2mngr`, and `stats_en`).
    - `registry.py` maps short core names (`fsm`, `in-order`, `ooo`, or any
-     user/entry-point registered core) via `CoreSpec` to their PyMTL3 `Component`.
+     user/entry-point registered core) via `CoreSpec` (recording `xlen`, `isa`,
+     `extensions`, and `has_mmu`) to their PyMTL3 `Component`.
 3. **Core-Agnostic SoC, Simulation, and Verification (`pymtl3_core/soc/`,
    `pymtl3_core/sim/`, `pymtl3_core/test_utils/`, `tests/`, `scripts/`)**:
    - `LinuxSoCSystem`, `ProcTestHarness`, `BaseProcTests`, `cpp_exporter.py`,
@@ -100,7 +103,7 @@ operations and compiling with **zero Python fallback blocks**
 
 | Feature | `fsm` (`FsmProc`) | `in-order` (`InOrderProc`) | `ooo` (`OooProc`) |
 |---|---|---|---|
-| **Detailed Core Docs** | [cores/fsm/README.md](../pymtl3_core/cores/fsm/README.md) | [cores/inorder/README.md](../pymtl3_core/cores/inorder/README.md) | [cores/ooo/README.md](../pymtl3_core/cores/ooo/README.md) |
+| **Detailed Core Docs** | [cores/rv64/fsm/README.md](../pymtl3_core/cores/rv64/fsm/README.md) | [cores/rv64/inorder/README.md](../pymtl3_core/cores/rv64/inorder/README.md) | [cores/rv64/ooo/README.md](../pymtl3_core/cores/rv64/ooo/README.md) |
 | **Microarchitecture** | Non-pipelined 16-state multi-cycle Finite-State Machine (FSM) | 5-stage pipelined scalar in-order (Instruction Fetch (`IF`), Instruction Decode (`ID`), Execute (`EX`), Memory (`MEM`), Writeback (`WB`)) | Configurable `W`-wide superscalar out-of-order (OOO) (`1 <= W <= 8`, default `W = 5`) |
 | **Architectural Inspiration** | Minimal reference RV64GC FSM | Classic 5-stage scalar RISC-V pipelines (inspired by UC Berkeley Rocket) | Superscalar out-of-order RISC-V cores (inspired by UC Berkeley Berkeley Out-of-Order Machine (BOOM)) |
 | **Instruction Fetch / Level-1 Instruction Cache (L1 I-Cache)** | 8-byte fetch buffer (`ibuf`), 1× `RvcDecomp` | 512 B direct-mapped `L1ICache` (`64 × 8 B`) + store snoop | 1 KiB multi-line `L1ICache` (`128 × 8 B`, up to 32 B/cycle) + `W × RvcDecomp` + store snoop |

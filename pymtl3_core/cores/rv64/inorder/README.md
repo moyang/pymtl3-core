@@ -77,7 +77,7 @@ In addition to passing all **17 shared core-level tests** (interface contract,
 privileged modes, Sv39 Memory Management Unit (MMU), atomics, interrupts,
 6-backend bit-exact parity, and OpenSBI/Linux boot), `in-order` has a dedicated
 microarchitecture test suite in
-[tests/test_inorder_microarch.py](../../../tests/test_inorder_microarch.py):
+[tests/test_inorder_microarch.py](../../../../tests/test_inorder_microarch.py):
 
 1. `test_inorder_forwarding_and_load_use_hazards` — Verifies back-to-back
    EX-to-EX, MEM-to-EX, and WB-to-ID integer and floating-point forwarding
@@ -154,16 +154,16 @@ cyc  mngr2proc        > [F       |D                     |X   |M   |W   ] > proc2
  78: .                > [#       |csrw proc2mngr, x11   |    |    |    ] > 00000000000000c3
 ```
 
-See the [Line Tracing Guide](../../../docs/line_tracing.md) for the full
+See the [Line Tracing Guide](../../../../docs/line_tracing.md) for the full
 side-by-side comparison and legend.
 
 ---
 
 ## Further Reading
 
-- [Top-Level Project README](../../../README.md)
-- [Line Tracing Guide](../../../docs/line_tracing.md)
-- [Architecture Specification](../../../docs/architecture.md)
-- [Benchmark Report](../../../docs/benchmarks.md)
-- [Verification Report](../../../docs/verification.md)
-- [User Guide & Core Plug-In Instructions](../../../docs/user_guide.md)
+- [Top-Level Project README](../../../../README.md)
+- [Line Tracing Guide](../../../../docs/line_tracing.md)
+- [Architecture Specification](../../../../docs/architecture.md)
+- [Benchmark Report](../../../../docs/benchmarks.md)
+- [Verification Report](../../../../docs/verification.md)
+- [User Guide & Core Plug-In Instructions](../../../../docs/user_guide.md)

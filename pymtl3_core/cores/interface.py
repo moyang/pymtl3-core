@@ -83,9 +83,17 @@ EXPORTED_SCALAR_SIGNALS: Tuple[ str, ... ] = (
 # validate_core_interface
 #-------------------------------------------------------------------------
 # Validate that an elaborated PyMTL3 *core* conforms to the standard
-# val/rdy Batten + Linux-capable RV64GC top-level port contract.
+# val/rdy Batten + Linux-capable top-level port contract for *xlen*
+# (32 or 64).
 
-def validate_core_interface( core: Component ) -> None:
+def validate_core_interface(
+  core : Component,
+  *,
+  xlen : int = 64,
+) -> None:
+  if xlen not in ( 32, 64 ):
+    raise ValueError( f"Unsupported xlen {xlen!r}; expected 32 or 64" )
+
   errors = []
 
   for bus_name in REQUIRED_MEM_INTERFACES:
@@ -106,19 +114,26 @@ def validate_core_interface( core: Component ) -> None:
     ):
       errors.append( f"Interface '{bus_name}.req.msg.opaque' must be 8 bits" )
     if ( "addr" not in req_fields ) or (
-      getattr( req_fields[ "addr" ], "nbits", None ) != 64
+      getattr( req_fields[ "addr" ], "nbits", None ) != xlen
     ):
-      errors.append( f"Interface '{bus_name}.req.msg.addr' must be 64 bits" )
+      errors.append(
+        f"Interface '{bus_name}.req.msg.addr' must be {xlen} bits"
+      )
     if ( "data" not in req_fields ) or (
-      getattr( req_fields[ "data" ], "nbits", None ) != 64
+      getattr( req_fields[ "data" ], "nbits", None ) != xlen
     ):
-      errors.append( f"Interface '{bus_name}.req.msg.data' must be 64 bits" )
+      errors.append(
+        f"Interface '{bus_name}.req.msg.data' must be {xlen} bits"
+      )
     if ( "data" not in resp_fields ) or (
-      getattr( resp_fields[ "data" ], "nbits", None ) != 64
+      getattr( resp_fields[ "data" ], "nbits", None ) != xlen
     ):
-      errors.append( f"Interface '{bus_name}.resp.msg.data' must be 64 bits" )
+      errors.append(
+        f"Interface '{bus_name}.resp.msg.data' must be {xlen} bits"
+      )
 
-  for stream_name, ifc_cls, width in REQUIRED_STREAM_INTERFACES:
+  for stream_name, ifc_cls, base_w in REQUIRED_STREAM_INTERFACES:
+    width = xlen if base_w == 64 else base_w
     if not hasattr( core, stream_name ):
       errors.append(
         f"Missing required stream interface '{stream_name}' "
@@ -139,7 +154,8 @@ def validate_core_interface( core: Component ) -> None:
         f"got {actual_w}"
       )
 
-  for name, dir_cls, width in REQUIRED_SCALAR_PORTS:
+  for name, dir_cls, base_w in REQUIRED_SCALAR_PORTS:
+    width = xlen if base_w == 64 else base_w
     if not hasattr( core, name ):
       errors.append(
         f"Missing required port '{name}' ({dir_cls.__name__}(Bits{width}))"
@@ -160,6 +176,6 @@ def validate_core_interface( core: Component ) -> None:
   if errors:
     joined = "\n  - ".join( errors )
     raise TypeError(
-      f"Core '{type( core ).__name__}' violates RV64GC core interface "
+      f"Core '{type( core ).__name__}' violates RV{xlen} core interface "
       f"contract:\n  - {joined}"
     )

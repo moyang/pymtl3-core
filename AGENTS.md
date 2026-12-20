@@ -69,7 +69,8 @@ CPU core implementations):
      in `pymtl3_core/units/`, microarchitectural structures (`BranchPred`,
      `L1ICache`, `FetchQueue`, `RenameTable`, `ReorderBuffer`, `StoreQueue`,
      `IssueQueue`) in `pymtl3_core/structures/`, and each distinct CPU core
-     microarchitecture in `pymtl3_core/cores/<name>/`.
+     microarchitecture grouped by XLEN in `pymtl3_core/cores/<xlen>/<name>/`
+     (e.g., `pymtl3_core/cores/rv64/{fsm,inorder,ooo}/`).
    - Every CPU core MUST conform to the acyclic `val`/`rdy` 20-port contract
      validated by `pymtl3_core/cores/interface.py` (`imem`, `dmem`, `mngr2proc`,
      `proc2mngr`, `core_id`, `reset_pc`, `mtime`, `meip`, `seip`, `mtip`,

@@ -2,15 +2,14 @@
 ==========================================================================
 __init__.py
 ==========================================================================
-Pluggable RV64GC CPU core implementations, interface contract, and core
-registry.
+Pluggable RISC-V CPU core implementations (grouped by XLEN under
+`cores/rv64/`, etc.), hardware interface contract, and core registry.
 
 Author : Moyang Wang, Yanghui Ou
-  Date : Dec 19, 2026
+  Date : Dec 20, 2026
 """
 
-from .fsm import FsmProc
-from .inorder import InOrderProc
+from . import rv64
 from .interface import (
   EXPORTED_SCALAR_SIGNALS,
   REQUIRED_MEM_INTERFACES,
@@ -18,7 +17,6 @@ from .interface import (
   REQUIRED_STREAM_INTERFACES,
   validate_core_interface,
 )
-from .ooo import OooProc
 from .registry import (
   CORE_ENTRY_POINT_GROUP,
   DEFAULT_CORE,
@@ -29,6 +27,7 @@ from .registry import (
   load_entry_point_cores,
   register_core,
 )
+from .rv64 import FsmProc, InOrderProc, OooProc
 
 __all__ = [
   "CORE_ENTRY_POINT_GROUP",
@@ -46,5 +45,6 @@ __all__ = [
   "list_cores",
   "load_entry_point_cores",
   "register_core",
+  "rv64",
   "validate_core_interface",
 ]

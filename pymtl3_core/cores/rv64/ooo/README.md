@@ -18,7 +18,7 @@ and **1.59×** fewer cycles than `in-order`).
   [CommitUnit.py](CommitUnit.py), plus shared structures in
   `pymtl3_core/structures/` and shared functional units in `pymtl3_core/units/`)
 - **Co-Located Processor Tests**: [test/OooProc_test.py](test/OooProc_test.py)
-- **Dedicated Microarchitecture Tests**: [tests/test_ooo_microarch.py](../../../tests/test_ooo_microarch.py)
+- **Dedicated Microarchitecture Tests**: [tests/test_ooo_microarch.py](../../../../tests/test_ooo_microarch.py)
 - **Registry Name**: `ooo` (default configuration: `width=5`)
 - **Author**: Moyang Wang (`moyangwang@gmail.com`)
 
@@ -130,7 +130,7 @@ In addition to passing all **17 shared core-level tests** (interface contract,
 privileged modes, Sv39 Memory Management Unit (MMU), atomics, interrupts,
 6-backend bit-exact parity, and OpenSBI/Linux boot), `ooo` has a dedicated
 microarchitecture test suite in
-[tests/test_ooo_microarch.py](../../../tests/test_ooo_microarch.py):
+[tests/test_ooo_microarch.py](../../../../tests/test_ooo_microarch.py):
 
 1. `test_ooo_configurable_width_and_superscalar_ipc_scaling` — Verifies that
    `width = 1, 2, 4, 5, 8` (including non-8-byte-aligned loop entry) all
@@ -221,7 +221,7 @@ Key OOO events visible directly in the trace:
 - **c67–c69:** Once `ld*` returns, `add` wakes up and **5 instructions retire in
   a single cycle** (`c68`: `add addi addi mul add`).
 
-See the [Line Tracing Guide](../../../docs/line_tracing.md) for the full
+See the [Line Tracing Guide](../../../../docs/line_tracing.md) for the full
 side-by-side comparison across all three cores and an iterative `fdiv.d`
 overlap + eager partial squash trace.
 
@@ -229,9 +229,9 @@ overlap + eager partial squash trace.
 
 ## Further Reading
 
-- [Top-Level Project README](../../../README.md)
-- [Line Tracing Guide](../../../docs/line_tracing.md)
-- [Architecture Specification](../../../docs/architecture.md)
-- [Benchmark Report](../../../docs/benchmarks.md)
-- [Verification Report](../../../docs/verification.md)
-- [User Guide & Core Plug-In Instructions](../../../docs/user_guide.md)
+- [Top-Level Project README](../../../../README.md)
+- [Line Tracing Guide](../../../../docs/line_tracing.md)
+- [Architecture Specification](../../../../docs/architecture.md)
+- [Benchmark Report](../../../../docs/benchmarks.md)
+- [Verification Report](../../../../docs/verification.md)
+- [User Guide & Core Plug-In Instructions](../../../../docs/user_guide.md)
