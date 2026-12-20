@@ -56,8 +56,9 @@ userspace and clean Supervisor Binary Interface (SBI) poweroff.
   Unit (MMU)**:
   All three cores execute the genuine Instruction Set Architecture (ISA) in
   RTL (`RV64IMAFDC + Zicsr + Zifencei`), Machine (`M`), Supervisor (`S`), and
-  User (`U`) modes, trap delegation, lazy IEEE-754 Floating-Point Unit (FPU)
-  context tracking (`mstatus.FS`/`SD`), hardware misaligned load/store
+  User (`U`) modes, trap delegation, IEEE-754 Floating-Point Unit (FPU) with
+  commit-stage `fcsr.fflags` accumulation and lazy context tracking
+  (`mstatus.FS`/`SD`), hardware misaligned load/store
   splitting, RV64A Load-Reserved (`LR`) / Store-Conditional (`SC`) / Atomic
   Memory Operations (`AMO`), and a 3-level hardware Sv39 Page Table Walker
   (PTW) with hardware Translation Lookaside Buffer (TLB) supporting 4 KiB,
@@ -148,8 +149,9 @@ python scripts/fetch_linux_images.py
 
 ### 3. Run the Verification Suite Across All Three Cores
 
-Runs all **74 tests** (71 default active with `./images/`, including shared
-subunit/SoC tests, interface validation, privileged/Sv39 MMU, 6-backend
+Runs the full verification suite (**267 tests** across co-located unit,
+structure, ISA, and `BaseProcTests` processor suites, SystemVerilog translation
++ Verilator lint, interface validation, privileged/Sv39 MMU, 6-backend
 equivalence, OpenSBI/Linux boot, plus dedicated `in-order` and `ooo`
 microarchitecture suites):
 

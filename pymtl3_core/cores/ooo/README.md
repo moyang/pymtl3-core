@@ -116,8 +116,8 @@ core_5wide = OooProc()          # Default 5-wide superscalar OOO
 
 | PyMTL3 Pass Group | Compiled RTL Blocks | Python Fallback Blocks | Signal Slots |
 |---|---:|---:|---:|
-| `CppCompiledPassGroup` (`sim_cpp`) | `22 / 22` (100%) | **0** | `3,367` (`1,904` flip-flop + `382` combinational 32-bit arena words, `2` rolled batches) |
-| `RustCompiledPassGroup` (`sim_rust`) | `22 / 22` (100%) | **0** | `3,345` (`1,814,160` bytes Cranelift Just-In-Time (JIT) code, `1` rolled batch) |
+| `CppCompiledPassGroup` (`sim_cpp`) | `112 / 112` (100%) | **0** | `5,378` (`2,938` flip-flop bits, `5` tick segments) |
+| `RustCompiledPassGroup` (`sim_rust`) | `112 / 112` (100%) | **0** | `5,378` (`18` tick segments, Cranelift JIT) |
 
 Zero Python fallback compilation is also verified across `width = 1, 2, 4, 5, 8`
 in `tests/test_ooo_microarch.py`.

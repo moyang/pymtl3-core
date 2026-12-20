@@ -108,7 +108,7 @@ operations and compiling with **zero Python fallback blocks**
 | **Issue / Execution Units** | 1× `IntAluMulDiv`, 1× `Fpu`, 1× LSU | 1× `IntAluMulDiv`, 1× `Fpu`, 1× LSU, full Int/FP forwarding | 16-entry `IssueQueue`, `W × IntAluMulDiv` (5 pipes), 1× `Fpu`, `OooLsuUnit` + 8-entry `StoreQueue` with 1-cycle Store-to-Load Forwarding (STLF) |
 | **Renaming & Commit** | Direct architectural Register File (`IntRegFile`/`FpRegFile`) | In-order WB stage | `RenameTable` (32-entry Int/FP RAT/FRAT), 32-entry `ReorderBuffer`, `W + 3` Common Data Bus (CDB) wakeups, `W`-wide `CommitUnit` |
 | **Sv39 MMU / TLB** | Unified `Sv39Tlb` + `Sv39Ptw` | Split `itlb` + `dtlb` (`2 × Sv39Tlb`) + shared `Sv39Ptw` | Split `itlb` + `dtlb` (`2 × Sv39Tlb`) + shared `Sv39Ptw` + non-speculative Memory-Mapped Input/Output (MMIO) load guard |
-| **Native RTL Blocks / Fallback** | **14** blocks / **0** fallback (`553` slots) | **15** blocks / **0** fallback (`1,399` slots) | **22** blocks / **0** fallback (`3,367` C++ / `3,345` Rust slots) |
+| **Native RTL Blocks / Fallback** | **48** blocks / **0** fallback (`755` slots) | **61** blocks / **0** fallback (`1,628` slots) | **112** blocks / **0** fallback (`5,378` slots) |
 | **Suite Instructions Per Cycle (IPC) / Linux Boot Cycles** | `0.315` IPC / `1.87B` cycles | `0.784` IPC / `740M` cycles (**2.53×**) | **1.589 IPC** / **466M cycles (4.01×)** |
 
 ### 3.1 Shared Architectural Behaviors Across All Three Cores

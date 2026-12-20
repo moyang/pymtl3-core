@@ -60,8 +60,8 @@ Privileged Architecture v1.12** with a hardware **Sv39 MMU**.
 
 | PyMTL3 Pass Group | Compiled RTL Blocks | Python Fallback Blocks | Signal Slots |
 |---|---:|---:|---:|
-| `CppCompiledPassGroup` (`sim_cpp`) | `14 / 14` (100%) | **0** | `553` (`247` flip-flop + `70` combinational 32-bit arena words) |
-| `RustCompiledPassGroup` (`sim_rust`) | `14 / 14` (100%) | **0** | `553` (`404,808` bytes Cranelift Just-In-Time (JIT) code) |
+| `CppCompiledPassGroup` (`sim_cpp`) | `48 / 48` (100%) | **0** | `755` (`445` flip-flop bits, `5` tick segments) |
+| `RustCompiledPassGroup` (`sim_rust`) | `48 / 48` (100%) | **0** | `755` (`4` tick segments, Cranelift JIT) |
 
 ---
 

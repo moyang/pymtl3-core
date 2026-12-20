@@ -101,7 +101,7 @@
     <g id="box_8" data-kind="node">
     <rect x="20" y="298" width="172" height="24" fill="#d9d9d9" stroke="#000000" stroke-width="0.85"/>
   </g>
-    <text x="106" y="313.4" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10" fill="#000000" text-anchor="middle">14 Blks | 0.32 IPC | 1.87B Boot</text>
+    <text x="106" y="313.4" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10" fill="#000000" text-anchor="middle">48 Blks | 0.32 IPC | 1.87B Boot</text>
     <g id="box_10" data-kind="node">
     <rect x="224" y="34" width="184" height="40" fill="#ccf59f" stroke="#2b5400" stroke-width="0.95"/>
   </g>
@@ -139,7 +139,7 @@
     <g id="box_15" data-kind="node">
     <rect x="224" y="298" width="208" height="24" fill="#d9d9d9" stroke="#000000" stroke-width="0.85"/>
   </g>
-    <text x="328" y="313.4" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10" fill="#000000" text-anchor="middle">15 Blks | 0.78 IPC | 740M Boot</text>
+    <text x="328" y="313.4" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10" fill="#000000" text-anchor="middle">61 Blks | 0.78 IPC | 740M Boot</text>
     <g id="box_17" data-kind="node">
     <rect x="464" y="34" width="224" height="40" fill="#ccf59f" stroke="#2b5400" stroke-width="0.95"/>
   </g>
@@ -187,7 +187,7 @@
     <g id="box_24" data-kind="node">
     <rect x="464" y="298" width="252" height="24" fill="#d9d9d9" stroke="#000000" stroke-width="0.85"/>
   </g>
-    <text x="590" y="313.4" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10" fill="#000000" text-anchor="middle">22 Blks | 1.59 IPC | 466M Boot</text>
+    <text x="590" y="313.4" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="10" fill="#000000" text-anchor="middle">112 Blks | 1.59 IPC | 466M Boot</text>
   </g>
   <g id="layer-annotations" inkscape:groupmode="layer" inkscape:label="Labels &amp; Annotations">
     <text x="16" y="22.97" font-family="'Times New Roman', Times, 'Liberation Serif', 'Nimbus Roman', serif" font-size="11.5" fill="#000000" text-anchor="start" font-weight="bold">fsm (Multi-Cycle FSM)</text>

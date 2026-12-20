@@ -206,7 +206,7 @@ def gen_cores_microarch() -> str:
   a_fpu = d.box(110, 144, 82, 38, "Fpu +\nAmoAlu", style="neutral", sw=0.95, fs=10.5)
   a_mmu = d.sram(20, 196, 172, 42, "Shared Sv39Tlb + Sv39Ptw\nMisaligned Byte-Split LSU", clk=True, style="interface", sw=0.95, fs=10.4)
   a_rf  = d.array_box(20, 252, 172, 36, "x0..x31 / f0..f31 / CSRs", ticks=4, style="reg", sw=0.95, fs=10.6)
-  a_stat = d.box(20, 298, 172, 24, "14 Blks | 0.32 IPC | 1.87B Boot", style="gray_tint", sw=0.85, fs=10.0)
+  a_stat = d.box(20, 298, 172, 24, "48 Blks | 0.32 IPC | 1.87B Boot", style="gray_tint", sw=0.85, fs=10.0)
 
   d.wire([a_fe.bottom(), a_fsm.top()], arrow_size="xs", sw=0.9)
   d.wire([(a_alu.cx, a_fsm.bottom_y), a_alu.top()], arrow_size="xs", sw=0.9)
@@ -227,7 +227,7 @@ def gen_cores_microarch() -> str:
   b_ex  = d.box(224, 134, 184, 42, "EX: IntAluMulDiv + Fpu\nFull Int/FP Bypass + BrChk", style="neutral", sw=0.95, fs=10.5)
   b_mem = d.sram(224, 188, 184, 44, "MEM: Split I/D Sv39Tlb\nShared Sv39Ptw + LSU + AmoAlu", clk=True, style="interface", sw=0.95, fs=10.4)
   b_wb  = d.array_box(224, 246, 184, 40, "WB: Int/FP RF Writeback\nCSR Commit + I$ Store Snoop", ticks=4, style="reg", sw=0.95, fs=10.4)
-  b_stat = d.box(224, 298, 208, 24, "15 Blks | 0.78 IPC | 740M Boot", style="gray_tint", sw=0.85, fs=10.0)
+  b_stat = d.box(224, 298, 208, 24, "61 Blks | 0.78 IPC | 740M Boot", style="gray_tint", sw=0.85, fs=10.0)
 
   d.wire([b_if.bottom(), b_id.top()], arrow_size="xs", sw=0.9)
   d.wire([b_id.bottom(), b_ex.top()], arrow_size="xs", sw=0.9)
@@ -272,7 +272,7 @@ def gen_cores_microarch() -> str:
   c_fpu = d.box(638, 182, 50, 46, "Fpu\n(FD)", style="neutral", sw=0.95, fs=9.8)
 
   c_wb = d.box(464, 242, 224, 44, "W+3 CDB Wakeup & In-Order Commit\nW-Wide Retire + MMIO/CSR + SQ", style="highlight", sw=0.95, fs=10.2)
-  c_stat = d.box(464, 298, 252, 24, "22 Blks | 1.59 IPC | 466M Boot", style="gray_tint", sw=0.85, fs=10.0)
+  c_stat = d.box(464, 298, 252, 24, "112 Blks | 1.59 IPC | 466M Boot", style="gray_tint", sw=0.85, fs=10.0)
 
   d.wire([c_fe.bottom(), c_rn.top()], arrow_size="xs", sw=0.9)
   d.wire([c_rn.bottom(), c_iq.top()], arrow_size="xs", sw=0.9)
@@ -322,7 +322,7 @@ def gen_sim_translation_flow() -> str:
   rtl_src = d.box(
       70, 10, 420, 36,
       "Pluggable PyMTL3 RV64GC Cores (pymtl3_core/cores/<name>)\n"
-      "fsm (14) | in-order (15) | ooo W=5 (22) RTL Blks  —  0 Python Fallback",
+      "fsm (48) | in-order (61) | ooo W=5 (112) RTL Blks  —  0 Python Fallback",
       style="reg",
       sw=1.2,
       fs=10.0,

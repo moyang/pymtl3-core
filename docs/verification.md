@@ -53,30 +53,34 @@ Verification is organized into five escalating layers:
 
 ---
 
-## 2. Automated Test Suite Summary (74 Total Tests)
+## 2. Automated Test Suite Summary (267 Total Tests)
 
 All automated tests run via `pytest -v` (core-level suites automatically
 parametrize over every registered Central Processing Unit (CPU) core in
 `pymtl3_core/cores/registry.py`, or target a single core via
-`pytest -v --core <name>`). After fetching upstream guest images via `python scripts/fetch_linux_images.py`, **71 active tests pass
-by default** and **3 opt-in full Linux userspace poweroff tests** (one per core)
-enable via `RUN_FULL_LINUX_BOOT=1` (without `./images/`, the 9 Linux boot tests
-skip cleanly, yielding 65 passed and 9 skipped):
+`pytest -v --core <name>`). Co-located `test/*_test.py` suites cover every
+shared unit, structure, ISA helper, and Batten-style processor test without
+requiring external toolchains or Linux images; installing `clang`/`lld`/`llvm`
+and running `python scripts/fetch_linux_images.py` enables the full bare-metal
+and OpenSBI/Linux suites (plus 3 opt-in full BusyBox userspace poweroff tests
+via `RUN_FULL_LINUX_BOOT=1`):
 
-| Test Module | Tests | Scope | What Is Verified |
+| Test Suite | Tests | Scope | What Is Verified |
 |---|---:|---|---|
-| `tests/test_alu_mul_div.py` | 2 | Shared RTL | RV64I arithmetic/logic/shifts (`*W` sign extension); RV64M `MUL`, `MULH`, `MULHSU`, `MULHU`, `MULW`, `DIV*`, `REM*` including divide-by-zero and `INT64_MIN / -1` overflow |
-| `tests/test_rvc_decompressor.py` | 2 | Shared RTL | RV64C Quadrants 0, 1, and 2 decompression, 32-bit pass-through, and illegal/reserved compressed encodings (`C.LWSP rd=0`, `C.ADDI16SP imm=0`, `C.LUI rd=0/2`) |
-| `tests/test_fpu.py` | 3 | Shared RTL | IEEE-754 binary64/binary32 arithmetic, NaN-boxing, conversions (`FCVT.*`), iterative restoring `FDIV`/`FSQRT`, Fused Multiply-Add (FMA) cancellation, and Round-Down (`RDN`) zero sign |
-| `tests/test_tlb.py` | 3 | Shared RTL | `Sv39Tlb` 4 KiB direct-mapped lookup, 2 MiB & 1 GiB superpages, Address Space Identifier (ASID) isolation, Global (`PTE.G=1`) cross-ASID overwrite, and 1-cycle `SFENCE.VMA` flush |
+| `pymtl3_core/units/**/test/*_test.py` | 44 | Shared Units | `IntAluMulDiv`, `RvcDecomp`, `InstDecode`, `ImmGen`, `Fpu` (including IEEE-754 `NV`/`DZ`/`OF`/`UF`/`NX` `fflags` & after-rounding tininess), `AmoAlu`, `MemAlign`, `RegFile`, `CsrFile`, `Sv39Tlb`, `Sv39PermCheck`, `Sv39Ptw`, plus zero-fallback compilation |
+| `pymtl3_core/structures/test/*_test.py` | 19 | Shared Structures | `BranchPred`, `L1ICache`, `FetchQueue`, `RenameTable`, `ReorderBuffer`, `StoreQueue`, `IssueQueue`, plus zero-fallback compilation |
+| `pymtl3_core/isa/test/disasm_test.py` | 2 | ISA Helpers | RV64GC/RVC disassembly, tiny 4-char trace formatting, and assembler roundtrips |
+| `pymtl3_core/cores/{fsm,inorder,ooo}/test/*_test.py` | 88 | All 3 Cores (`BaseProcTests`) | Co-located Batten `mngr2proc`/`proc2mngr` suites per core (CSR, RV64I ALU/imm/mem/branch, RV64M, RV64A, RV64FD + `fcsr.fflags` + wrong-path isolation, RV64C, Privileged/Sv39 MMU, random delays, and zero-fallback compilation) |
+| `tests/test_verilog_translation.py` | 35 | All 32 RTL Modules | `VerilogTranslationPass` + `verilator --lint-only` across all 20 units, 9 structure configs, and 3 cores, plus `0` combinational SCC verification across all 3 cores |
+| `tests/test_packaging_and_compat.py` + `tests/test_batten_proc_suite.py` | 14 | Packaging & Harness | Pip package layout, CLI entry points, `SparseMemoryImage` / `ProcTestHarness` integration |
 | `tests/test_peripherals.py` | 4 | Shared SoC | CLINT `mtime`/`mtimecmp`/`msip`, SiFive PLIC priority/claim/complete, NS16550A UART Transmit (`TX`), Receive (`RX`), Divisor Latch Access Bit (`DLAB`), loopback, and Interrupt Request (`IRQ`) behavior, plus FDT v17 DTB & BootROM |
-| `tests/test_core_registry.py` | 5 | Pluggability | Incomplete-core validator rejection & registry lookup/duplicate guard (2 tests) + metadata, source discovery, and `validate_core_interface()` contract compliance across all 3 cores (3 tests) |
+| `tests/test_core_registry.py` | 6 | Pluggability | Incomplete-core validator rejection & registry lookup/duplicate/entry-point guards + metadata, source discovery, and `validate_core_interface()` contract compliance across all 3 cores |
 | `tests/test_privileged_and_mmu.py` | 33 | Shared (11 × 3 cores) | M/S/U transitions & trap delegation; CSR privilege/WARL & `satp` Sv48/Sv57 rejection; Sv39 4K/2M/1G + `SUM`/`MXR`/`A=0`/`D=0`/non-canonical faults & page-straddling 32-bit fetch (`stval = pc+2`); `mstatus.MPRV`; lazy FPU trapping & `mstatus.SD`; RV64A Load-Reserved (`LR`), Store-Conditional (`SC`), and Atomic Memory Operations (`AMO`); misaligned page-crossing loads/stores; CLINT + PLIC + `WFI` interrupts; `CSR_MIP` non-latching of PLIC `seip`; `FCVT.S.D`/`D.S` invalid `rs2` trap; M-mode vs. S-mode IRQ priority; zero Python fallback compilation (`sim_cpp` & `sim_rust`) |
 | `tests/test_backends_equivalence.py` | 6 | Shared (2 × 3 cores) | Bit-exact, cycle-exact 6-backend equivalence on a full M/S/U + Sv39 + IRQ Micro-OS; cycle-exact `stop_on_text` and `stdin_after` parity between pure Python and `cpp_standalone` |
 | `tests/test_linux_boot.py` | 9 | Shared (3 × 3 cores) | 4-backend bit-exact parity on real OpenSBI v1.9 early boot (`python`, `rust_compiled`, `cpp_compiled`, `cpp_standalone`); OpenSBI v1.9 + Linux 7.3.9 LTS Sv39 kernel boot; opt-in full Linux + BusyBox userspace + `poweroff -f` (`RUN_FULL_LINUX_BOOT=1`) |
 | `tests/test_inorder_microarch.py` | 3 | `in-order` specific | Execute-to-Execute (`EX-to-EX`), Memory-to-Execute (`MEM-to-EX`), and Writeback-to-Decode (`WB-to-ID`) Int+FP forwarding chains & load-use stall; Branch Target Buffer (BTB) / 2-bit GShare / Return Address Stack (RAS) loop & call/return Instructions Per Cycle (IPC); Level-1 (L1) Instruction Cache (I-Cache) store-snoop invalidation & `FENCE.I` self-modifying code coherence |
 | `tests/test_ooo_microarch.py` | 4 | `ooo` specific | Configurable superscalar width scaling (`width = 1, 2, 4, 5, 8`, zero Python fallback across all widths, `> 2.0` IPC on the unit loop at `width=5`); Write-After-Read (WAR) / Write-After-Write (WAW) Register Alias Table (RAT) renaming & 56-cycle `FDIV.D` overlap; 1-cycle Store-to-Load Forwarding (STLF) & partial-overlap memory disambiguation; eager branch misprediction RAT/FRAT recovery, wrong-path fault squash, & non-speculative Memory-Mapped Input/Output (MMIO) load guard |
-| **Total** | **74** | **All 3 Cores** | **71 default passed + 3 opt-in full Linux boot tests** |
+| **Total** | **267** | **All Units, Structures & 3 Cores** | **264 default active (with RV64GC toolchain + `./images/`) + 3 opt-in full Linux boot tests** |
 
 ---
 
@@ -89,9 +93,9 @@ both `CppCompiledPassGroup` and `RustCompiledPassGroup`:
 
 | Core | `CppCompiledPassGroup` Native / Fallback | `RustCompiledPassGroup` Native / Fallback | Signal Slots (C++ / Rust) |
 |---|---:|---:|---:|
-| `fsm` (`FsmProc`) | **14 / 14** (`0` fallback) | **14 / 14** (`0` fallback) | `553` / `553` |
-| `in-order` (`InOrderProc`) | **15 / 15** (`0` fallback) | **15 / 15** (`0` fallback) | `1,399` / `1,399` |
-| `ooo` (`OooProc`, `width=5`) | **22 / 22** (`0` fallback) | **22 / 22** (`0` fallback) | `3,367` / `3,345` |
+| `fsm` (`FsmProc`) | **48 / 48** (`0` fallback) | **48 / 48** (`0` fallback) | `755` / `755` |
+| `in-order` (`InOrderProc`) | **61 / 61** (`0` fallback) | **61 / 61** (`0` fallback) | `1,628` / `1,628` |
+| `ooo` (`OooProc`, `width=5`) | **112 / 112** (`0` fallback) | **112 / 112** (`0` fallback) | `5,378` / `5,378` |
 
 `tests/test_ooo_microarch.py` additionally verifies `python_blocks == 0` for
 `OooProc(width=w)` across `w ∈ {1, 2, 4, 5, 8}`.

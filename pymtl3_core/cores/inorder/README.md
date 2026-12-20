@@ -66,8 +66,8 @@ than `fsm`.
 
 | PyMTL3 Pass Group | Compiled RTL Blocks | Python Fallback Blocks | Signal Slots |
 |---|---:|---:|---:|
-| `CppCompiledPassGroup` (`sim_cpp`) | `15 / 15` (100%) | **0** | `1,399` (`661` flip-flop + `143` combinational 32-bit arena words) |
-| `RustCompiledPassGroup` (`sim_rust`) | `15 / 15` (100%) | **0** | `1,399` (`563,292` bytes Cranelift Just-In-Time (JIT) code) |
+| `CppCompiledPassGroup` (`sim_cpp`) | `61 / 61` (100%) | **0** | `1,628` (`1,210` flip-flop bits, `5` tick segments) |
+| `RustCompiledPassGroup` (`sim_rust`) | `61 / 61` (100%) | **0** | `1,628` (`4` tick segments, Cranelift JIT) |
 
 ---
 
