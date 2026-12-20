@@ -159,15 +159,34 @@ def gen_sv39_mmu_test():
     j    s_entry
 
   m_trap:
-    # Back in M-mode: capture mcause & mtval, disable Sv39, send results
+    # Back in M-mode: capture load-fault mcause & mtval
     csrr x21, mcause
     csrr x22, mtval
+
+    # 4. Drop back to S-mode at unmapped VA 0x40003000 -> Inst Page Fault (12)
+    la   x23, m_trap_ifetch
+    csrw mtvec, x23
+    li   x8, 0x1800
+    csrc mstatus, x8
+    li   x8, 0x0800
+    csrs mstatus, x8
+    li   x24, 0x40003000
+    csrw mepc, x24
+    mret
+
+  m_trap_ifetch:
+    csrr x25, mcause
+    csrr x26, mtval
+    csrr x27, mepc
     csrw satp, x0
     sfence.vma
     csrw proc2mngr, x15 > 0x1122334455667788
     csrw proc2mngr, x17 > 0xcafebabe12345678
     csrw proc2mngr, x21 > 13
     csrw proc2mngr, x22 > 0x40002000
+    csrw proc2mngr, x25 > 12
+    csrw proc2mngr, x26 > 0x40003000
+    csrw proc2mngr, x27 > 0x40003000
 
     .data
     .align 12

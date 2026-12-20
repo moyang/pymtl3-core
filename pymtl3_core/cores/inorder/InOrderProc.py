@@ -213,6 +213,7 @@ class InOrderProc( Component ):
     s.ctrl.if_straddle      //= s.dpath.if_straddle
 
     s.ctrl.if_id_exc        //= s.dpath.if_id_exc_out
+    s.ctrl.if_id_exc_cause  //= s.dpath.if_id_exc_cause_out
     s.ctrl.id_inst          //= s.dpath.id_inst
     s.ctrl.id_illegal       //= s.dpath.id_illegal
     s.ctrl.id_is_serial     //= s.dpath.id_is_serial

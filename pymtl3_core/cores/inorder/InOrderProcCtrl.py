@@ -119,6 +119,7 @@ class InOrderProcCtrl( Component ):
 
     # ID decode & hazards
     s.if_id_exc        = InPort( Bits1  )
+    s.if_id_exc_cause  = InPort( Bits6  )
     s.id_inst          = InPort( Bits32 )
     s.id_illegal       = InPort( Bits1  )
     s.id_is_serial     = InPort( Bits1  )
@@ -664,6 +665,7 @@ class InOrderProcCtrl( Component ):
         if s.if_id_exc == b1( 1 ):
           fire    = b1( 1 )
           s_trap  = b1( 1 )
+          s_cause = s.if_id_exc_cause
           s_tval  = b3( TVAL_ID_EXC )
         elif s.id_illegal == b1( 1 ):
           fire    = b1( 1 )
