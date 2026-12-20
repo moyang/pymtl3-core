@@ -39,6 +39,43 @@ jobs:
             tests/test_peripherals.py \
             tests/test_batten_proc_suite.py
 
+      - name: Build and smoke-test non-editable wheel
+        run: |
+          python -m pip install build
+          python -m build --wheel --no-isolation --outdir /tmp/pymtl3-core-dist
+          python -m pip uninstall -y pymtl3-core
+          python -m pip install --no-deps --force-reinstall /tmp/pymtl3-core-dist/pymtl3_core-*.whl
+          cd /tmp
+          pymtl3-core-boot --list-cores
+          pymtl3-core-bench --help > /dev/null
+          pymtl3-core-fetch-images --help > /dev/null
+          PYMTL3_CORE_CACHE_DIR=/tmp/pymtl3-core-wheel-cache python - <<'EOF'
+          import os
+          import pymtl3_core
+          from pymtl3_core.cores import FsmProc, list_cores
+          from pymtl3_core.sim.cpp_exporter import build_standalone_cpp_binary
+          from pymtl3_core.test_utils.harness import run_proc_test
+          from pymtl3_core.test_utils.inst import inst_csr
+
+          pkg_path = os.path.abspath(pymtl3_core.__file__)
+          print("Installed wheel package:", pkg_path)
+          assert "site-packages" in pkg_path, f"Expected wheel install, got {pkg_path}"
+          assert set(list_cores()) >= {"fsm", "in-order", "ooo"}
+
+          soc_main = os.path.join(
+              os.path.dirname(pkg_path), "sim", "cpp_soc", "soc_main.cc"
+          )
+          assert os.path.isfile(soc_main), f"Missing packaged soc_main.cc: {soc_main}"
+
+          bin_path = build_standalone_cpp_binary(core="fsm")
+          assert os.path.basename(bin_path) == "pymtl3_core_sim"
+          assert os.path.isfile(bin_path)
+          print("Wheel cpp_standalone build OK:", bin_path)
+
+          run_proc_test(FsmProc, inst_csr.gen_basic_test, backend="rust_compiled")
+          print("Wheel FsmProc smoke test OK")
+          EOF
+
   cores-and-toolchain:
     name: Core & External RV64GC Toolchain (${{ matrix.core }})
     runs-on: ubuntu-24.04
