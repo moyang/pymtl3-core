@@ -30,6 +30,7 @@ class FpuUnpack( Component ):
     s.raw_exp   = OutPort( Bits16 )
     s.raw_frac  = OutPort( Bits64 )
     s.is_nan    = OutPort( Bits1  )
+    s.is_snan   = OutPort( Bits1  )
     s.is_inf    = OutPort( Bits1  )
     s.is_zero   = OutPort( Bits1  )
     s.is_sub    = OutPort( Bits1  )
@@ -58,6 +59,7 @@ class FpuUnpack( Component ):
       bias  = b16( 1023 ) if dbl == b1( 1 ) else b16( 127 )
 
       is_nan  = ( ~box_ok ) | ( ( rexp == max_e ) & ( rfrac != b64( 0 ) ) )
+      is_snan = box_ok & is_nan & ( ( rfrac & b64( 1 << 51 ) ) == b64( 0 ) )
       is_inf  = box_ok & ( rexp == max_e )  & ( rfrac == b64( 0 ) )
       is_zero = box_ok & ( rexp == b16( 0 ) ) & ( rfrac == b64( 0 ) )
       is_sub  = box_ok & ( rexp == b16( 0 ) ) & ( rfrac != b64( 0 ) )
@@ -75,6 +77,7 @@ class FpuUnpack( Component ):
       s.raw_exp  @= rexp
       s.raw_frac @= rfrac
       s.is_nan   @= is_nan
+      s.is_snan  @= is_snan
       s.is_inf   @= is_inf
       s.is_zero  @= is_zero
       s.is_sub   @= is_sub

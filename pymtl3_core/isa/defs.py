@@ -304,11 +304,17 @@ MMU_ACCESS_LOAD  = 1
 MMU_ACCESS_STORE = 2
 
 # ------------------------------------------------------------------------
-# Canonical quiet NaNs & NaN-boxing (IEEE-754 RISC-V)
+# Canonical quiet NaNs, NaN-boxing, and IEEE-754 fflags (RISC-V F/D)
 # ------------------------------------------------------------------------
 CANONICAL_QNAN_F32 = 0xFFFFFFFF7FC00000
 CANONICAL_QNAN_F64 = 0x7FF8000000000000
 NAN_BOX_PREFIX     = 0xFFFFFFFF00000000
+
+FFLAG_NX = 0x01  # Inexact
+FFLAG_UF = 0x02  # Underflow
+FFLAG_OF = 0x04  # Overflow
+FFLAG_DZ = 0x08  # Divide by Zero
+FFLAG_NV = 0x10  # Invalid Operation
 
 # ------------------------------------------------------------------------
 # Branch Predictor Entry Types (BTB / RAS)

@@ -20,6 +20,8 @@ from pymtl3 import *
 from ...isa.defs import (
   CANONICAL_QNAN_F32,
   CANONICAL_QNAN_F64,
+  FFLAG_NV,
+  FFLAG_NX,
   FPU_CVT_D_S,
   FPU_CVT_F_L,
   FPU_CVT_F_LU,
@@ -62,6 +64,7 @@ class FpuCmpCvt( Component ):
     s.a_sign     = InPort ( Bits1  )
     s.a_raw_frac = InPort ( Bits64 )
     s.a_is_nan   = InPort ( Bits1  )
+    s.a_is_snan  = InPort ( Bits1  )
     s.a_is_inf   = InPort ( Bits1  )
     s.a_is_zero  = InPort ( Bits1  )
     s.a_is_sub   = InPort ( Bits1  )
@@ -70,15 +73,17 @@ class FpuCmpCvt( Component ):
 
     s.b_sign     = InPort ( Bits1  )
     s.b_is_nan   = InPort ( Bits1  )
+    s.b_is_snan  = InPort ( Bits1  )
     s.b_is_zero  = InPort ( Bits1  )
 
-    s.match      = OutPort( Bits1  )
-    s.direct_res = OutPort( Bits64 )
-    s.use_pack   = OutPort( Bits1  )
-    s.pack_dbl   = OutPort( Bits1  )
-    s.pack_sign  = OutPort( Bits1  )
-    s.pack_exp   = OutPort( Bits16 )
-    s.pack_sig   = OutPort( Bits64 )
+    s.match         = OutPort( Bits1  )
+    s.direct_res    = OutPort( Bits64 )
+    s.direct_fflags = OutPort( Bits5  )
+    s.use_pack      = OutPort( Bits1  )
+    s.pack_dbl      = OutPort( Bits1  )
+    s.pack_sign     = OutPort( Bits1  )
+    s.pack_exp      = OutPort( Bits16 )
+    s.pack_sig      = OutPort( Bits64 )
 
     @update
     def up_cmp_cvt():
@@ -93,13 +98,14 @@ class FpuCmpCvt( Component ):
         if dbl == b1( 1 ) else b64( CANONICAL_QNAN_F32 )
       )
 
-      s.match      @= b1( 0 )
-      s.direct_res @= b64( 0 )
-      s.use_pack   @= b1( 0 )
-      s.pack_dbl   @= dbl
-      s.pack_sign  @= b1( 0 )
-      s.pack_exp   @= b16( 0 )
-      s.pack_sig   @= b64( 0 )
+      s.match         @= b1( 0 )
+      s.direct_res    @= b64( 0 )
+      s.direct_fflags @= b5( 0 )
+      s.use_pack      @= b1( 0 )
+      s.pack_dbl      @= dbl
+      s.pack_sign     @= b1( 0 )
+      s.pack_exp      @= b16( 0 )
+      s.pack_sig      @= b64( 0 )
 
       # Moves & Sign Injection
 
@@ -173,16 +179,24 @@ class FpuCmpCvt( Component ):
           s.direct_res @= (
             b64( 0 ) if ( s.a_is_nan | s.b_is_nan ) else zext( a_eq_b, 64 )
           )
+          if s.a_is_snan | s.b_is_snan:
+            s.direct_fflags @= b5( FFLAG_NV )
         elif op == b5( FPU_FLT ):
           s.direct_res @= (
             b64( 0 ) if ( s.a_is_nan | s.b_is_nan ) else zext( a_lt_b, 64 )
           )
+          if s.a_is_nan | s.b_is_nan:
+            s.direct_fflags @= b5( FFLAG_NV )
         elif op == b5( FPU_FLE ):
           s.direct_res @= (
             b64( 0 ) if ( s.a_is_nan | s.b_is_nan )
             else zext( a_lt_b | a_eq_b, 64 )
           )
+          if s.a_is_nan | s.b_is_nan:
+            s.direct_fflags @= b5( FFLAG_NV )
         elif op == b5( FPU_MIN ):
+          if s.a_is_snan | s.b_is_snan:
+            s.direct_fflags @= b5( FFLAG_NV )
           if s.a_is_nan & s.b_is_nan:
             s.direct_res @= qnan
           elif s.a_is_nan:
@@ -194,6 +208,8 @@ class FpuCmpCvt( Component ):
           else:
             s.direct_res @= a if a_lt_b == b1( 1 ) else b
         else:
+          if s.a_is_snan | s.b_is_snan:
+            s.direct_fflags @= b5( FFLAG_NV )
           if s.a_is_nan & s.b_is_nan:
             s.direct_res @= qnan
           elif s.a_is_nan:
@@ -239,10 +255,13 @@ class FpuCmpCvt( Component ):
         d_rexp  = concat( b5( 0 ), a[ 52:63 ] )
         d_rfrac = concat( b12( 0 ), a[ 0:52 ] )
         d_nan   = ( d_rexp == b16( 2047 ) ) & ( d_rfrac != b64( 0 ) )
+        d_snan  = d_nan & ( ( d_rfrac & b64( 1 << 51 ) ) == b64( 0 ) )
         d_inf   = ( d_rexp == b16( 2047 ) ) & ( d_rfrac == b64( 0 ) )
         d_zero  = ( d_rexp == b16( 0 ) )    & ( d_rfrac == b64( 0 ) )
         if d_nan:
           s.direct_res @= b64( CANONICAL_QNAN_F32 )
+          if d_snan:
+            s.direct_fflags @= b5( FFLAG_NV )
         elif d_inf:
           s.direct_res @= (
             b64( NAN_BOX_PREFIX ) |
@@ -271,11 +290,16 @@ class FpuCmpCvt( Component ):
         f_nan   = ( ~f_ok ) | (
           ( f_rexp == b16( 255 ) ) & ( f_rfrac != b64( 0 ) )
         )
+        f_snan  = f_ok & ( f_rexp == b16( 255 ) ) & \
+                  ( f_rfrac != b64( 0 ) ) & \
+                  ( ( f_rfrac & b64( 1 << 22 ) ) == b64( 0 ) )
         f_inf   = f_ok & ( f_rexp == b16( 255 ) ) & ( f_rfrac == b64( 0 ) )
         f_zero  = f_ok & ( f_rexp == b16( 0 ) )   & ( f_rfrac == b64( 0 ) )
         f_sub   = f_ok & ( f_rexp == b16( 0 ) )   & ( f_rfrac != b64( 0 ) )
         if f_nan:
           s.direct_res @= b64( CANONICAL_QNAN_F64 )
+          if f_snan:
+            s.direct_fflags @= b5( FFLAG_NV )
         elif f_inf:
           s.direct_res @= (
             ( zext( f_sign, 64 ) << b64( 63 ) ) | b64( 0x7FF0000000000000 )
@@ -351,14 +375,17 @@ class FpuCmpCvt( Component ):
 
         sat_pos = sext( max_pos[ 0:32 ], 64 ) if is_w else max_pos
         if s.a_is_nan:
-          s.direct_res @= sat_pos
+          s.direct_res    @= sat_pos
+          s.direct_fflags @= b5( FFLAG_NV )
         elif s.a_is_inf:
-          s.direct_res @= min_neg if s.a_sign == b1( 1 ) else sat_pos
+          s.direct_res    @= min_neg if s.a_sign == b1( 1 ) else sat_pos
+          s.direct_fflags @= b5( FFLAG_NV )
         elif s.a_is_zero:
           s.direct_res @= b64( 0 )
         elif ( s.a_exp[ 15:16 ] == b1( 0 ) ) & \
              ( zext( s.a_exp, 64 ) >= b64( 64 ) ):
-          s.direct_res @= min_neg if s.a_sign == b1( 1 ) else sat_pos
+          s.direct_res    @= min_neg if s.a_sign == b1( 1 ) else sat_pos
+          s.direct_fflags @= b5( FFLAG_NV )
         else:
           if ( s.a_exp[ 15:16 ] == b1( 0 ) ) & \
              ( zext( s.a_exp, 64 ) >= b64( 52 ) ):
@@ -416,21 +443,32 @@ class FpuCmpCvt( Component ):
           if s.a_sign == b1( 1 ):
             neg_ovf = (
               ovf_inc |
-              ( is_w & ( mag64 >= b64( 0x80000000 ) ) ) |
-              ( ( ~is_w ) & ( mag64 >= b64( 0x8000000000000000 ) ) )
+              ( is_w & ( mag64 > b64( 0x80000000 ) ) ) |
+              ( ( ~is_w ) & ( mag64 > b64( 0x8000000000000000 ) ) )
             )
             if ( ~ovf_inc ) & ( mag64 == b64( 0 ) ):
               s.direct_res @= b64( 0 )
+              if grs_c != b64( 0 ):
+                s.direct_fflags @= b5( FFLAG_NX )
             elif ~is_sgn:
-              s.direct_res @= b64( 0 )
+              s.direct_res    @= b64( 0 )
+              s.direct_fflags @= b5( FFLAG_NV )
             elif neg_ovf:
-              s.direct_res @= min_neg
+              s.direct_res    @= min_neg
+              s.direct_fflags @= b5( FFLAG_NV )
             else:
               s.direct_res @= ~mag64 + b64( 1 )
+              if grs_c != b64( 0 ):
+                s.direct_fflags @= b5( FFLAG_NX )
           else:
             if ovf_inc | ( mag64 > max_pos ):
-              s.direct_res @= sat_pos
+              s.direct_res    @= sat_pos
+              s.direct_fflags @= b5( FFLAG_NV )
             elif is_w:
               s.direct_res @= sext( mag64[ 0:32 ], 64 )
+              if grs_c != b64( 0 ):
+                s.direct_fflags @= b5( FFLAG_NX )
             else:
               s.direct_res @= mag64
+              if grs_c != b64( 0 ):
+                s.direct_fflags @= b5( FFLAG_NX )

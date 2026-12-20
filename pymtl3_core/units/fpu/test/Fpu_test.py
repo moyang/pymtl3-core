@@ -18,12 +18,19 @@ from pymtl3 import DefaultPassGroup
 
 from pymtl3_core.isa import (
   CANONICAL_QNAN_F32,
+  FFLAG_DZ,
+  FFLAG_NV,
+  FFLAG_NX,
+  FFLAG_OF,
+  FFLAG_UF,
   FPU_ADD,
   FPU_CVT_D_S,
   FPU_CVT_F_L,
   FPU_CVT_L_F,
+  FPU_CVT_LU_F,
   FPU_CVT_S_D,
   FPU_CVT_W_F,
+  FPU_CVT_WU_F,
   FPU_DIV,
   FPU_FCLASS,
   FPU_FEQ,
@@ -33,6 +40,8 @@ from pymtl3_core.isa import (
   FPU_MAX,
   FPU_MIN,
   FPU_MUL,
+  FPU_MV_F_X,
+  FPU_MV_X_F,
   FPU_SGNJ,
   FPU_SGNJN,
   FPU_SGNJX,
@@ -67,7 +76,7 @@ def _mk_fpu():
   dut.apply( DefaultPassGroup() )
   dut.sim_reset()
 
-  def run_op( op, dbl, a, b=0, c=0, rm=0 ):
+  def run_op_flags( op, dbl, a, b=0, c=0, rm=0 ):
     dut.req_val   @= 1
     dut.op        @= op
     dut.is_double @= dbl
@@ -77,21 +86,27 @@ def _mk_fpu():
     dut.c         @= c & 0xFFFFFFFFFFFFFFFF
     dut.sim_eval_combinational()
     if int( dut.resp_val ):
-      res = int( dut.out )
+      res   = int( dut.out )
+      flags = int( dut.fflags )
       dut.req_val @= 0
       dut.sim_tick()
-      return res
+      return res, flags
     dut.sim_tick()
     dut.req_val @= 0
     for _ in range( 120 ):
       dut.sim_eval_combinational()
       if int( dut.resp_val ):
-        res = int( dut.out )
+        res   = int( dut.out )
+        flags = int( dut.fflags )
         dut.sim_tick()
-        return res
+        return res, flags
       dut.sim_tick()
     raise AssertionError( "Fpu multi-cycle op timed out" )
 
+  def run_op( op, dbl, a, b=0, c=0, rm=0 ):
+    return run_op_flags( op, dbl, a, b, c, rm )[ 0 ]
+
+  run_op.with_flags = run_op_flags
   return run_op
 
 #-------------------------------------------------------------------------
@@ -216,6 +231,109 @@ def test_fpu_fma_cancellation_and_rdn_zero_sign():
   f32_425 = _f32_to_nanbox( 4.25 )
   assert run( FPU_SUB, 0, f32_425, f32_425, rm=0 ) == f32_pos
   assert run( FPU_SUB, 0, f32_425, f32_425, rm=2 ) == f32_neg
+
+def test_fpu_ieee754_fflags():
+  run_f = _mk_fpu().with_flags
+  f64   = _f64_to_u64
+  f32   = _f32_to_nanbox
+
+  qnan64 = 0x7FF8000000000000
+  snan64 = 0x7FF0000000000001
+  pinf64 = 0x7FF0000000000000
+  ninf64 = 0xFFF0000000000000
+  qnan32 = NAN_BOX_PREFIX | 0x7FC00000
+  snan32 = NAN_BOX_PREFIX | 0x7F800001
+
+  # Exact ops produce 0 flags
+  assert run_f( FPU_ADD, 1, f64( 1.5 ), f64( 2.25 ) )[ 1 ] == 0
+  assert run_f( FPU_DIV, 1, f64( 4.0 ), f64( 2.0 ) )[ 1 ]  == 0
+  assert run_f( FPU_SQRT, 1, f64( 9.0 ) )[ 1 ]             == 0
+
+  # Inexact (NX)
+  assert run_f( FPU_ADD, 1, f64( 1.0 ), f64( 2.0**-60 ) )[ 1 ] == FFLAG_NX
+  assert run_f( FPU_DIV, 1, f64( 1.0 ), f64( 3.0 ) )[ 1 ]      == FFLAG_NX
+  assert run_f( FPU_SQRT, 1, f64( 2.0 ) )[ 1 ]                 == FFLAG_NX
+  assert run_f( FPU_CVT_S_D, 0, f64( 1.0 + 2.0**-30 ) )[ 1 ]   == FFLAG_NX
+  assert run_f( FPU_CVT_F_L, 1, ( 1 << 53 ) + 1 )[ 1 ]         == FFLAG_NX
+  assert run_f( FPU_CVT_W_F, 1, f64( 1.5 ) )[ 1 ]              == FFLAG_NX
+
+  # Divide by zero (DZ) vs Inf/0 (0) vs 0/0 (NV)
+  assert run_f( FPU_DIV, 1, f64( 1.0 ),  f64( 0.0 ) )[ 1 ] == FFLAG_DZ
+  assert run_f( FPU_DIV, 0, f32( -1.0 ), f32( 0.0 ) )[ 1 ] == FFLAG_DZ
+  assert run_f( FPU_DIV, 1, pinf64,      f64( 0.0 ) )[ 1 ] == 0
+  assert run_f( FPU_DIV, 1, f64( 0.0 ),  f64( 0.0 ) )[ 1 ] == FFLAG_NV
+
+  # Invalid Operation (NV): arithmetic, FMA 0*Inf+qNaN, sqrt(-x)
+  assert run_f( FPU_ADD, 1, pinf64, ninf64 )[ 1 ]                  == FFLAG_NV
+  assert run_f( FPU_SUB, 1, pinf64, pinf64 )[ 1 ]                  == FFLAG_NV
+  assert run_f( FPU_MUL, 1, f64( 0.0 ), pinf64 )[ 1 ]              == FFLAG_NV
+  assert run_f( FPU_FMADD, 1, f64( 0.0 ), pinf64, qnan64 )[ 1 ]    == FFLAG_NV
+  assert run_f( FPU_DIV, 1, pinf64, pinf64 )[ 1 ]                  == FFLAG_NV
+  assert run_f( FPU_SQRT, 1, f64( -1.0 ) )[ 1 ]                    == FFLAG_NV
+  assert run_f( FPU_SQRT, 1, 0x8000000000000000 )[ 1 ]             == 0
+
+  # sNaN vs qNaN & unboxed F32 (treated as canonical qNaN, not sNaN)
+  assert run_f( FPU_ADD, 1, snan64, f64( 1.0 ) )[ 1 ] == FFLAG_NV
+  assert run_f( FPU_ADD, 1, qnan64, f64( 1.0 ) )[ 1 ] == 0
+  assert run_f( FPU_ADD, 0, snan32, f32( 1.0 ) )[ 1 ] == FFLAG_NV
+  assert run_f( FPU_ADD, 0, 0x000000007F800001, f32( 1.0 ) )[ 1 ] == 0
+  assert run_f( FPU_CVT_S_D, 0, snan64 )[ 1 ]         == FFLAG_NV
+  assert run_f( FPU_CVT_S_D, 0, qnan64 )[ 1 ]         == 0
+  assert run_f( FPU_CVT_D_S, 1, snan32 )[ 1 ]         == FFLAG_NV
+  assert run_f( FPU_CVT_D_S, 1, qnan32 )[ 1 ]         == 0
+
+  # Comparisons, min/max, and non-flagging bitwise ops
+  assert run_f( FPU_FEQ, 1, qnan64, f64( 1.0 ) )[ 1 ] == 0
+  assert run_f( FPU_FEQ, 1, snan64, f64( 1.0 ) )[ 1 ] == FFLAG_NV
+  assert run_f( FPU_FLT, 1, qnan64, f64( 1.0 ) )[ 1 ] == FFLAG_NV
+  assert run_f( FPU_FLE, 1, qnan64, f64( 1.0 ) )[ 1 ] == FFLAG_NV
+  assert run_f( FPU_MIN, 1, qnan64, f64( 1.0 ) )[ 1 ] == 0
+  assert run_f( FPU_MIN, 1, snan64, f64( 1.0 ) )[ 1 ] == FFLAG_NV
+  assert run_f( FPU_MAX, 1, snan64, f64( 1.0 ) )[ 1 ] == FFLAG_NV
+  assert run_f( FPU_SGNJ,   1, snan64, snan64 )[ 1 ]  == 0
+  assert run_f( FPU_MV_X_F, 1, snan64 )[ 1 ]          == 0
+  assert run_f( FPU_MV_F_X, 1, snan64 )[ 1 ]          == 0
+  assert run_f( FPU_FCLASS, 1, snan64 )[ 1 ]          == 0
+
+  # FP -> INT range boundaries (-2^31 in range, -0.4 -> unsigned 0 is NX)
+  assert run_f( FPU_CVT_W_F,  1, qnan64 )[ 1 ]                  == FFLAG_NV
+  assert run_f( FPU_CVT_W_F,  1, pinf64 )[ 1 ]                  == FFLAG_NV
+  assert run_f( FPU_CVT_W_F,  1, f64( -2147483648.0 ) )[ 1 ]    == 0
+  assert run_f( FPU_CVT_W_F,  1, f64( -2147483649.0 ) )[ 1 ]    == FFLAG_NV
+  assert run_f( FPU_CVT_WU_F, 1, f64( -0.4 ), rm=0 )[ 1 ]       == FFLAG_NX
+  assert run_f( FPU_CVT_WU_F, 1, f64( -1.0 ), rm=0 )[ 1 ]       == FFLAG_NV
+  assert run_f( FPU_CVT_LU_F, 1, f64( -0.9 ), rm=1 )[ 1 ]       == FFLAG_NX
+
+  # Overflow (OF | NX)
+  assert run_f( FPU_MUL, 1, f64( 1e308 ), f64( 1e308 ) )[ 1 ] == (
+    FFLAG_OF | FFLAG_NX
+  )
+  assert run_f( FPU_CVT_S_D, 0, f64( 1e50 ) )[ 1 ] == (
+    FFLAG_OF | FFLAG_NX
+  )
+
+  # Underflow (UF | NX) & IEEE-754 after-rounding tininess
+  min_norm = 0x0010000000000000  # 2^-1022
+  min_sub  = 0x0000000000000001  # 2^-1074
+  # Exact subnormal: no UF, no NX
+  assert run_f( FPU_MUL, 1, min_norm, f64( 0.5 ) )[ 1 ] == 0
+  assert run_f( FPU_ADD, 1, min_sub,  min_sub    )[ 1 ] == 0
+  # Inexact subnormal: UF | NX
+  assert run_f( FPU_MUL, 1, min_sub, f64( 0.5 ) )[ 1 ] == (
+    FFLAG_UF | FFLAG_NX
+  )
+  # Boundary of min normal (after-rounding tininess):
+  # 2^-1022 - 2^-1075 rounds to 2^-1022 in subnormal, but unbounded-exp
+  # value is exact (2 - 2^-52)*2^-1023 < 2^-1022 -> tiny -> UF | NX.
+  # 2^-1022 - 2^-1076 rounds to 2^-1022 even with unbounded exp -> NX only
+  res_t, fl_t = run_f(
+    FPU_FMADD, 1, min_sub, f64( -0.5 ), min_norm, rm=0
+  )
+  assert res_t == min_norm and fl_t == ( FFLAG_UF | FFLAG_NX )
+  res_nt, fl_nt = run_f(
+    FPU_FMADD, 1, min_sub, f64( -0.25 ), min_norm, rm=0
+  )
+  assert res_nt == min_norm and fl_nt == FFLAG_NX
 
 def test_zero_fallback_compilation():
   assert_zero_fallback( Fpu )

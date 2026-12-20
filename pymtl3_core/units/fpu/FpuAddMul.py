@@ -18,6 +18,7 @@ from pymtl3 import *
 from ...isa.defs import (
   CANONICAL_QNAN_F32,
   CANONICAL_QNAN_F64,
+  FFLAG_NV,
   FPU_ADD,
   FPU_FMADD,
   FPU_FMSUB,
@@ -41,6 +42,7 @@ class FpuAddMul( Component ):
 
     s.a_sign    = InPort ( Bits1  )
     s.a_is_nan  = InPort ( Bits1  )
+    s.a_is_snan = InPort ( Bits1  )
     s.a_is_inf  = InPort ( Bits1  )
     s.a_is_zero = InPort ( Bits1  )
     s.a_sig     = InPort ( Bits64 )
@@ -48,6 +50,7 @@ class FpuAddMul( Component ):
 
     s.b_sign    = InPort ( Bits1  )
     s.b_is_nan  = InPort ( Bits1  )
+    s.b_is_snan = InPort ( Bits1  )
     s.b_is_inf  = InPort ( Bits1  )
     s.b_is_zero = InPort ( Bits1  )
     s.b_sig     = InPort ( Bits64 )
@@ -55,17 +58,19 @@ class FpuAddMul( Component ):
 
     s.c_sign    = InPort ( Bits1  )
     s.c_is_nan  = InPort ( Bits1  )
+    s.c_is_snan = InPort ( Bits1  )
     s.c_is_inf  = InPort ( Bits1  )
     s.c_is_zero = InPort ( Bits1  )
     s.c_sig     = InPort ( Bits64 )
     s.c_exp     = InPort ( Bits16 )
 
-    s.match      = OutPort( Bits1  )
-    s.direct_res = OutPort( Bits64 )
-    s.use_pack   = OutPort( Bits1  )
-    s.pack_sign  = OutPort( Bits1  )
-    s.pack_exp   = OutPort( Bits16 )
-    s.pack_sig   = OutPort( Bits64 )
+    s.match         = OutPort( Bits1  )
+    s.direct_res    = OutPort( Bits64 )
+    s.direct_fflags = OutPort( Bits5  )
+    s.use_pack      = OutPort( Bits1  )
+    s.pack_sign     = OutPort( Bits1  )
+    s.pack_exp      = OutPort( Bits16 )
+    s.pack_sig      = OutPort( Bits64 )
 
     @update
     def up_add_mul():
@@ -78,12 +83,13 @@ class FpuAddMul( Component ):
         if dbl == b1( 1 ) else b64( CANONICAL_QNAN_F32 )
       )
 
-      s.match      @= b1( 0 )
-      s.direct_res @= b64( 0 )
-      s.use_pack   @= b1( 0 )
-      s.pack_sign  @= b1( 0 )
-      s.pack_exp   @= b16( 0 )
-      s.pack_sig   @= b64( 0 )
+      s.match         @= b1( 0 )
+      s.direct_res    @= b64( 0 )
+      s.direct_fflags @= b5( 0 )
+      s.use_pack      @= b1( 0 )
+      s.pack_sign     @= b1( 0 )
+      s.pack_exp      @= b16( 0 )
+      s.pack_sig      @= b64( 0 )
 
       # FADD / FSUB
 
@@ -105,8 +111,14 @@ class FpuAddMul( Component ):
 
         if s.a_is_nan | s.b_is_nan:
           s.direct_res @= qnan
+          if s.a_is_snan | s.b_is_snan:
+            s.direct_fflags @= b5( FFLAG_NV )
         elif s.a_is_inf & s.b_is_inf:
-          s.direct_res @= qnan if s.a_sign != eff_bs else a_inf_w
+          if s.a_sign != eff_bs:
+            s.direct_res    @= qnan
+            s.direct_fflags @= b5( FFLAG_NV )
+          else:
+            s.direct_res @= a_inf_w
         elif s.a_is_inf:
           s.direct_res @= a_inf_w
         elif s.b_is_inf:
@@ -200,10 +212,10 @@ class FpuAddMul( Component ):
         prod_sign = s.a_sign ^ s.b_sign ^ ( b1( 1 ) if neg_prod else b1( 0 ) )
         eff_cs    = s.c_sign ^ ( b1( 1 ) if neg_c else b1( 0 ) )
 
-        ab_nan = (
-          s.a_is_nan | s.b_is_nan |
+        ab_inf_zero = (
           ( s.a_is_inf & s.b_is_zero ) | ( s.a_is_zero & s.b_is_inf )
         )
+        ab_nan  = s.a_is_nan | s.b_is_nan | ab_inf_zero
         ab_inf  = ( ~ab_nan ) & ( s.a_is_inf  | s.b_is_inf  )
         ab_zero = ( ~ab_nan ) & ( s.a_is_zero | s.b_is_zero )
 
@@ -223,9 +235,15 @@ class FpuAddMul( Component ):
 
         if ab_nan | ( is_fma & s.c_is_nan ):
           s.direct_res @= qnan
+          if (
+            s.a_is_snan | s.b_is_snan |
+            ( is_fma & s.c_is_snan ) | ab_inf_zero
+          ):
+            s.direct_fflags @= b5( FFLAG_NV )
         elif ab_inf:
           if is_fma & s.c_is_inf & ( prod_sign != eff_cs ):
-            s.direct_res @= qnan
+            s.direct_res    @= qnan
+            s.direct_fflags @= b5( FFLAG_NV )
           else:
             s.direct_res @= p_inf_w
         elif is_fma & s.c_is_inf:

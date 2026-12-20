@@ -41,6 +41,7 @@ class Fpu( Component ):
 
     s.resp_val  = OutPort( Bits1  )
     s.out       = OutPort( Bits64 )
+    s.fflags    = OutPort( Bits5  )
 
     # Subunits
 
@@ -72,6 +73,7 @@ class Fpu( Component ):
     s.cmp_cvt.a_sign     //= s.unpack_a.sign
     s.cmp_cvt.a_raw_frac //= s.unpack_a.raw_frac
     s.cmp_cvt.a_is_nan   //= s.unpack_a.is_nan
+    s.cmp_cvt.a_is_snan  //= s.unpack_a.is_snan
     s.cmp_cvt.a_is_inf   //= s.unpack_a.is_inf
     s.cmp_cvt.a_is_zero  //= s.unpack_a.is_zero
     s.cmp_cvt.a_is_sub   //= s.unpack_a.is_sub
@@ -79,6 +81,7 @@ class Fpu( Component ):
     s.cmp_cvt.a_exp      //= s.unpack_a.exp
     s.cmp_cvt.b_sign     //= s.unpack_b.sign
     s.cmp_cvt.b_is_nan   //= s.unpack_b.is_nan
+    s.cmp_cvt.b_is_snan  //= s.unpack_b.is_snan
     s.cmp_cvt.b_is_zero  //= s.unpack_b.is_zero
 
     # Add / Sub / Mul / FMA
@@ -88,18 +91,21 @@ class Fpu( Component ):
     s.add_mul.rm        //= s.rm
     s.add_mul.a_sign    //= s.unpack_a.sign
     s.add_mul.a_is_nan  //= s.unpack_a.is_nan
+    s.add_mul.a_is_snan //= s.unpack_a.is_snan
     s.add_mul.a_is_inf  //= s.unpack_a.is_inf
     s.add_mul.a_is_zero //= s.unpack_a.is_zero
     s.add_mul.a_sig     //= s.unpack_a.sig
     s.add_mul.a_exp     //= s.unpack_a.exp
     s.add_mul.b_sign    //= s.unpack_b.sign
     s.add_mul.b_is_nan  //= s.unpack_b.is_nan
+    s.add_mul.b_is_snan //= s.unpack_b.is_snan
     s.add_mul.b_is_inf  //= s.unpack_b.is_inf
     s.add_mul.b_is_zero //= s.unpack_b.is_zero
     s.add_mul.b_sig     //= s.unpack_b.sig
     s.add_mul.b_exp     //= s.unpack_b.exp
     s.add_mul.c_sign    //= s.unpack_c.sign
     s.add_mul.c_is_nan  //= s.unpack_c.is_nan
+    s.add_mul.c_is_snan //= s.unpack_c.is_snan
     s.add_mul.c_is_inf  //= s.unpack_c.is_inf
     s.add_mul.c_is_zero //= s.unpack_c.is_zero
     s.add_mul.c_sig     //= s.unpack_c.sig
@@ -113,12 +119,14 @@ class Fpu( Component ):
     s.div_sqrt.rm        //= s.rm
     s.div_sqrt.a_sign    //= s.unpack_a.sign
     s.div_sqrt.a_is_nan  //= s.unpack_a.is_nan
+    s.div_sqrt.a_is_snan //= s.unpack_a.is_snan
     s.div_sqrt.a_is_inf  //= s.unpack_a.is_inf
     s.div_sqrt.a_is_zero //= s.unpack_a.is_zero
     s.div_sqrt.a_sig     //= s.unpack_a.sig
     s.div_sqrt.a_exp     //= s.unpack_a.exp
     s.div_sqrt.b_sign    //= s.unpack_b.sign
     s.div_sqrt.b_is_nan  //= s.unpack_b.is_nan
+    s.div_sqrt.b_is_snan //= s.unpack_b.is_snan
     s.div_sqrt.b_is_inf  //= s.unpack_b.is_inf
     s.div_sqrt.b_is_zero //= s.unpack_b.is_zero
     s.div_sqrt.b_sig     //= s.unpack_b.sig
@@ -154,6 +162,7 @@ class Fpu( Component ):
       if s.div_sqrt.iter_done == b1( 1 ):
         s.resp_val @= b1( 1 )
         s.out      @= s.pack.out
+        s.fflags   @= s.pack.fflags
       elif s.req_val & ( ~s.div_sqrt.busy ) & ( ~s.div_sqrt.starting ):
         s.resp_val @= b1( 1 )
         if s.cmp_cvt.match == b1( 1 ):
@@ -161,16 +170,26 @@ class Fpu( Component ):
             s.pack.out if s.cmp_cvt.use_pack == b1( 1 )
             else s.cmp_cvt.direct_res
           )
+          s.fflags @= (
+            s.pack.fflags if s.cmp_cvt.use_pack == b1( 1 )
+            else s.cmp_cvt.direct_fflags
+          )
         elif s.add_mul.match == b1( 1 ):
           s.out @= (
             s.pack.out if s.add_mul.use_pack == b1( 1 )
             else s.add_mul.direct_res
           )
+          s.fflags @= (
+            s.pack.fflags if s.add_mul.use_pack == b1( 1 )
+            else s.add_mul.direct_fflags
+          )
         else:
-          s.out @= s.div_sqrt.direct_res
+          s.out    @= s.div_sqrt.direct_res
+          s.fflags @= s.div_sqrt.direct_fflags
       else:
         s.resp_val @= b1( 0 )
         s.out      @= b64( 0 )
+        s.fflags   @= b5( 0 )
 
   #-----------------------------------------------------------------------
   # line_trace

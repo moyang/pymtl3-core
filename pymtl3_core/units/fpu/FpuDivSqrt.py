@@ -16,6 +16,8 @@ from pymtl3 import *
 from ...isa.defs import (
   CANONICAL_QNAN_F32,
   CANONICAL_QNAN_F64,
+  FFLAG_DZ,
+  FFLAG_NV,
   FPU_DIV,
   FPU_SQRT,
   NAN_BOX_PREFIX,
@@ -35,6 +37,7 @@ class FpuDivSqrt( Component ):
 
     s.a_sign    = InPort ( Bits1  )
     s.a_is_nan  = InPort ( Bits1  )
+    s.a_is_snan = InPort ( Bits1  )
     s.a_is_inf  = InPort ( Bits1  )
     s.a_is_zero = InPort ( Bits1  )
     s.a_sig     = InPort ( Bits64 )
@@ -42,21 +45,23 @@ class FpuDivSqrt( Component ):
 
     s.b_sign    = InPort ( Bits1  )
     s.b_is_nan  = InPort ( Bits1  )
+    s.b_is_snan = InPort ( Bits1  )
     s.b_is_inf  = InPort ( Bits1  )
     s.b_is_zero = InPort ( Bits1  )
     s.b_sig     = InPort ( Bits64 )
     s.b_exp     = InPort ( Bits16 )
 
-    s.match       = OutPort( Bits1  )
-    s.direct_res  = OutPort( Bits64 )
-    s.busy        = OutPort( Bits1  )
-    s.starting    = OutPort( Bits1  )
-    s.iter_done   = OutPort( Bits1  )
-    s.out_dbl     = OutPort( Bits1  )
-    s.out_rm      = OutPort( Bits3  )
-    s.out_sign    = OutPort( Bits1  )
-    s.out_exp     = OutPort( Bits16 )
-    s.out_sig     = OutPort( Bits64 )
+    s.match         = OutPort( Bits1  )
+    s.direct_res    = OutPort( Bits64 )
+    s.direct_fflags = OutPort( Bits5  )
+    s.busy          = OutPort( Bits1  )
+    s.starting      = OutPort( Bits1  )
+    s.iter_done     = OutPort( Bits1  )
+    s.out_dbl       = OutPort( Bits1  )
+    s.out_rm        = OutPort( Bits3  )
+    s.out_sign      = OutPort( Bits1  )
+    s.out_exp       = OutPort( Bits16 )
+    s.out_sig       = OutPort( Bits64 )
 
     # Sequential state
 
@@ -101,14 +106,15 @@ class FpuDivSqrt( Component ):
         if dbl == b1( 1 ) else b64( CANONICAL_QNAN_F32 )
       )
 
-      s.match      @= b1( 0 )
-      s.direct_res @= b64( 0 )
-      s.start_div  @= b1( 0 )
-      s.start_sqrt @= b1( 0 )
-      s.init_sign  @= b1( 0 )
-      s.init_exp   @= b16( 0 )
-      s.init_num   @= b64( 0 )
-      s.init_den   @= b64( 0 )
+      s.match         @= b1( 0 )
+      s.direct_res    @= b64( 0 )
+      s.direct_fflags @= b5( 0 )
+      s.start_div     @= b1( 0 )
+      s.start_sqrt    @= b1( 0 )
+      s.init_sign     @= b1( 0 )
+      s.init_exp      @= b16( 0 )
+      s.init_num      @= b64( 0 )
+      s.init_den      @= b64( 0 )
 
       if op == b5( FPU_DIV ):
         s.match @= b1( 1 )
@@ -128,8 +134,15 @@ class FpuDivSqrt( Component ):
           ( s.a_is_inf & s.b_is_inf ) | ( s.a_is_zero & s.b_is_zero )
         ):
           s.direct_res @= qnan
+          if (
+            s.a_is_snan | s.b_is_snan |
+            ( s.a_is_inf & s.b_is_inf ) | ( s.a_is_zero & s.b_is_zero )
+          ):
+            s.direct_fflags @= b5( FFLAG_NV )
         elif s.a_is_inf | s.b_is_zero:
           s.direct_res @= inf_w
+          if ( ~s.a_is_inf ) & s.b_is_zero:
+            s.direct_fflags @= b5( FFLAG_DZ )
         elif s.a_is_zero | s.b_is_inf:
           s.direct_res @= zero_w
         else:
@@ -147,6 +160,8 @@ class FpuDivSqrt( Component ):
         s.match @= b1( 1 )
         if s.a_is_nan:
           s.direct_res @= qnan
+          if s.a_is_snan:
+            s.direct_fflags @= b5( FFLAG_NV )
         elif s.a_is_zero:
           s.direct_res @= (
             ( zext( s.a_sign, 64 ) << b64( 63 ) ) if dbl == b1( 1 )
@@ -154,7 +169,8 @@ class FpuDivSqrt( Component ):
                    ( zext( s.a_sign, 64 ) << b64( 31 ) ) )
           )
         elif s.a_sign == b1( 1 ):
-          s.direct_res @= qnan
+          s.direct_res    @= qnan
+          s.direct_fflags @= b5( FFLAG_NV )
         elif s.a_is_inf:
           s.direct_res @= (
             b64( 0x7FF0000000000000 ) if dbl == b1( 1 )
