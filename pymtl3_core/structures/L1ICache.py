@@ -99,12 +99,14 @@ class L1ICache( Component ):
       pa0    = s.lookup_paddr & b64( 0xFFFFFFFFFFFFFFF8 )
       pg_off = pa0[ 3:12 ]
       f_al   = s.fill_paddr & b64( 0xFFFFFFFFFFFFFFF8 )
+      s_al   = s.snoop_paddr & b64( 0xFFFFFFFFFFFFFFF8 )
 
       for k in range( nread ):
         pa_k    = pa0 + b64( 8 * k )
         in_page = b1( 1 ) if k == 0 else ( pg_off < b9( 512 - k ) )
-        f_hit   = in_page & s.fill_en & ( f_al == pa_k )
-        s.byp_hit[ k ]  @= f_hit | s.hit[ k ]
+        sn_hit  = s.snoop_en & ( s_al == pa_k )
+        f_hit   = in_page & s.fill_en & ( f_al == pa_k ) & ( ~sn_hit )
+        s.byp_hit[ k ]  @= f_hit | ( s.hit[ k ] & ( ~sn_hit ) )
         s.byp_data[ k ] @= s.fill_data if f_hit else s.data[ k ]
 
     #---------------------------------------------------------------------

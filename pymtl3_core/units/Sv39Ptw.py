@@ -106,11 +106,11 @@ class Sv39Ptw( Component ):
     s.resp_cause_w = Wire( Bits6 )
 
     #---------------------------------------------------------------------
-    # Combinational Memory Request & Status Drive
+    # Combinational Registered Status & PTE Address Drive (Layer 0)
     #---------------------------------------------------------------------
 
     @update
-    def up_req():
+    def up_status():
       if s.level_r == b2( 2 ):
         vpn_sel = s.vaddr_r[30:39]
       elif s.level_r == b2( 1 ):
@@ -119,8 +119,6 @@ class Sv39Ptw( Component ):
         vpn_sel = s.vaddr_r[12:21]
 
       s.mem_req_addr @= s.base_r + ( zext( vpn_sel, 64 ) << b64( 3 ) )
-      s.mem_req_val  @= ( ~s.reset ) & ( s.state_r == b2( PTW_REQ ) ) & \
-                        ( ~s.killed_r ) & ( ~s.kill )
       s.mem_resp_rdy @= b1( 1 ) if s.state_r == b2( PTW_WAIT ) else b1( 0 )
 
       s.busy      @= b1( 1 ) if s.state_r != b2( PTW_IDLE ) else b1( 0 )
@@ -128,6 +126,15 @@ class Sv39Ptw( Component ):
       s.level_out @= s.level_r
       s.vaddr_out @= s.vaddr_r
       s.kind_out  @= s.kind_r
+
+    #---------------------------------------------------------------------
+    # Combinational Memory Request Valid (Layer 1 — gated by kill)
+    #---------------------------------------------------------------------
+
+    @update
+    def up_req():
+      s.mem_req_val @= ( ~s.reset ) & ( s.state_r == b2( PTW_REQ ) ) & \
+                       ( ~s.killed_r ) & ( ~s.kill )
 
     #---------------------------------------------------------------------
     # Combinational PTE Validation & TLB Refill Drive
