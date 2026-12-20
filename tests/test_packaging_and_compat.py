@@ -231,3 +231,71 @@ def test_rust_compiled_smoke_all_cores( core_name ):
   assert res.uart_output == "OK\n"
   # 3 BootROM insts + 3 init + 200*3 loop + 11 UART/SYSCON + 1 trailing
   assert res.instret == 618
+
+#-------------------------------------------------------------------------
+# test_cpp_standalone_const_net_and_cycle_parity
+#-------------------------------------------------------------------------
+# Verify cpp_standalone preserves constant-driven nets (numcores=1,
+# BranchPred.pred_valid=1) and matches Python cycle-for-cycle.
+
+def test_cpp_standalone_const_net_and_cycle_parity( core_name ):
+  from pymtl3_core.isa import assemble
+  from pymtl3_core.soc.memory_map import DRAM_BASE
+
+  asm = """
+    csrr x5, numcores
+    addi x5, x5, 48
+    lui  x28, 0x10000
+    sb   x5, 0(x28)
+    addi x6, x0, 0
+    addi x7, x0, 16
+  loop:
+    andi x8, x6, 1
+    beq  x8, x0, even
+    addi x9, x9, 3
+  even:
+    addi x6, x6, 1
+    bne  x6, x7, loop
+    addi x29, x0, 79
+    sb   x29, 0(x28)
+    addi x29, x0, 75
+    sb   x29, 0(x28)
+    addi x29, x0, 10
+    sb   x29, 0(x28)
+    lui  x30, 0x100
+    addi x31, x0, 0x555
+    slli x31, x31, 4
+    addi x31, x31, 5
+    sw   x31, 0(x30)
+  halt:
+    j    halt
+  """
+  img  = assemble( asm, text_addr=DRAM_BASE )
+  blob = bytes(
+    [ sec for sec in img.get_sections() if sec.name == ".text" ][ 0 ].data
+  )
+
+  py_res = pkg_sim.run_simulation(
+    backend    = "python",
+    core       = core_name,
+    bios_bytes = blob,
+    dram_size  = 1024 * 1024,
+    max_cycles = 10_000,
+    quiet      = True,
+  )
+  sa_res = pkg_sim.run_simulation(
+    backend    = "cpp_standalone",
+    core       = core_name,
+    bios_bytes = blob,
+    dram_size  = 1024 * 1024,
+    max_cycles = 10_000,
+    quiet      = True,
+  )
+  assert py_res.poweroff and py_res.exit_code == 0
+  assert py_res.uart_output == "1OK\n"
+  assert sa_res.poweroff    == py_res.poweroff
+  assert sa_res.exit_code   == py_res.exit_code
+  assert sa_res.uart_output == py_res.uart_output
+  assert sa_res.instret     == py_res.instret
+  assert sa_res.cycles      == py_res.cycles
+  assert sa_res.final_pc    == py_res.final_pc

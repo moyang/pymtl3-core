@@ -619,6 +619,49 @@ def export_core_to_cpp(out_dir: str, core: str = DEFAULT_CORE) -> ExportedCoreRe
               slot_binds.append(f"        storage[{sidx}].big_val = &comb64.ptr[{aidx}];")
               slot_binds.append(f"        storage[{sidx}].big_next = &comb64.ptr[{aidx}];")
 
+      init_stmts = []
+      for aidx, b in enumerate(arena.ff32_objs):
+        if b is None:
+          continue
+        iv = int(b)
+        if iv != 0:
+          init_stmts.append(f"        ff32In.ptr[{aidx}] = {iv}U; ff32Out.ptr[{aidx}] = {iv}U;")
+      for aidx, b in enumerate(arena.comb32_objs):
+        if b is None:
+          continue
+        iv = int(b)
+        if iv != 0:
+          init_stmts.append(f"        comb32.ptr[{aidx}] = {iv}U;")
+      for aidx, b in enumerate(arena.ff64_objs):
+        if b is None:
+          continue
+        iv = int(b)
+        if iv != 0:
+          init_stmts.append(f"        ff64In.ptr[{aidx}] = {iv}ULL; ff64Out.ptr[{aidx}] = {iv}ULL;")
+      for aidx, b in enumerate(arena.comb64_objs):
+        if b is None:
+          continue
+        iv = int(b)
+        if iv != 0:
+          init_stmts.append(f"        comb64.ptr[{aidx}] = {iv}ULL;")
+      for sidx, b in enumerate(builder.signal_list):
+        iv = int(b)
+        if iv == 0:
+          continue
+        nw = (int(b.nbits) + 63) // 64
+        if nw > 1:
+          for w in range(nw):
+            wv = (iv >> (64 * w)) & 0xFFFFFFFFFFFFFFFF
+            if wv != 0:
+              init_stmts.append(
+                  f"        storage[{sidx}].big_val[{w}] = {wv}ULL; "
+                  f"storage[{sidx}].big_next[{w}] = {wv}ULL;"
+              )
+        elif arena.loc.get(id(b)) is None:
+          init_stmts.append(
+              f"        storage[{sidx}].val = {iv}ULL; storage[{sidx}].next = {iv}ULL;"
+          )
+
       cc_lines = [
           "// Auto-generated standalone C++17 RTL model (sim_cpp v2 arena).",
           '#include "rv64gc_core_simcpp.hh"',
@@ -659,6 +702,7 @@ def export_core_to_cpp(out_dir: str, core: str = DEFAULT_CORE) -> ExportedCoreRe
           "            slots[i] = &storage[i];",
           "        }",
           "\n".join(slot_binds),
+          "\n".join(init_stmts),
           "    }",
           "};",
           f"{model_cls}::{model_cls}() : impl_(std::make_unique<Impl>()) {{}}",
@@ -734,6 +778,25 @@ def export_core_to_cpp(out_dir: str, core: str = DEFAULT_CORE) -> ExportedCoreRe
       )
       ff_body = "\n".join(f"    {fn}(S);" for fn, _ in ff_calls)
 
+      v1_init_stmts = []
+      for sidx, b in enumerate(builder.signal_list):
+        iv = int(b)
+        if iv == 0:
+          continue
+        nw = (int(b.nbits) + 63) // 64
+        if nw == 1:
+          v1_init_stmts.append(
+              f"        storage[{sidx}].val = {iv}ULL; storage[{sidx}].next = {iv}ULL;"
+          )
+        else:
+          for w in range(nw):
+            wv = (iv >> (64 * w)) & 0xFFFFFFFFFFFFFFFF
+            if wv != 0:
+              v1_init_stmts.append(
+                  f"        storage[{sidx}].big_val[{w}] = {wv}ULL; "
+                  f"storage[{sidx}].big_next[{w}] = {wv}ULL;"
+              )
+
       cc_lines = [
           "// Auto-generated standalone C++17 RTL model (sim_cpp v1).",
           '#include "rv64gc_core_simcpp.hh"',
@@ -767,6 +830,7 @@ def export_core_to_cpp(out_dir: str, core: str = DEFAULT_CORE) -> ExportedCoreRe
           "            }",
           "            slots[i] = &storage[i];",
           "        }",
+          "\n".join(v1_init_stmts),
           "    }",
           "};",
           f"{model_cls}::{model_cls}() : impl_(std::make_unique<Impl>()) {{}}",
