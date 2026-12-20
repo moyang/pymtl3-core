@@ -4,7 +4,7 @@
 // Zero-Python C++17 QEMU-virt-compatible SoC driver linked directly with
 // `RV64GCLinuxCoreRTL` translated via PyMTL3's `sim_cpp` pass.
 //
-// Matches `rv64gc_linux/soc/soc_cl.py` cycle-for-cycle and bit-for-bit:
+// Matches `pymtl3_core/soc/soc_cl.py` cycle-for-cycle and bit-for-bit:
 //   - BootROM + embedded DTB (0x0000_1000, 64 KiB)
 //   - SiFive Test Finisher   (0x0010_0000, poweroff=0x5555, fail=0x3333)
 //   - CLINT                  (0x0200_0000, msip, mtimecmp, mtime)
@@ -34,7 +34,7 @@ using namespace rv64gc_ports;
 
 namespace {
 
-// Physical memory map constants (must match rv64gc_linux/soc/memory_map.py)
+// Physical memory map constants (must match pymtl3_core/soc/memory_map.py)
 static constexpr uint64_t BOOTROM_BASE = 0x00001000ULL;
 static constexpr uint64_t BOOTROM_SIZE = 0x00010000ULL;
 static constexpr uint64_t SYSCON_BASE  = 0x00100000ULL;

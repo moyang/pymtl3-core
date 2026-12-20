@@ -284,7 +284,7 @@ class LinuxSoCSystem(Component):
 
   Accepts any registered CPU core by name (`core="fsm"`, etc.) or an
   explicit PyMTL3 `Component` class via `core_cls` conforming to
-  `rv64gc_linux.cores.interface`.
+  `pymtl3_core.cores.interface`.
   """
 
   def construct(

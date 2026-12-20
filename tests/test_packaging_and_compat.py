@@ -2,10 +2,10 @@
 ==========================================================================
 test_packaging_and_compat.py
 ==========================================================================
-Tests verifying the Phase 0 `pymtl3_core` package layout, no-RTL-suffix
-canonical exports, `rv64gc_linux` compatibility shim, entry-point plugin
-discovery, packaged C++ SoC data, `cmdline_opts` integration, and a
-self-contained `rust_compiled` smoke test across all three cores.
+Tests verifying the `pymtl3_core` package layout, no-RTL-suffix canonical
+exports across cores/units/structures, entry-point plugin discovery,
+packaged C++ SoC data, `cmdline_opts` integration, and a self-contained
+`rust_compiled` smoke test across all three cores.
 
 Author : Yanghui Ou
   Date : Dec 19, 2026
@@ -27,11 +27,6 @@ import pymtl3_core.soc as pkg_soc
 import pymtl3_core.structures as pkg_structures
 import pymtl3_core.test_utils as pkg_test_utils
 import pymtl3_core.units as pkg_units
-import rv64gc_linux
-import rv64gc_linux.cores as legacy_cores
-import rv64gc_linux.rtl.defs as legacy_defs
-import rv64gc_linux.sim as legacy_sim
-import rv64gc_linux.soc as legacy_soc
 
 #-------------------------------------------------------------------------
 # Helper: Self-contained RV64I loop binary (no external linker needed)
@@ -122,18 +117,25 @@ def test_canonical_package_exports():
   assert hasattr( pkg_test_utils, "__all__" )
 
 #-------------------------------------------------------------------------
-# test_rv64gc_linux_compat_shim
+# test_units_and_structures_exports
 #-------------------------------------------------------------------------
 
-def test_rv64gc_linux_compat_shim():
-  assert rv64gc_linux.__version__            == pymtl3_core.__version__
-  assert legacy_cores.FsmRV64GCCoreRTL       is pkg_cores.FsmProc
-  assert legacy_cores.InOrderRV64GCCoreRTL   is pkg_cores.InOrderProc
-  assert legacy_cores.OooRV64GCCoreRTL       is pkg_cores.OooProc
-  assert legacy_cores.list_cores()           == pkg_cores.list_cores()
-  assert legacy_defs.MISA_RV64GC_SU          == pkg_isa.MISA_RV64GC_SU
-  assert legacy_soc.LinuxSoCSystem           is pkg_soc.LinuxSoCSystem
-  assert legacy_sim.run_simulation           is pkg_sim.run_simulation
+def test_units_and_structures_exports():
+  for name in (
+    "IntAluMulDiv", "Fpu", "RvcDecomp", "Sv39Tlb", "ImmGen", "InstDecode",
+    "AmoAlu", "LoadAlign", "StoreAlign", "AddrAlignCheck", "IntRegFile",
+    "FpRegFile", "Sv39PermCheck", "Sv39Ptw", "CsrFile",
+  ):
+    assert hasattr( pkg_units, name ), f"missing unit: {name}"
+
+  for name in (
+    "BranchPred", "L1ICache", "FetchQueue", "RenameTable",
+    "ReorderBuffer", "StoreQueue", "IssueQueue",
+  ):
+    assert hasattr( pkg_structures, name ), f"missing structure: {name}"
+
+  assert hasattr( pkg_soc, "LinuxSoCSystem" )
+  assert hasattr( pkg_sim, "run_simulation" )
 
 #-------------------------------------------------------------------------
 # test_packaged_cpp_soc_asset

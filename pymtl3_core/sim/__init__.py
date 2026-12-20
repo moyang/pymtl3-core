@@ -1,6 +1,6 @@
 """
 ========================================================================
-rv64gc_linux/sim/__init__.py
+pymtl3_core/sim/__init__.py
 ========================================================================
 Multi-backend simulation and translation runners for PyMTL3 native
 (`DefaultPassGroup`), C++17 (`sim_cpp` & standalone binary), and Rust

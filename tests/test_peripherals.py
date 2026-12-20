@@ -10,7 +10,7 @@ Author : Moyang Wang (moyangwang@gmail.com)
 
 import struct
 
-from rv64gc_linux.soc import (
+from pymtl3_core.soc import (
     BOOTROM_BASE,
     CLINT_BASE,
     DTB_ADDR,
@@ -26,10 +26,10 @@ from rv64gc_linux.soc import (
     build_virt_dtb,
     compile_fdt,
 )
-from rv64gc_linux.soc.clint import Clint
-from rv64gc_linux.soc.dtb import FDT_END, FDT_MAGIC, FDT_VERSION
-from rv64gc_linux.soc.plic import Plic
-from rv64gc_linux.soc.uart import Uart16550
+from pymtl3_core.soc.clint import Clint
+from pymtl3_core.soc.dtb import FDT_END, FDT_MAGIC, FDT_VERSION
+from pymtl3_core.soc.plic import Plic
+from pymtl3_core.soc.uart import Uart16550
 
 
 def test_clint_timer_and_msip():

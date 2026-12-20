@@ -27,7 +27,7 @@ import sys
 
 import pytest
 
-from rv64gc_linux.sim import run_simulation
+from pymtl3_core.sim import run_simulation
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 IMG_DIR = os.path.join(REPO_ROOT, "images")
@@ -57,7 +57,7 @@ def _run_opensbi_step_subprocess(backend: str, max_cycles: int, core_name: str) 
 
   code = f"""
 import json
-from rv64gc_linux.sim import run_simulation
+from pymtl3_core.sim import run_simulation
 res = run_simulation(
     backend={backend!r},
     core={core_name!r},

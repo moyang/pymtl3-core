@@ -22,7 +22,7 @@ in-order RV64GC core (`in-order`, `InOrderRV64GCCoreRTL`), verifying:
 Author : Moyang Wang (moyangwang@gmail.com)
 """
 
-from rv64gc_linux.sim import run_simulation
+from pymtl3_core.sim import run_simulation
 
 from conftest import compile_rv64_asm_to_bin
 

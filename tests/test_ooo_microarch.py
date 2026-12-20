@@ -24,10 +24,10 @@ Author : Moyang Wang (moyangwang@gmail.com)
 
 from pymtl3.passes.sim_rust import RustCompiledPassGroup
 
-from rv64gc_linux.cores import OooRV64GCCoreRTL, validate_core_interface
-from rv64gc_linux.sim import run_simulation
-from rv64gc_linux.soc import LinuxSoCSystem
-from rv64gc_linux.soc.memory_map import DRAM_BASE
+from pymtl3_core.cores import OooRV64GCCoreRTL, validate_core_interface
+from pymtl3_core.sim import run_simulation
+from pymtl3_core.soc import LinuxSoCSystem
+from pymtl3_core.soc.memory_map import DRAM_BASE
 
 from conftest import compile_rv64_asm_to_bin
 

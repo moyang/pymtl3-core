@@ -29,7 +29,7 @@ import os
 import subprocess
 import sys
 
-from rv64gc_linux.sim import run_simulation
+from pymtl3_core.sim import run_simulation
 
 from conftest import compile_rv64_asm_to_bin, compile_rv64_c_and_asm_to_bin
 
@@ -1220,7 +1220,7 @@ def test_zero_python_fallback_compilation(core_name):
   env_cpp.pop("PYMTL_BITS", None)
   code_cpp = (
       "from pymtl3.passes.sim_cpp import CppCompiledPassGroup; "
-      "from rv64gc_linux.cores import create_core; "
+      "from pymtl3_core.cores import create_core; "
       f"dut = create_core({core_name!r}); dut.elaborate(); "
       "dut.apply(CppCompiledPassGroup()); "
       "st = dut._sim.cpp_stats; "
@@ -1234,7 +1234,7 @@ def test_zero_python_fallback_compilation(core_name):
   env_rust.pop("PYMTL_BITS", None)
   code_rust = (
       "from pymtl3.passes.sim_rust import RustCompiledPassGroup; "
-      "from rv64gc_linux.cores import create_core; "
+      "from pymtl3_core.cores import create_core; "
       f"dut = create_core({core_name!r}); dut.elaborate(); "
       "dut.apply(RustCompiledPassGroup()); "
       "st = dut._sim.rust_stats; "

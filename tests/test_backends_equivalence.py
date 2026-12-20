@@ -34,7 +34,7 @@ import sys
 
 import pytest
 
-from rv64gc_linux.sim import run_simulation
+from pymtl3_core.sim import run_simulation
 
 from conftest import compile_rv64_c_and_asm_to_bin
 
@@ -381,7 +381,7 @@ def _run_backend_subprocess(backend: str, bin_path: str, core_name: str) -> dict
 
   code = f"""
 import json
-from rv64gc_linux.sim import run_simulation
+from pymtl3_core.sim import run_simulation
 res = run_simulation(
     backend={backend!r},
     core={core_name!r},
@@ -464,7 +464,7 @@ def test_stop_on_text_and_stdin_after_parity(tmp_path, core_name):
       env["PYMTL_BITS"] = "1"
     code = f"""
 import json
-from rv64gc_linux.sim import run_simulation
+from pymtl3_core.sim import run_simulation
 res = run_simulation(
     backend={backend!r},
     core={core_name!r},

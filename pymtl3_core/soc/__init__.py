@@ -1,6 +1,6 @@
 """
 ========================================================================
-rv64gc_linux/soc/__init__.py
+pymtl3_core/soc/__init__.py
 ========================================================================
 QEMU `virt`-compatible System-on-Chip peripherals, FDT/DTB compiler,
 and cycle-level PyMTL3 SoC wrapper.

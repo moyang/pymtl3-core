@@ -42,7 +42,7 @@ pymtl3-core-bench        = "pymtl3_core.cli.run_benchmarks:main"
 version = { attr = "pymtl3_core.__version__" }
 
 [tool.setuptools.packages.find]
-include = ["pymtl3_core*", "rv64gc_linux*"]
+include = ["pymtl3_core*"]
 
 [tool.setuptools.package-data]
 "pymtl3_core.sim" = ["cpp_soc/*.cc", "cpp_soc/*.hh", "cpp_soc/*.h"]

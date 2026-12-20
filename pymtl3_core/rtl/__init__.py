@@ -1,11 +1,11 @@
 """
 ========================================================================
-rv64gc_linux/rtl/__init__.py
+pymtl3_core/rtl/__init__.py
 ========================================================================
 Shared, reusable pure PyMTL3 RTL functional subunits and ISA definitions
 used across RV64GC CPU core implementations.
 
-CPU core implementations themselves live under `rv64gc_linux.cores`
+CPU core implementations themselves live under `pymtl3_core.cores`
 (`FsmRV64GCCoreRTL` and `RV64GCLinuxCoreRTL` remain lazily re-exported
 here via PEP 562 `__getattr__` for backward compatibility without
 creating circular imports).
