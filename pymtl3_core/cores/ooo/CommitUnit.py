@@ -142,6 +142,7 @@ class CommitUnit( Component ):
     s.rob_we_x          = [ InPort ( Bits1  ) for _ in range( rob_size ) ]
     s.rob_we_f          = [ InPort ( Bits1  ) for _ in range( rob_size ) ]
     s.rob_val           = [ InPort ( Bits64 ) for _ in range( rob_size ) ]
+    s.rob_fflags        = [ InPort ( Bits5  ) for _ in range( rob_size ) ]
     s.rob_is_ctrl       = [ InPort ( Bits1  ) for _ in range( rob_size ) ]
     s.rob_is_br         = [ InPort ( Bits1  ) for _ in range( rob_size ) ]
     s.rob_br_type       = [ InPort ( Bits2  ) for _ in range( rob_size ) ]
@@ -227,8 +228,6 @@ class CommitUnit( Component ):
     s.csr.mtip          //= s.mtip
     s.csr.msip          //= s.msip
     s.csr.mngr2proc_msg //= s.mngr2proc_msg
-    s.csr.fflags_we     //= b1( 0 )
-    s.csr.fflags_in     //= b5( 0 )
 
     s.priv_out          //= s.csr.priv_out
     s.mstatus_out       //= s.csr.mstatus_out
@@ -377,6 +376,7 @@ class CommitUnit( Component ):
       next_apc    = s.arch_pc
       apc_we      = b1( 0 )
       fs_dirty    = b1( 0 )
+      fflags_acc  = b5( 0 )
       wfi_set     = b1( 0 )
       mret_en     = b1( 0 )
       sret_en     = b1( 0 )
@@ -453,6 +453,7 @@ class CommitUnit( Component ):
               s.frf.waddr[ c ] @= rd_c
               s.frf.wdata[ c ] @= s.rob_val[ ci ]
               fs_dirty          = b1( 1 )
+            fflags_acc = fflags_acc | s.rob_fflags[ ci ]
             if s.rob_is_ctrl[ ci ] == b1( 1 ):
               s.bpu_upd_en[ c ]      @= b1( 1 )
               s.bpu_upd_pc[ c ]      @= s.rob_pc[ ci ]
@@ -703,6 +704,8 @@ class CommitUnit( Component ):
       s.csr.wsrc          @= csr_wsrc
       s.csr.wdata         @= csr_wdata
       s.csr.fs_set_dirty  @= fs_dirty
+      s.csr.fflags_we     @= b1( 1 ) if fflags_acc != b5( 0 ) else b1( 0 )
+      s.csr.fflags_in     @= fflags_acc
       s.csr.mret_en       @= mret_en
       s.csr.sret_en       @= sret_en
       s.csr.retire_cnt    @= retire_cnt

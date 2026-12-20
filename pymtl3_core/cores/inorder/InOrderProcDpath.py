@@ -354,6 +354,7 @@ class InOrderProcDpath( Component ):
     s.id_ex_fpu_dbl     = Wire( Bits1  )
     s.id_ex_fpu_rm      = Wire( Bits3  )
     s.ex_fpu_res_r      = Wire( Bits64 )
+    s.ex_fpu_fflags_r   = Wire( Bits5  )
 
     # EX / MEM
     s.ex_mem_pc         = Wire( Bits64 )
@@ -364,6 +365,7 @@ class InOrderProcDpath( Component ):
     s.ex_mem_we_x       = Wire( Bits1  )
     s.ex_mem_we_f       = Wire( Bits1  )
     s.ex_mem_val        = Wire( Bits64 )
+    s.ex_mem_fflags     = Wire( Bits5  )
     s.ex_mem_wdata      = Wire( Bits64 )
     s.ex_mem_is_load    = Wire( Bits1  )
     s.ex_mem_is_store   = Wire( Bits1  )
@@ -395,6 +397,7 @@ class InOrderProcDpath( Component ):
     s.mem_wb_we_x       = Wire( Bits1  )
     s.mem_wb_we_f       = Wire( Bits1  )
     s.mem_wb_val        = Wire( Bits64 )
+    s.mem_wb_fflags     = Wire( Bits5  )
     s.mem_wb_wait_dmem  = Wire( Bits1  )
     s.mem_wb_is_store   = Wire( Bits1  )
     s.mem_wb_is_sc      = Wire( Bits1  )
@@ -418,6 +421,7 @@ class InOrderProcDpath( Component ):
     s.mem_cur_len       = Wire( Bits3  )
     s.mem_cur_wdata     = Wire( Bits64 )
     s.wb_final_val      = Wire( Bits64 )
+    s.ex_fflags_w       = Wire( Bits5  )
     s.id_inst_len       = Wire( Bits64 )
     s.id_rs1_val        = Wire( Bits64 )
     s.id_rs2_val        = Wire( Bits64 )
@@ -570,8 +574,7 @@ class InOrderProcDpath( Component ):
     s.csr.wop           //= s.rvc.inst_out[ 12:14 ]
     s.csr.wsrc          //= s.id_csr_src
     s.csr.fs_set_dirty  //= s.csr_fs_dirty
-    s.csr.fflags_we     //= 0
-    s.csr.fflags_in     //= 0
+    s.csr.fflags_in     //= s.mem_wb_fflags
     s.csr.mret_en       //= s.csr_mret_en
     s.csr.sret_en       //= s.csr_sret_en
     s.csr.trap_en       //= s.csr_trap_en
@@ -883,8 +886,10 @@ class InOrderProcDpath( Component ):
 
     @update
     def up_ex_result():
-      ex_link = s.id_ex_pc + s.id_ex_inst_len
-      fpu_val = s.ex_fpu_res_r if s.ex_fpu_use_reg else s.fpu.out
+      ex_link    = s.id_ex_pc + s.id_ex_inst_len
+      fpu_val    = s.ex_fpu_res_r    if s.ex_fpu_use_reg else s.fpu.out
+      fpu_fflags = s.ex_fpu_fflags_r if s.ex_fpu_use_reg else s.fpu.fflags
+      s.ex_fflags_w @= fpu_fflags if s.id_ex_is_fpu == b1( 1 ) else b5( 0 )
       if s.id_ex_is_jal | s.id_ex_is_jalr:
         s.ex_val_w @= ex_link
       elif s.id_ex_is_fpu == b1( 1 ):
@@ -982,6 +987,7 @@ class InOrderProcDpath( Component ):
       elif s.trap_tval_sel == b3( TVAL_ID_PC  ): tv = s.if_id_pc
       else:                                      tv = b64( 0 )
       s.csr.trap_tval  @= tv
+      s.csr.fflags_we  @= s.commit_wb_en & ( s.mem_wb_fflags != b5( 0 ) )
       s.csr.retire_cnt @= (
         b4( 1 ) if ( s.commit_wb_en | s.commit_id_en ) else b4( 0 )
       )
@@ -1082,6 +1088,7 @@ class InOrderProcDpath( Component ):
         s.id_ex_fpu_dbl     <<= b1( 0 )
         s.id_ex_fpu_rm      <<= b3( 0 )
         s.ex_fpu_res_r      <<= b64( 0 )
+        s.ex_fpu_fflags_r   <<= b5( 0 )
         s.ex_mem_pc         <<= b64( 0 )
         s.ex_mem_next_pc    <<= b64( 0 )
         s.ex_mem_raw        <<= b32( 0 )
@@ -1090,6 +1097,7 @@ class InOrderProcDpath( Component ):
         s.ex_mem_we_x       <<= b1( 0 )
         s.ex_mem_we_f       <<= b1( 0 )
         s.ex_mem_val        <<= b64( 0 )
+        s.ex_mem_fflags     <<= b5( 0 )
         s.ex_mem_wdata      <<= b64( 0 )
         s.ex_mem_is_load    <<= b1( 0 )
         s.ex_mem_is_store   <<= b1( 0 )
@@ -1117,6 +1125,7 @@ class InOrderProcDpath( Component ):
         s.mem_wb_we_x       <<= b1( 0 )
         s.mem_wb_we_f       <<= b1( 0 )
         s.mem_wb_val        <<= b64( 0 )
+        s.mem_wb_fflags     <<= b5( 0 )
         s.mem_wb_wait_dmem  <<= b1( 0 )
         s.mem_wb_is_store   <<= b1( 0 )
         s.mem_wb_is_sc      <<= b1( 0 )
@@ -1195,6 +1204,7 @@ class InOrderProcDpath( Component ):
           s.mem_wb_is_fp_mem <<= s.ex_mem_is_fp_mem
           s.mem_wb_mem_size  <<= s.ex_mem_mem_size
           s.mem_wb_mem_uns   <<= s.ex_mem_mem_uns
+          s.mem_wb_fflags    <<= b5( 0 )
 
           if s.mem_wb_src == b3( 1 ):
             # DTLB PTW fault
@@ -1298,12 +1308,14 @@ class InOrderProcDpath( Component ):
               s.mem_wb_exc       <<= b1( 0 )
             else:
               s.mem_wb_val       <<= s.ex_mem_val
+              s.mem_wb_fflags    <<= s.ex_mem_fflags
               s.mem_wb_wait_dmem <<= b1( 0 )
               s.mem_wb_exc       <<= b1( 0 )
 
         # EX -> EX/MEM pipeline register & FPU result capture
         if s.ex_fpu_cap_en == b1( 1 ):
-          s.ex_fpu_res_r <<= s.fpu.out
+          s.ex_fpu_res_r    <<= s.fpu.out
+          s.ex_fpu_fflags_r <<= s.fpu.fflags
 
         if s.ex_mem_load_en == b1( 1 ):
           amo_mis   = ( s.id_ex_is_lr | s.id_ex_is_sc | s.id_ex_is_amo ) & \
@@ -1319,6 +1331,7 @@ class InOrderProcDpath( Component ):
           s.ex_mem_we_x      <<= s.id_ex_we_x
           s.ex_mem_we_f      <<= s.id_ex_we_f
           s.ex_mem_val       <<= s.ex_val_w
+          s.ex_mem_fflags    <<= s.ex_fflags_w
           s.ex_mem_wdata     <<= s.ex_rs2_fwd
           s.ex_mem_is_load   <<= s.id_ex_is_load
           s.ex_mem_is_store  <<= s.id_ex_is_store

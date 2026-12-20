@@ -165,6 +165,7 @@ class FsmProc( Component ):
     s.dpath.csr_mret_en     //= s.ctrl.csr_mret_en
     s.dpath.csr_sret_en     //= s.ctrl.csr_sret_en
     s.dpath.csr_fs_dirty    //= s.ctrl.csr_fs_dirty
+    s.dpath.csr_fflags_en   //= s.ctrl.csr_fflags_en
     s.dpath.csr_trap_en     //= s.ctrl.csr_trap_en
     s.dpath.csr_trap_is_irq //= s.ctrl.csr_trap_is_irq
     s.dpath.csr_trap_cause  //= s.ctrl.csr_trap_cause

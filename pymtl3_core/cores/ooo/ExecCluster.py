@@ -100,6 +100,7 @@ class ExecCluster( Component ):
     s.fpu_cdb_v        = OutPort( Bits1   )
     s.fpu_cdb_rob      = OutPort( RobTagT )
     s.fpu_cdb_val      = OutPort( Bits64  )
+    s.fpu_cdb_fflags   = OutPort( Bits5   )
 
     #---------------------------------------------------------------------
     # Submodules & Iterative FPU Tracking State
@@ -278,6 +279,7 @@ class ExecCluster( Component ):
       s.fpu_cdb_v        @= fc_v
       s.fpu_cdb_rob      @= fc_rob
       s.fpu_cdb_val      @= s.fpu.out
+      s.fpu_cdb_fflags   @= s.fpu.fflags
       s.fpu_resp_val_out @= s.fpu.resp_val
 
     #---------------------------------------------------------------------

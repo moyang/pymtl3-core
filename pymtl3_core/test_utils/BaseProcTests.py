@@ -159,8 +159,12 @@ class BaseProcTests:
   # RV64FD Floating-Point
   #-----------------------------------------------------------------------
 
-  def test_fp( s, cmdline_opts ):
-    s.run_sim( inst_fp.gen_fp_arith_and_div_test, cmdline_opts )
+  @pytest.mark.parametrize( "name,gen_test", [
+    asm_test( inst_fp.gen_fp_arith_and_div_test ),
+    asm_test( inst_fp.gen_fp_fflags_test        ),
+  ] )
+  def test_fp( s, name, gen_test, cmdline_opts ):
+    s.run_sim( gen_test, cmdline_opts )
 
   #-----------------------------------------------------------------------
   # RV64C Compressed Instructions

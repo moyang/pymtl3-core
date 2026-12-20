@@ -81,6 +81,7 @@ class ReorderBuffer( Component ):
     s.fpu_wb_v          = InPort( Bits1   )
     s.fpu_wb_rob        = InPort( RobTagT )
     s.fpu_wb_val        = InPort( Bits64  )
+    s.fpu_wb_fflags     = InPort( Bits5   )
 
     # LSU Store-AGU completion, misaligned deferral, DTLB fault, PTW fault
     s.st_agu_v          = InPort( Bits1   )
@@ -135,6 +136,7 @@ class ReorderBuffer( Component ):
     s.we_x              = [ OutPort( Bits1  ) for _ in range( rob_size ) ]
     s.we_f              = [ OutPort( Bits1  ) for _ in range( rob_size ) ]
     s.val               = [ OutPort( Bits64 ) for _ in range( rob_size ) ]
+    s.fflags            = [ OutPort( Bits5  ) for _ in range( rob_size ) ]
     s.is_store          = [ OutPort( Bits1  ) for _ in range( rob_size ) ]
     s.is_ctrl           = [ OutPort( Bits1  ) for _ in range( rob_size ) ]
     s.is_br             = [ OutPort( Bits1  ) for _ in range( rob_size ) ]
@@ -182,6 +184,7 @@ class ReorderBuffer( Component ):
     s.r_we_x      = [ Wire( Bits1  ) for _ in range( rob_size ) ]
     s.r_we_f      = [ Wire( Bits1  ) for _ in range( rob_size ) ]
     s.r_val       = [ Wire( Bits64 ) for _ in range( rob_size ) ]
+    s.r_fflags    = [ Wire( Bits5  ) for _ in range( rob_size ) ]
     s.r_is_store  = [ Wire( Bits1  ) for _ in range( rob_size ) ]
     s.r_is_ctrl   = [ Wire( Bits1  ) for _ in range( rob_size ) ]
     s.r_is_br     = [ Wire( Bits1  ) for _ in range( rob_size ) ]
@@ -219,6 +222,7 @@ class ReorderBuffer( Component ):
         s.we_x[ i ]      @= s.r_we_x[ i ]
         s.we_f[ i ]      @= s.r_we_f[ i ]
         s.val[ i ]       @= s.r_val[ i ]
+        s.fflags[ i ]    @= s.r_fflags[ i ]
         s.is_store[ i ]  @= s.r_is_store[ i ]
         s.is_ctrl[ i ]   @= s.r_is_ctrl[ i ]
         s.is_br[ i ]     @= s.r_is_br[ i ]
@@ -367,6 +371,7 @@ class ReorderBuffer( Component ):
             s.r_we_x[ i ]      <<= b1( 0 )
             s.r_we_f[ i ]      <<= b1( 0 )
             s.r_val[ i ]       <<= b64( 0 )
+            s.r_fflags[ i ]    <<= b5( 0 )
             s.r_is_store[ i ]  <<= b1( 0 )
             s.r_is_ctrl[ i ]   <<= b1( 0 )
             s.r_is_br[ i ]     <<= b1( 0 )
@@ -432,8 +437,9 @@ class ReorderBuffer( Component ):
           r_fp    = s.fpu_wb_rob
           keep_fp = ( ~s.squash_en ) | ( ( r_fp - s.r_head ) <= br_age )
           if keep_fp == b1( 1 ):
-            s.r_val[ r_fp ]  <<= s.fpu_wb_val
-            s.r_done[ r_fp ] <<= b1( 1 )
+            s.r_val[ r_fp ]    <<= s.fpu_wb_val
+            s.r_fflags[ r_fp ] <<= s.fpu_wb_fflags
+            s.r_done[ r_fp ]   <<= b1( 1 )
 
         if s.st_agu_v == b1( 1 ):
           r_s    = s.st_agu_rob
@@ -491,6 +497,7 @@ class ReorderBuffer( Component ):
               s.r_we_x[ r_new ]      <<= s.disp_we_x[ k ]
               s.r_we_f[ r_new ]      <<= s.disp_we_f[ k ]
               s.r_val[ r_new ]       <<= b64( 0 )
+              s.r_fflags[ r_new ]    <<= b5( 0 )
               s.r_is_store[ r_new ]  <<= s.disp_is_store[ k ]
               s.r_is_ctrl[ r_new ]   <<= s.disp_is_ctrl[ k ]
               s.r_is_br[ r_new ]     <<= s.disp_is_br[ k ]

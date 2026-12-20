@@ -48,6 +48,7 @@ def _clear_inputs( dut, width ):
   dut.fpu_wb_v          @= b1( 0 )
   dut.fpu_wb_rob        @= b5( 0 )
   dut.fpu_wb_val        @= b64( 0 )
+  dut.fpu_wb_fflags     @= b5( 0 )
   dut.st_agu_v          @= b1( 0 )
   dut.st_agu_rob        @= b5( 0 )
   dut.mem_mis_v         @= b1( 0 )

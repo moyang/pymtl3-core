@@ -222,6 +222,7 @@ class FsmProcCtrl( Component ):
     s.csr_mret_en     = OutPort( Bits1 )
     s.csr_sret_en     = OutPort( Bits1 )
     s.csr_fs_dirty    = OutPort( Bits1 )
+    s.csr_fflags_en   = OutPort( Bits1 )
     s.csr_trap_en     = OutPort( Bits1 )
     s.csr_trap_is_irq = OutPort( Bits1 )
     s.csr_trap_cause  = OutPort( Bits6 )
@@ -381,6 +382,7 @@ class FsmProcCtrl( Component ):
       csr_mret_en     = b1( 0 )
       csr_sret_en     = b1( 0 )
       csr_fs_dirty    = b1( 0 )
+      csr_fflags_en   = b1( 0 )
       do_trap         = b1( 0 )
       trap_is_irq     = b1( 0 )
       trap_cause      = b6( 0 )
@@ -569,10 +571,11 @@ class FsmProcCtrl( Component ):
               frf_wen      = b1( 1 )
               frf_wsel     = b1( FRF_FPU )
               csr_fs_dirty = b1( 1 )
-            pc_en     = b1( 1 )
-            pc_sel    = b3( PC_NEXT )
-            commit_en = b1( 1 )
-            next_st   = b5( ST_FETCH_CHECK )
+            csr_fflags_en = b1( 1 )
+            pc_en         = b1( 1 )
+            pc_sel        = b3( PC_NEXT )
+            commit_en     = b1( 1 )
+            next_st       = b5( ST_FETCH_CHECK )
           else:
             fpu_latch_en = b1( 1 )
             next_st      = b5( ST_FPU_WAIT )
@@ -831,10 +834,11 @@ class FsmProcCtrl( Component ):
             frf_wen      = b1( 1 )
             frf_wsel     = b1( FRF_FPU )
             csr_fs_dirty = b1( 1 )
-          pc_en     = b1( 1 )
-          pc_sel    = b3( PC_FPU_NEXT )
-          commit_en = b1( 1 )
-          next_st   = b5( ST_FETCH_CHECK )
+          csr_fflags_en = b1( 1 )
+          pc_en         = b1( 1 )
+          pc_sel        = b3( PC_FPU_NEXT )
+          commit_en     = b1( 1 )
+          next_st       = b5( ST_FETCH_CHECK )
 
       # ST_WFI: Wait For Interrupt
 
@@ -869,6 +873,7 @@ class FsmProcCtrl( Component ):
       s.csr_mret_en     @= csr_mret_en
       s.csr_sret_en     @= csr_sret_en
       s.csr_fs_dirty    @= csr_fs_dirty
+      s.csr_fflags_en   @= csr_fflags_en
       s.csr_trap_en     @= do_trap
       s.csr_trap_is_irq @= trap_is_irq
       s.csr_trap_cause  @= trap_cause

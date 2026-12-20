@@ -146,6 +146,7 @@ class FsmProcDpath( Component ):
     s.csr_mret_en     = InPort( Bits1 )
     s.csr_sret_en     = InPort( Bits1 )
     s.csr_fs_dirty    = InPort( Bits1 )
+    s.csr_fflags_en   = InPort( Bits1 )
     s.csr_trap_en     = InPort( Bits1 )
     s.csr_trap_is_irq = InPort( Bits1 )
     s.csr_trap_cause  = InPort( Bits6 )
@@ -389,8 +390,7 @@ class FsmProcDpath( Component ):
     s.csr.wop           //= s.rvc.inst_out[ 12:14 ]
     s.csr.wsrc          //= s.csr_src_w
     s.csr.fs_set_dirty  //= s.csr_fs_dirty
-    s.csr.fflags_we     //= 0
-    s.csr.fflags_in     //= 0
+    s.csr.fflags_in     //= s.fpu.fflags
     s.csr.mret_en       //= s.csr_mret_en
     s.csr.sret_en       //= s.csr_sret_en
     s.csr.trap_en       //= s.csr_trap_en
@@ -717,7 +717,8 @@ class FsmProcDpath( Component ):
       else:                                        tv = b64( 0 )
       s.csr.trap_tval @= tv
 
-      # Retired instruction count (0 or 1 per cycle)
+      # Accrued FP exception flags & retired instruction count
+      s.csr.fflags_we  @= s.csr_fflags_en & ( s.fpu.fflags != b5( 0 ) )
       s.csr.retire_cnt @= b4( 1 ) if s.commit_en else b4( 0 )
 
     #---------------------------------------------------------------------

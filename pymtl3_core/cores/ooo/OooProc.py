@@ -272,6 +272,7 @@ class OooProc( Component ):
     s.rob.fpu_wb_v          //= s.exec_u.fpu_cdb_v
     s.rob.fpu_wb_rob        //= s.exec_u.fpu_cdb_rob
     s.rob.fpu_wb_val        //= s.exec_u.fpu_cdb_val
+    s.rob.fpu_wb_fflags     //= s.exec_u.fpu_cdb_fflags
 
     s.rob.st_agu_v          //= s.lsu.st_agu_fire
     s.rob.st_agu_rob        //= s.iq.sel_mem_rob
@@ -523,6 +524,7 @@ class OooProc( Component ):
       s.commit.rob_we_x[ i ]     //= s.rob.we_x[ i ]
       s.commit.rob_we_f[ i ]     //= s.rob.we_f[ i ]
       s.commit.rob_val[ i ]      //= s.rob.val[ i ]
+      s.commit.rob_fflags[ i ]   //= s.rob.fflags[ i ]
       s.commit.rob_is_ctrl[ i ]  //= s.rob.is_ctrl[ i ]
       s.commit.rob_is_br[ i ]    //= s.rob.is_br[ i ]
       s.commit.rob_br_type[ i ]  //= s.rob.br_type[ i ]

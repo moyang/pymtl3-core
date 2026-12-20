@@ -200,28 +200,18 @@ throughput numbers.
 
 ## 6. Known Architectural Limitations and Design Scope
 
-1. **Floating-Point Accrued Exception Flags (`fcsr.fflags`)**: `Fpu`
-   implements IEEE-754 binary32 (NaN-boxed) and binary64 arithmetic, all five
-   rounding modes—Round to Nearest, ties to Even (`RNE`), Round towards Zero
-   (`RTZ`), Round Down towards $-\infty$ (`RDN`), Round Up towards $+\infty$
-   (`RUP`), and Round to Nearest, ties to Max Magnitude (`RMM`)—comparisons,
-   conversions, sign injection, classify, and iterative restoring `FDIV`/`FSQRT`.
-   The `fcsr`/`frm`/`fflags` CSRs are readable and writable by software, while
-   hardware accumulation of IEEE-754 accrued exception flags—Invalid Operation
-   (`NV`), Divide by Zero (`DZ`), Overflow (`OF`), Underflow (`UF`), and
-   Inexact (`NX`)—is left for future work.
-2. **Cross-Page Misaligned Store Atomicity**: Misaligned loads buffer bytes
+1. **Cross-Page Misaligned Store Atomicity**: Misaligned loads buffer bytes
    internally before writing the destination register, leaving registers
    untouched on a second-page fault. Misaligned stores commit byte-by-byte
    through `dmem`; if a page-crossing misaligned store faults on the second
    page, bytes written to the first page are not rolled back.
-3. **Physical Memory Protection (PMP) Enforcement**: The 16 PMP address CSRs
+2. **Physical Memory Protection (PMP) Enforcement**: The 16 PMP address CSRs
    (`pmpaddr0`–`pmpaddr15`) and configuration CSRs (`pmpcfg0`, `pmpcfg2`)
    implement architectural storage for OpenSBI probing and domain setup,
    without hardware PMP access-permission enforcement on memory transactions.
-4. **Conservative `SFENCE.VMA` Granularity**: `Sv39Tlb` invalidates all TLB
+3. **Conservative `SFENCE.VMA` Granularity**: `Sv39Tlb` invalidates all TLB
    entries in 1 cycle on every `SFENCE.VMA` regardless of optional `rs1` or
    `rs2` operands (explicitly permitted by the RISC-V Privileged Specification).
-5. **Single Hardware Thread (Hart)**: The current SoC instantiates a single
+4. **Single Hardware Thread (Hart)**: The current SoC instantiates a single
    RV64GC hart (`mhartid = 0`). Multi-core Symmetric Multiprocessing (SMP)
    coherence and Inter-Processor Interrupts (IPIs) are left for future work.
