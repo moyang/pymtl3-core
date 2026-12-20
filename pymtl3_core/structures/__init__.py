@@ -12,9 +12,11 @@ Author : Yanghui Ou
 from .BranchPred import BranchPred
 from .FetchQueue import FetchQueue
 from .L1ICache import L1ICache
+from .RenameTable import RenameTable
 
 __all__ = [
   "BranchPred",
   "FetchQueue",
   "L1ICache",
+  "RenameTable",
 ]
