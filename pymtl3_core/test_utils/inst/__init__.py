@@ -2,15 +2,17 @@
 ==========================================================================
 __init__.py
 ==========================================================================
-Modular Batten-style RV64GC instruction assembly test suites.
+Modular Batten-style RV64GC instruction and micro-kernel assembly test
+suites driven by `mngr2proc` and `proc2mngr`.
 
 Author : Yanghui Ou
-  Date : Dec 19, 2026
+  Date : Dec 20, 2026
 """
 
 from . import (
   inst_alu,
   inst_amo,
+  inst_apps,
   inst_branch,
   inst_csr,
   inst_fp,
@@ -23,6 +25,7 @@ from . import (
 __all__ = [
   "inst_alu",
   "inst_amo",
+  "inst_apps",
   "inst_branch",
   "inst_csr",
   "inst_fp",
