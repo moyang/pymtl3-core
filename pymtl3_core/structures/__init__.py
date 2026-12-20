@@ -13,10 +13,12 @@ from .BranchPred import BranchPred
 from .FetchQueue import FetchQueue
 from .L1ICache import L1ICache
 from .RenameTable import RenameTable
+from .ReorderBuffer import ReorderBuffer
 
 __all__ = [
   "BranchPred",
   "FetchQueue",
   "L1ICache",
   "RenameTable",
+  "ReorderBuffer",
 ]
