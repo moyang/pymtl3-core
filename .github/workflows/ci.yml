@@ -1,0 +1,151 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+    inputs:
+      run_full_linux_boot:
+        description: "Run full OpenSBI + Linux 7.3 + BusyBox userspace poweroff boot (~3-5 min/core)"
+        type: boolean
+        default: false
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  units-and-structures:
+    name: Units, Structures, ISA & Packaging
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Checkout pymtl3-core
+        uses: actions/checkout@v4
+
+      - name: Setup PyMTL3 and pymtl3-core
+        uses: ./.github/actions/setup-pymtl3
+
+      - name: Run unit, structure, ISA, peripheral, registry & packaging tests
+        run: |
+          pytest -v \
+            pymtl3_core/units/ \
+            pymtl3_core/structures/ \
+            pymtl3_core/isa/ \
+            tests/test_core_registry.py \
+            tests/test_packaging_and_compat.py \
+            tests/test_peripherals.py \
+            tests/test_batten_proc_suite.py
+
+  cores-and-toolchain:
+    name: Core & External RV64GC Toolchain (${{ matrix.core }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - core: fsm
+            core_dir: fsm
+            extra_tests: ""
+          - core: in-order
+            core_dir: inorder
+            extra_tests: tests/test_inorder_microarch.py
+          - core: ooo
+            core_dir: ooo
+            extra_tests: tests/test_ooo_microarch.py
+    steps:
+      - name: Checkout pymtl3-core
+        uses: actions/checkout@v4
+
+      - name: Install external RV64GC LLVM toolchain (clang, lld, llvm-objcopy)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang lld llvm
+
+      - name: Setup PyMTL3 and pymtl3-core
+        uses: ./.github/actions/setup-pymtl3
+
+      - name: Verify RV64GC cross-compilation toolchain is active
+        run: |
+          python - <<'EOF'
+          import sys
+          sys.path.insert(0, "tests")
+          import conftest as tc
+
+          clang = tc.find_rv64_clang()
+          lld = tc.find_lld()
+          objcopy = tc.find_llvm_objcopy()
+          print("clang:", clang, "lld:", lld, "objcopy:", objcopy)
+          assert clang and lld and objcopy, "Missing RV64GC LLVM toolchain!"
+
+          blob = tc.compile_rv64_c_and_asm_to_bin(
+              ".section .text.init\n.global _start\n_start: call main\n1: j 1b\n",
+              "#include <stdint.h>\nuint64_t main(void) { return 42; }\n",
+          )
+          assert len(blob) > 0
+          print("RV64GC freestanding C+ASM compile OK:", len(blob), "bytes")
+          EOF
+
+      - name: Run co-located BaseProcTests, Privileged/Sv39 MMU, 6-Backend & Microarch Suites
+        run: |
+          pytest -v --core ${{ matrix.core }} \
+            pymtl3_core/cores/${{ matrix.core_dir }}/test/ \
+            tests/test_privileged_and_mmu.py \
+            tests/test_backends_equivalence.py \
+            ${{ matrix.extra_tests }}
+
+  linux-boot:
+    name: OpenSBI & Linux 7.3 Sv39 Boot (${{ matrix.core }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        core: [ fsm, in-order, ooo ]
+    steps:
+      - name: Checkout pymtl3-core
+        uses: actions/checkout@v4
+
+      - name: Setup PyMTL3 and pymtl3-core
+        uses: ./.github/actions/setup-pymtl3
+
+      - name: Cache upstream OpenSBI + Linux + BusyBox images
+        uses: actions/cache@v4
+        with:
+          path: images
+          key: linux-images-${{ hashFiles('pymtl3_core/cli/fetch_linux_images.py') }}
+
+      - name: Fetch upstream OpenSBI v1.9 + Linux 7.3.9 + BusyBox 1.38.0
+        run: |
+          python scripts/fetch_linux_images.py
+          ls -lh images/
+
+      - name: Run OpenSBI multi-backend parity and Linux Sv39 boot tests
+        env:
+          RUN_FULL_LINUX_BOOT: ${{ github.event_name == 'workflow_dispatch' && inputs.run_full_linux_boot == true && '1' || '0' }}
+        run: |
+          pytest -v --core ${{ matrix.core }} tests/test_linux_boot.py
+
+  verilog-and-lint:
+    name: SystemVerilog Translation, Verilator Lint & Zero SCCs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout pymtl3-core
+        uses: actions/checkout@v4
+
+      - name: Install Verilator
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends verilator
+          verilator --version
+
+      - name: Setup PyMTL3 and pymtl3-core
+        uses: ./.github/actions/setup-pymtl3
+
+      - name: Run SystemVerilog translation, Verilator lint & zero-SCC tests
+        run: |
+          pytest -v tests/test_verilog_translation.py
