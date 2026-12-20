@@ -17,40 +17,41 @@ userspace and clean Supervisor Binary Interface (SBI) poweroff.
 ## Project Highlights
 
 - **Three Complete 100% Pure PyMTL3 RTL Linux-Booting RV64GC Cores**:
-  - **[`fsm`](rv64gc_linux/cores/fsm/README.md)** (`FsmRV64GCCoreRTL`):
-    Baseline 16-state multi-cycle FSM reference core (`14` native RTL blocks,
-    `0` Python fallback, **8.59 Mcycles/s** in standalone C++17).
-  - **[`in-order`](rv64gc_linux/cores/inorder/README.md)** (`InOrderRV64GCCoreRTL`):
-    5-stage pipelined scalar in-order core (Instruction Fetch (`IF`),
-    Instruction Decode (`ID`), Execute (`EX`), Memory (`MEM`), Writeback (`WB`))
-    with full integer/floating-point bypassing, 512 B store-snooped Level-1
-    Instruction Cache (L1 I-Cache), and a Branch Prediction Unit (BPU) with a
-    64-entry Branch Target Buffer (BTB), 2-bit GShare Branch History Table
-    (BHT), and 8-entry Return Address Stack (RAS) (architecturally inspired by
-    UC Berkeley's Rocket core; `15` native RTL blocks, `0` Python fallback,
-    **2.53×** fewer Linux boot cycles, **fastest wall-clock Linux boot at
-    2m 32s / 4.05 Million Instructions Per Second (MIPS)**).
-  - **[`ooo`](rv64gc_linux/cores/ooo/README.md)** (`OooRV64GCCoreRTL`):
+  - **[`fsm`](pymtl3_core/cores/fsm/README.md)** (`FsmProc`):
+    Baseline 16-state multi-cycle FSM reference core decomposed into Batten-style
+    `FsmProcCtrl` / `FsmProcDpath` (`0` Python fallback, `0` SCCs, **8.59 Mcycles/s**
+    in standalone C++17).
+  - **[`in-order`](pymtl3_core/cores/inorder/README.md)** (`InOrderProc`):
+    5-stage pipelined scalar in-order core (`IF`, `ID`, `EX`, `MEM`, `WB`)
+    decomposed into `InOrderProcCtrl` / `InOrderProcDpath` with full integer/FP
+    bypassing, `L1ICache(64,1)` (512 B store-snooped), and `BranchPred(1,1)`
+    (64-entry BTB, 2-bit GShare BHT, 8-entry RAS) (inspired by UC Berkeley's
+    Rocket; `0` Python fallback, `0` SCCs, **2.53×** fewer Linux boot cycles,
+    **fastest wall-clock Linux boot at 2m 32s / 4.05 MIPS**).
+  - **[`ooo`](pymtl3_core/cores/ooo/README.md)** (`OooProc`):
     **Configurable `W`-wide (`1 <= width <= 8`, default `width = 5`)**
-    superscalar out-of-order core with a 1 KiB multi-line L1 I-Cache (up to
-    32 B/cycle), 5-wide decode/rename/retire, 32-entry Integer/Floating-Point
-    Register Alias Tables (RAT/FRAT), 32-entry circular Reorder Buffer (ROB),
-    16-entry age-ordered Issue Queue (IQ), 5 parallel `AluMulDivRTL` Arithmetic
-    Logic Unit (ALU) pipes, out-of-order Load/Store Unit (LSU) with an 8-entry
-    Store Queue (SQ), 1-cycle Store-to-Load Forwarding (STLF), non-speculative
-    Memory-Mapped Input/Output (MMIO) guard, and eager branch misprediction
-    recovery (architecturally inspired by UC Berkeley's Berkeley Out-of-Order
-    Machine (BOOM); `22` native RTL blocks, `0` Python fallback, up to **4.23
-    Instructions Per Cycle (IPC)**, **4.01×** fewer Linux boot cycles).
-- **Truly Pluggable Core Architecture (`rv64gc_linux/cores/` + `rv64gc_linux/rtl/`)**:
-  Every core implements the validated 17-port contract in
-  [interface.py](rv64gc_linux/cores/interface.py) and registers via a single
-  `CoreSpec` in [registry.py](rv64gc_linux/cores/registry.py). Plugging in a
-  new core automatically grants access to the shared functional subunits
-  (`AluMulDivRTL`, `RvcDecompressorRTL`, `FpuRTL`, `Sv39TlbRTL`), the QEMU
-  `virt`-compatible SoC, all **six simulation backends**, `boot_linux.py`,
-  `run_benchmarks.py`, and the parametrized verification suite—with zero
-  modifications to existing cores.
+    superscalar out-of-order core composed of `FetchFrontend`, `DecodeRenameUnit`,
+    `ReorderBuffer`, `IssueQueue`, `ExecCluster`, `OooLsuUnit`, and `CommitUnit`
+    with `L1ICache(128,4)` (1 KiB, up to 32 B/cycle), `BranchPred(W,W)`,
+    `FetchQueue(W)`, `RenameTable(W,32)`, 32-entry circular `ReorderBuffer`,
+    16-entry age-ordered `IssueQueue`, `W` parallel `IntAluMulDiv` pipes,
+    `StoreQueue(W,8,32)` with 1-cycle Store-to-Load Forwarding (STLF),
+    non-speculative MMIO guard, and eager branch misprediction recovery
+    (inspired by UC Berkeley's BOOM; `0` Python fallback, `0` SCCs, up to
+    **4.23 IPC**, **4.01×** fewer Linux boot cycles).
+- **Modular Batten-Style CPU IP Library (`pymtl3_core/`)**:
+  Every core implements the validated acyclic `val`/`rdy` 20-port contract in
+  [interface.py](pymtl3_core/cores/interface.py) (including Cornell ECE 4750
+  `mngr2proc`/`proc2mngr`/`stats_en` testing streams) and registers via a single
+  `CoreSpec` in [registry.py](pymtl3_core/cores/registry.py) (or external
+  `pymtl3_core.cores` `entry_points`). Cores structurally share 15 verified units
+  in `pymtl3_core/units/` (`IntAluMulDiv`, `RvcDecomp`, `InstDecode`, `ImmGen`,
+  `Fpu`, `AmoAlu`, `LoadAlign`/`StoreAlign`/`AddrAlignCheck`, `IntRegFile`/
+  `FpRegFile`, `Sv39Tlb`, `Sv39PermCheck`, `Sv39Ptw`, `CsrFile`) and 7 reusable
+  microarchitectural structures in `pymtl3_core/structures/` (`BranchPred`,
+  `L1ICache`, `FetchQueue`, `RenameTable`, `ReorderBuffer`, `StoreQueue`,
+  `IssueQueue`) — all 32 modules translate cleanly via `VerilogTranslationPass`
+  and pass `verilator --lint-only`.
 - **Full RV64GC + RISC-V Privileged v1.12 + Hardware Sv39 Memory Management
   Unit (MMU)**:
   All three cores execute the genuine Instruction Set Architecture (ISA) in
@@ -77,11 +78,11 @@ userspace and clean Supervisor Binary Interface (SBI) poweroff.
 Each core has dedicated documentation detailing its internal microarchitecture,
 configuration parameters, dedicated verification tests, and performance profile:
 
-| Core Name | RTL Class | Microarchitecture | RTL Blocks (Fallback) | Suite IPC | Linux 7.3 Boot Cycles | Dedicated Docs |
+| Core Name | RTL Class | Microarchitecture | Fallback / SCCs | Suite IPC | Linux 7.3 Boot Cycles | Dedicated Docs |
 |---|---|---|---:|---:|---:|---|
-| **`fsm`** *(default)* | `FsmRV64GCCoreRTL` | 16-state non-pipelined multi-cycle FSM | `14` (`0`) | `0.315` | `1,871,702,139` (`1.00×`) | [cores/fsm/README.md](rv64gc_linux/cores/fsm/README.md) |
-| **`in-order`** | `InOrderRV64GCCoreRTL` | 5-stage pipelined scalar + bypass + BPU + L1 I-Cache | `15` (`0`) | `0.784` | `739,579,105` (**2.53×**) | [cores/inorder/README.md](rv64gc_linux/cores/inorder/README.md) |
-| **`ooo`** | `OooRV64GCCoreRTL` | Configurable `W`-wide superscalar OOO (`width=5`) | `22` (`0`) | **1.589** | **`466,295,812` (4.01×)** | [cores/ooo/README.md](rv64gc_linux/cores/ooo/README.md) |
+| **`fsm`** *(default)* | `FsmProc` | 16-state multi-cycle FSM (`FsmProcCtrl` / `FsmProcDpath`) | `0` / `0` | `0.315` | `1,871,702,139` (`1.00×`) | [cores/fsm/README.md](pymtl3_core/cores/fsm/README.md) |
+| **`in-order`** | `InOrderProc` | 5-stage scalar (`InOrderProcCtrl` / `InOrderProcDpath`) + BPU + L1 I-Cache | `0` / `0` | `0.784` | `739,579,105` (**2.53×**) | [cores/inorder/README.md](pymtl3_core/cores/inorder/README.md) |
+| **`ooo`** | `OooProc` | Configurable `W`-wide superscalar OOO (`width=5`, modular 7-unit pipeline) | `0` / `0` | **1.589** | **`466,295,812` (4.01×)** | [cores/ooo/README.md](pymtl3_core/cores/ooo/README.md) |
 
 ---
 
@@ -128,18 +129,15 @@ three cores. Full Linux boot runs unmodified **OpenSBI v1.9 + Alpine Linux
 
 ## Quick Start
 
-### 1. Environment Setup
+### 1. Environment Setup & Installation
 
-Clone this repository alongside a PyMTL3 checkout with the `sim_cpp` and
-`sim_rust` passes (`pymtl/pymtl3` branch `yo-experimental-sim` / Pull Request
-(PR) #298+):
+Install `pymtl3-core` into a Python environment containing PyMTL3 (with `sim_cpp`
+and `sim_rust` passes from `pymtl/pymtl3` branch `yo-experimental-sim`):
 
 ```bash
 git clone https://github.com/pymtl/pymtl3-core.git
 cd pymtl3-core
-
-export PYMTL3_DIR=/path/to/pymtl3
-export PYTHONPATH="$PYMTL3_DIR:$(pwd)"
+pip install -e .
 ```
 
 ### 2. Fetch Upstream Linux Boot Images (Not Committed to Git)
@@ -186,24 +184,26 @@ python scripts/run_benchmarks.py --json-out build/benchmark_results.json
 ## Plugging In a New Core (3-Step Summary)
 
 Because the SoC, six simulation backends, Linux boot runner, benchmark harness,
-and verification suite depend exclusively on the port contract in
-`rv64gc_linux/cores/interface.py`, plugging in a new RV64GC core requires **no
-changes to existing cores or shared infrastructure**:
+and verification suite depend exclusively on the acyclic `val`/`rdy` 20-port
+contract in `pymtl3_core/cores/interface.py`, plugging in a new RV64GC core
+requires **no changes to existing cores or shared infrastructure**:
 
 1. **Implement your PyMTL3 RTL `Component`** in
-   `rv64gc_linux/cores/<name>/core.py` (reusing shared subunits in
-   `rv64gc_linux/rtl/`), accepting `default_reset_pc=0x00001000` and exposing
-   the 17 standard ports validated by `validate_core_interface()` (`imem`,
-   `dmem`, `core_id`, `reset_pc`, `mtime`, `meip`, `seip`, `mtip`, `msip`,
+   `pymtl3_core/cores/<name>/` (reusing shared units in `pymtl3_core/units/`
+   and structures in `pymtl3_core/structures/`), accepting
+   `default_reset_pc=0x00001000` and exposing the 20 standard ports validated by
+   `validate_core_interface()` (`imem`, `dmem`, `mngr2proc`, `proc2mngr`,
+   `core_id`, `reset_pc`, `mtime`, `meip`, `seip`, `mtip`, `msip`,
    `commit_inst`, `commit_pc`, `commit_inst_bits`, `pc_out`, `priv_out`,
-   `minstret_out`, `mcycle_out`, `halted`).
-2. **Register it** with one `register_core(CoreSpec(...))` call in
-   `rv64gc_linux/cores/registry.py`.
+   `minstret_out`, `mcycle_out`, `stats_en`, `halted`).
+2. **Register it** via `register_core(CoreSpec(...))` in
+   `pymtl3_core/cores/registry.py` — or expose it from an external pip package
+   via the `pymtl3_core.cores` entry-point group in `pyproject.toml`.
 3. **Verify, boot Linux, and benchmark immediately**:
    ```bash
    pytest -v --core <name>
-   python scripts/boot_linux.py --core <name> --backend cpp_standalone --dram-mb 128
-   python scripts/run_benchmarks.py --cores fsm in-order ooo <name>
+   pymtl3-core-boot --core <name> --backend cpp_standalone --dram-mb 128
+   pymtl3-core-bench --cores fsm in-order ooo <name>
    ```
 
 See the complete step-by-step walkthrough (with port boilerplate and zero-fallback

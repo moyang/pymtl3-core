@@ -37,44 +37,45 @@ SoC peripherals, six simulation backends, Linux boot infrastructure, benchmark
 harness, and verification suite**, the codebase enforces a clean architectural
 boundary between three layers:
 
-1. **Shared Reusable RTL Subunits (`rv64gc_linux/rtl/`)**:
-   - `defs.py` — Single source of truth for opcodes, ALU/FPU operation codes,
-     CSRs, trap causes, privilege levels, and Sv39 PTE bitfields.
-   - `AluMulDivRTL` (`alu_mul_div.py`) — Single-cycle RV64I + RV64M unit using
-     strictly `<= 64`-bit arithmetic (32×32 partial-product decomposition for
-     `MULH*`).
-   - `RvcDecompressorRTL` (`rvc_decompressor.py`) — Combinational 16-bit to
-     32-bit RV64C decompressor with strict reserved/illegal detection.
-   - `FpuRTL` (`fpu.py`) — IEEE-754 binary32/binary64 Floating-Point Unit (FPU)
-     with all five rounding modes and iterative restoring `FDIV`/`FSQRT`.
-   - `Sv39TlbRTL` (`tlb.py`) — 64-entry direct-mapped 4 KiB TLB + 4-entry
-     fully-associative 2 MiB / 1 GiB superpage TLB with 1-cycle `SFENCE.VMA`
-     flush.
-2. **Standard Core Interface Contract & Registry (`rv64gc_linux/cores/`)**:
+1. **Shared Reusable Units & Structures (`pymtl3_core/units/`, `pymtl3_core/structures/`)**:
+   - `pymtl3_core/rtl/defs.py` (re-exported via `pymtl3_core.isa`) — Single source
+     of truth for opcodes, ALU/FPU operation codes, CSRs, trap causes, privilege
+     levels, and Sv39 PTE bitfields.
+   - `pymtl3_core/units/` — 15 verified units: `IntAluMulDiv`, `RvcDecomp`,
+     `InstDecode`, `ImmGen`, `Fpu` (`units/fpu/`), `AmoAlu`, `LoadAlign`,
+     `StoreAlign`, `AddrAlignCheck`, `IntRegFile`, `FpRegFile`, `Sv39Tlb`,
+     `Sv39PermCheck`, `Sv39Ptw`, and `CsrFile`.
+   - `pymtl3_core/structures/` — 7 parameterized microarchitectural structures:
+     `BranchPred`, `L1ICache`, `FetchQueue`, `RenameTable`, `ReorderBuffer`,
+     `StoreQueue`, and `IssueQueue`.
+2. **Standard Core Interface Contract & Registry (`pymtl3_core/cores/`)**:
    - `interface.py` defines and validates (`validate_core_interface()`) the
-     exact top-level port contract required of every core.
+     acyclic `val`/`rdy` 20-port top-level contract required of every core
+     (including Batten-style `mngr2proc`, `proc2mngr`, and `stats_en`).
    - `registry.py` maps short core names (`fsm`, `in-order`, `ooo`, or any
-     user-registered core) via `CoreSpec` to their PyMTL3 `Component` class.
-3. **Core-Agnostic SoC, Simulation, and Verification (`rv64gc_linux/soc/`,
-   `rv64gc_linux/sim/`, `tests/`, `scripts/`)**:
-   - `LinuxSoCSystem`, `cpp_exporter.py`, `runner.py`, `soc_main.cc`,
-     `boot_linux.py`, `run_benchmarks.py`, and `pytest --core <name>` all
+     user/entry-point registered core) via `CoreSpec` to their PyMTL3 `Component`.
+3. **Core-Agnostic SoC, Simulation, and Verification (`pymtl3_core/soc/`,
+   `pymtl3_core/sim/`, `pymtl3_core/test_utils/`, `tests/`, `scripts/`)**:
+   - `LinuxSoCSystem`, `ProcTestHarness`, `BaseProcTests`, `cpp_exporter.py`,
+     `runner.py`, `soc_main.cc`, CLI entry points, and `pytest --core <name>` all
      operate purely against the validated core contract.
 
-### 2.1 Standard Core Interface Contract (`rv64gc_linux/cores/interface.py`)
+### 2.1 Standard Core Interface Contract (`pymtl3_core/cores/interface.py`)
 
 Every registered Central Processing Unit (CPU) core must accept
-`default_reset_pc=0x00001000` in `construct()` and expose these 17 top-level
+`default_reset_pc=0x00001000` in `construct()` and expose these 20 top-level
 ports:
 
 | Port | Direction | Type | Purpose |
 |---|---|---|---|
-| `imem` | Master | `MemMasterIfcRTL(*mk_mem_msg(8, 64, 64))` | 8-byte aligned physical instruction fetch bus |
-| `dmem` | Master | `MemMasterIfcRTL(*mk_mem_msg(8, 64, 64))` | 1/2/4/8-byte physical data, AMO, and Sv39 PTW bus |
+| `imem` | Master | `MasterIfcRTL(*mk_mem_msg(8, 64, 64))` | Acyclic `val`/`rdy` 8-byte aligned physical instruction fetch bus |
+| `dmem` | Master | `MasterIfcRTL(*mk_mem_msg(8, 64, 64))` | Acyclic `val`/`rdy` 1/2/4/8-byte physical data, AMO, and Sv39 PTW bus |
+| `mngr2proc` | Recv | `RecvIfcRTL(Bits64)` | Batten ECE 4750 manager-to-processor stream (`CSR 0xFC0`) |
+| `proc2mngr` | Send | `SendIfcRTL(Bits64)` | Batten ECE 4750 processor-to-manager stream (`CSR 0x7C0`) |
 | `core_id` | Input | `Bits64` | Hardware thread identifier exposed in `mhartid` (`0xF14`) |
 | `reset_pc` | Input | `Bits64` | Reset entry Program Counter (PC) (default `0x0000_1000` BootROM) |
 | `mtime` | Input | `Bits64` | Live Core-Local Interruptor (CLINT) time counter for `rdtime` (`0xC01`) |
-| `meip`, `seip` | Input | `Bits1` | Machine and Supervisor External Interrupt Pending lines (from the Platform-Level Interrupt Controller, PLIC) |
+| `meip`, `seip` | Input | `Bits1` | Machine and Supervisor External Interrupt Pending lines (from PLIC) |
 | `mtip`, `msip` | Input | `Bits1` | Machine Timer and Software Interrupt Pending lines (from CLINT) |
 | `commit_inst` | Output | `Bits1` | 1-cycle instruction retirement strobe (high whenever >=1 instruction commits) |
 | `commit_pc` | Output | `Bits64` | Virtual PC of the retired instruction (head retired PC on superscalar cores) |
@@ -83,6 +84,7 @@ ports:
 | `priv_out` | Output | `Bits2` | Current privilege mode (`0=U`, `1=S`, `3=M`) |
 | `minstret_out` | Output | `Bits64` | Current architectural `minstret` CSR count |
 | `mcycle_out` | Output | `Bits64` | Current architectural `mcycle` CSR count |
+| `stats_en` | Output | `Bits1` | Batten ECE 4750 performance counter enable (`CSR 0x7C1`) |
 | `halted` | Output | `Bits1` | Reserved halt status indicator (tied low `0`; shutdown uses the SoC test finisher) |
 
 ---
@@ -96,9 +98,9 @@ operations and compiling with **zero Python fallback blocks**
 (`python_blocks == 0`) under both `CppCompiledPassGroup` and
 `RustCompiledPassGroup`:
 
-| Feature | `fsm` (`FsmRV64GCCoreRTL`) | `in-order` (`InOrderRV64GCCoreRTL`) | `ooo` (`OooRV64GCCoreRTL`) |
+| Feature | `fsm` (`FsmProc`) | `in-order` (`InOrderProc`) | `ooo` (`OooProc`) |
 |---|---|---|---|
-| **Detailed Core Docs** | [cores/fsm/README.md](../rv64gc_linux/cores/fsm/README.md) | [cores/inorder/README.md](../rv64gc_linux/cores/inorder/README.md) | [cores/ooo/README.md](../rv64gc_linux/cores/ooo/README.md) |
+| **Detailed Core Docs** | [cores/fsm/README.md](../pymtl3_core/cores/fsm/README.md) | [cores/inorder/README.md](../pymtl3_core/cores/inorder/README.md) | [cores/ooo/README.md](../pymtl3_core/cores/ooo/README.md) |
 | **Microarchitecture** | Non-pipelined 16-state multi-cycle Finite-State Machine (FSM) | 5-stage pipelined scalar in-order (Instruction Fetch (`IF`), Instruction Decode (`ID`), Execute (`EX`), Memory (`MEM`), Writeback (`WB`)) | Configurable `W`-wide superscalar out-of-order (OOO) (`1 <= W <= 8`, default `W = 5`) |
 | **Architectural Inspiration** | Minimal reference RV64GC FSM | Classic 5-stage scalar RISC-V pipelines (inspired by UC Berkeley Rocket) | Superscalar out-of-order RISC-V cores (inspired by UC Berkeley Berkeley Out-of-Order Machine (BOOM)) |
 | **Instruction Fetch / Level-1 Instruction Cache (L1 I-Cache)** | 8-byte fetch buffer (`ibuf`), 1× `RvcDecompressorRTL` | 512 B direct-mapped L1 I-Cache (`64 × 8 B`) + store snoop | 1 KiB multi-line L1 I-Cache (`128 × 8 B`, up to 32 B/cycle) + `W × RvcDecompressorRTL` + store snoop |
@@ -131,7 +133,7 @@ operations and compiling with **zero Python fallback blocks**
   probes and selects Sv39 (mode `8`); reserved `mstatus.MPP == 2` writes coerce
   to User mode (`PRIV_U`); `mcountinhibit` accurately gates `mcycle`/`minstret`.
 
-### 3.2 Sv39 Hardware TLB (`rv64gc_linux/rtl/tlb.py`)
+### 3.2 Sv39 Hardware TLB (`pymtl3_core/units/Sv39Tlb.py`)
 
 `Sv39TlbRTL` combines a **64-entry direct-mapped 4 KiB TLB** (indexed by
 `vpn[5:0]`, valid bits packed in a single `Bits64`) and a **4-entry
@@ -144,7 +146,7 @@ upgrades without an intervening `SFENCE.VMA` execute accurately.
 
 ---
 
-## 4. QEMU `virt`-Compatible SoC (`rv64gc_linux/soc/`)
+## 4. QEMU `virt`-Compatible SoC (`pymtl3_core/soc/`)
 
 Using the standard QEMU `virt` physical memory map lets unmodified upstream
 OpenSBI and Linux kernels boot with standard Devicetree drivers:
@@ -158,7 +160,7 @@ OpenSBI and Linux kernels boot with standard Devicetree drivers:
 | `0x1000_0000`–`0x1000_00FF` | 256 B | NS16550A Universal Asynchronous Receiver-Transmitter (UART) (`ns16550a`, IRQ #10) | OpenSBI `uart8250` & Linux `8250` serial console (with Divisor Latch Access Bit (DLAB) & loopback) |
 | `0x8000_0000`–`0x87FF_FFFF` | 128 MiB (default) | Main System Dynamic Random-Access Memory (DRAM) | OpenSBI (`0x8000_0000`), Linux `Image` (`0x8020_0000`), `initramfs` (`0x8400_0000`) |
 
-`rv64gc_linux/soc/dtb.py` compiles a Devicetree Specification v0.4 compliant
+`pymtl3_core/soc/dtb.py` compiles a Devicetree Specification v0.4 compliant
 FDT v17 binary directly in Python (no external `dtc` required), advertising
 `rv64imafdc` + `zicsr` + `zifencei`, `mmu-type = "riscv,sv39"`,
 `timebase-frequency = 10 MHz`, CLINT, PLIC, NS16550A UART (IRQ 10),
@@ -184,10 +186,10 @@ cycle-for-cycle, bit-for-bit architectural equivalence:
    In-process C++17 runtime and compiled RTL kernels via `pymtl3.passes.sim_cpp`
    (`PYMTL_CPP_BITS=1`, up to `378 kc/s` / `287 kIPS`).
 4. **Standalone Zero-Python C++17 Binary (`cpp_standalone`)**:
-   `rv64gc_linux/sim/cpp_exporter.py` invokes PyMTL3's `sim_cpp` DAG, Kosaraju
+   `pymtl3_core/sim/cpp_exporter.py` invokes PyMTL3's `sim_cpp` DAG, Kosaraju
    SCC scheduler, and Abstract Syntax Tree (AST) to C++17 compiler to emit
    `rv64gc_core_simcpp.hh/.cc` and `rv64gc_core_ports.hh`, then links with
-   `rv64gc_linux/sim/cpp_soc/soc_main.cc` at `-O3` into a zero-Python native
+   `pymtl3_core/sim/cpp_soc/soc_main.cc` at `-O3` into a zero-Python native
    binary sustaining up to **8.59 Mcycles/s** (`fsm`) and **4.05 Million
    Instructions Per Second (MIPS)** (`in-order`).
 

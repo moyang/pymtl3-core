@@ -35,19 +35,17 @@ than `fsm`.
       function call/return prediction
     - Branch resolution in `EX` with a 2-cycle misprediction redirect penalty
       (flushing `IF` and `ID`).
-  - **Instruction Decode (`ID`)**: Combines `RvcDecompressorRTL` (16-bit and
-    32-bit decode, including page-straddling 32-bit fetches), integer/floating-point
-    (FP) register reads, Control and Status Register (CSR) permission checks,
-    and load-use / multi-cycle scoreboard hazard detection.
-  - **Execute (`EX`)**: Houses `AluMulDivRTL`, `FpuRTL` (IEEE-754
-    Floating-Point Unit (FPU) with single-cycle FP moves/conversions/arithmetic
-    plus iterative restoring `FDIV`/`FSQRT` with flush-drain tracking), branch
-    comparison & redirect verification, and effective address generation.
+  - **Instruction Decode (`ID`)**: Combines `RvcDecomp` + `InstDecode` (16-bit and
+    32-bit decode, including page-straddling 32-bit fetches), `IntRegFile`/`FpRegFile`
+    reads, `CsrFile` permission checks, and load-use / multi-cycle scoreboard hazard
+    detection.
+  - **Execute (`EX`)**: Houses `IntAluMulDiv`, `Fpu` (IEEE-754 Floating-Point Unit
+    with single-cycle FP moves/conversions/arithmetic plus iterative restoring
+    `FDIV`/`FSQRT` with flush-drain tracking), branch comparison & redirect
+    verification, and effective address generation.
   - **Memory (`MEM`)**: Split **Instruction and Data Translation Lookaside
-    Buffers** (`itlb` + `dtlb`, two `Sv39TlbRTL` instances) sharing a single
-    3-level hardware Sv39 Page Table Walker (PTW), misaligned byte-splitting
-    Load/Store Unit (LSU), and full RV64A Load-Reserved (`LR`),
-    Store-Conditional (`SC`), and Atomic Memory Operations (`AMO`).
+    Buffers** (`itlb` + `dtlb`, two `Sv39Tlb` instances) sharing `Sv39Ptw`,
+    `Sv39PermCheck`, `LoadAlign`, `AddrAlignCheck`, and `AmoAlu`.
   - **Writeback (`WB`)**: Commits integer and floating-point register writes,
     precise traps, interrupts, and CSR state updates in program order while
     broadcasting store addresses to the L1 I-Cache snoop logic.

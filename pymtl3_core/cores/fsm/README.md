@@ -31,15 +31,16 @@ Privileged Architecture v1.12** with a hardware **Sv39 MMU**.
 - **Zero-Bubble Memory Request Issue**: Combinationally drives `imem.req` on an
   `ibuf` miss and `dmem.req` on a Translation Lookaside Buffer (TLB) hit in the
   same cycle when the bus is ready.
-- **Shared Hardware Subunits (`rv64gc_linux/rtl/`)**:
-  - `AluMulDivRTL` — RV64I base integer operations and RV64M multiply/divide
-  - `RvcDecompressorRTL` — RV64C Quadrants 0/1/2 decompressor with illegal
-    encoding detection
-  - `FpuRTL` — IEEE-754 binary32 (Not-a-Number (`NaN`)-boxed) and binary64
+- **Shared Hardware Units (`pymtl3_core/units/`)**:
+  - `IntAluMulDiv` — RV64I base integer operations and RV64M multiply/divide
+  - `RvcDecomp` — RV64C Quadrants 0/1/2 decompressor with illegal encoding detection
+  - `InstDecode` + `ImmGen` — unified RV64GC decoder and immediate extractor
+  - `Fpu` (`pymtl3_core/units/fpu/`) — IEEE-754 binary32 (NaN-boxed) and binary64
     Floating-Point Unit (FPU) with lazy context tracking (`mstatus.FS` /
     `mstatus.SD`) and iterative restoring `FDIV`/`FSQRT`
-  - `Sv39TlbRTL` — 64-entry direct-mapped 4 KiB TLB + 4-entry fully-associative
-    2 MiB / 1 GiB superpage TLB with 1-cycle `SFENCE.VMA` flush
+  - `Sv39Tlb`, `Sv39PermCheck`, `Sv39Ptw` — 64-entry direct-mapped 4 KiB TLB +
+    4-entry superpage TLB, permission checker, and 3-level Page Table Walker
+  - `CsrFile`, `AmoAlu`, `LoadAlign`/`AddrAlignCheck`, `IntRegFile`/`FpRegFile`
 - **3-Level Hardware Sv39 Page Table Walker (PTW)**: Handles 4 KiB pages,
   2 MiB megapages, 1 GiB gigapages, Address Space Identifiers (ASIDs), Global
   Page Table Entries (`PTE.G`), Supervisor User Memory (`SUM`), Make eXecutable

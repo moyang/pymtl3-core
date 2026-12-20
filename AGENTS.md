@@ -9,19 +9,19 @@ follow these rules.
 
 ## 1. PyMTL3 RTL Coding Style
 
-Follow the Cornell/PyMTL3 RTL style consistently across all hardware modules in
-`rv64gc_linux/rtl/` (shared functional subunits) and `rv64gc_linux/cores/`
-(pluggable CPU core implementations):
+Follow the Cornell/BRG PyMTL3 RTL style consistently across all hardware modules
+in `pymtl3_core/units/` (shared functional units), `pymtl3_core/structures/`
+(reusable microarchitectural structures), and `pymtl3_core/cores/` (pluggable
+CPU core implementations):
 
 1. **Self Parameter Name**: Always use `s` (not `self`) as the first parameter
    of `construct(s, ...)` and `line_trace(s)` inside `Component` subclasses.
-2. **Indentation**: Use **2-space indentation** inside PyMTL3 RTL modules
-   (`rv64gc_linux/rtl/` and `rv64gc_linux/cores/`) to match upstream PyMTL3
-   conventions, and **2-space** or standard PEP 8 consistently within each
-   package (this repository uses 2-space indentation uniformly across
-   `rv64gc_linux/` and `tests/`).
-3. **File Header Banner**: Begin every source file with a clean docstring
-   describing the file name, architectural role, interfaces, and module summary.
+2. **Indentation**: Use **2-space indentation** uniformly across `pymtl3_core/`
+   and `tests/` to match upstream PyMTL3 / Cornell BRG conventions.
+3. **Naming Convention**: Drop the `RTL` suffix on `pymtl3_core` filenames and
+   module/class names (RTL is the default; keep `FL`/`CL` suffixes for
+   functional/cycle-level models and upstream `pymtl3` stdlib names). Co-locate
+   unit tests under a `test/` directory next to each design.
 4. **Explicit Bitwidths Everywhere**:
    - Always declare ports and wires with explicit PyMTL3 types (`Bits1`,
      `Bits2`, `Bits3`, `Bits4`, `Bits5`, `Bits12`, `Bits16`, `Bits32`,
@@ -36,12 +36,12 @@ Follow the Cornell/PyMTL3 RTL style consistently across all hardware modules in
    - Use `//=` exclusively in `construct()` for structural port/wire
      connections.
 6. **Synthesizable, Native-Translatable RTL Subset (Zero Fallback Rule)**:
-   - Every `@update` and `@update_ff` block in `rv64gc_linux/rtl/` and
-     `rv64gc_linux/cores/` MUST compile with **zero Python fallback blocks**
-     (`python_blocks == 0`) under both
+   - Every `@update` and `@update_ff` block in `pymtl3_core/units/`,
+     `pymtl3_core/structures/`, and `pymtl3_core/cores/` MUST compile with
+     **zero Python fallback blocks** (`python_blocks == 0`) under both
      `pymtl3.passes.sim_cpp.CppCompiledPassGroup` and
-     `pymtl3.passes.sim_rust.RustCompiledPassGroup`, as well as simulating
-     cleanly under `pymtl3.DefaultPassGroup`.
+     `pymtl3.passes.sim_rust.RustCompiledPassGroup`, translate cleanly via
+     `VerilogTranslationPass`, and simulate cleanly under `DefaultPassGroup`.
    - Keep all internal RTL arithmetic operands `<= 64` bits (decompose wider
      math such as 64x64 high-half multiplication into 32x32 partial products)
      so C++17, Rust/Cranelift JIT, and SystemVerilog backends all generate
@@ -60,19 +60,25 @@ Follow the Cornell/PyMTL3 RTL style consistently across all hardware modules in
 8. **Single Source of Truth for Constants & Core Interface Contract**:
    - Define all ISA opcodes, ALU/FPU operation codes, CSR addresses, trap
      cause encodings, privilege mode values, and Sv39 PTE bitfields in
-     `rv64gc_linux/rtl/defs.py`.
+     `pymtl3_core/rtl/defs.py` (re-exported via `pymtl3_core.isa`).
    - Define all SoC physical memory map addresses and IRQ numbers in
-     `rv64gc_linux/soc/memory_map.py`.
-   - Place reusable functional subunits (`AluMulDivRTL`, `RvcDecompressorRTL`,
-     `FpuRTL`, `Sv39TlbRTL`) in `rv64gc_linux/rtl/` and each distinct CPU core
-     microarchitecture in its own subpackage `rv64gc_linux/cores/<name>/`.
-   - Every CPU core MUST conform to the top-level port contract validated by
-     `rv64gc_linux/cores/interface.py` (`imem`, `dmem`, `core_id`, `reset_pc`,
-     `mtime`, `meip`, `seip`, `mtip`, `msip`, `commit_inst`, `commit_pc`,
-     `commit_inst_bits`, `pc_out`, `priv_out`, `minstret_out`, `mcycle_out`,
-     `halted`) and be registered in `rv64gc_linux/cores/registry.py` so it
-     automatically shares the SoC, all 6 simulation backends, `boot_linux.py`,
-     and the parametrized verification suite (`pytest --core <name>`).
+     `pymtl3_core/soc/memory_map.py`.
+   - Place reusable functional units (`IntAluMulDiv`, `RvcDecomp`, `InstDecode`,
+     `ImmGen`, `Fpu`, `AmoAlu`, `LoadAlign`/`StoreAlign`/`AddrAlignCheck`,
+     `IntRegFile`/`FpRegFile`, `Sv39Tlb`, `Sv39PermCheck`, `Sv39Ptw`, `CsrFile`)
+     in `pymtl3_core/units/`, microarchitectural structures (`BranchPred`,
+     `L1ICache`, `FetchQueue`, `RenameTable`, `ReorderBuffer`, `StoreQueue`,
+     `IssueQueue`) in `pymtl3_core/structures/`, and each distinct CPU core
+     microarchitecture in `pymtl3_core/cores/<name>/`.
+   - Every CPU core MUST conform to the acyclic `val`/`rdy` 20-port contract
+     validated by `pymtl3_core/cores/interface.py` (`imem`, `dmem`, `mngr2proc`,
+     `proc2mngr`, `core_id`, `reset_pc`, `mtime`, `meip`, `seip`, `mtip`,
+     `msip`, `commit_inst`, `commit_pc`, `commit_inst_bits`, `pc_out`,
+     `priv_out`, `minstret_out`, `mcycle_out`, `stats_en`, `halted`) and be
+     registered in `pymtl3_core/cores/registry.py` (or via `pymtl3_core.cores`
+     `entry_points`) so it automatically shares the SoC, all 6 simulation
+     backends, CLI tools, and the parametrized verification suite
+     (`pytest --core <name>`).
 
 ---
 
@@ -103,10 +109,11 @@ Follow the Cornell/PyMTL3 RTL style consistently across all hardware modules in
 
 ## 3. Testing & Verification Standards
 
-1. **Unit Tests First**: Every RTL subunit (`AluMulDivRTL`,
-   `RvcDecompressorRTL`, `FpuRTL`, `Sv39TlbRTL`) and every SoC peripheral
-   (`CLINT`, `PLIC`, `NS16550A UART`, `DTB`) must have dedicated unit tests
-   covering normal cases and architectural corner cases.
+1. **Unit Tests First**: Every RTL unit in `pymtl3_core/units/`, every
+   structure in `pymtl3_core/structures/`, every core in `pymtl3_core/cores/`
+   (via `BaseProcTests`), and every SoC peripheral (`CLINT`, `PLIC`,
+   `NS16550A UART`, `DTB`) must have dedicated co-located unit tests covering
+   normal cases, architectural corner cases, and zero-fallback compilation.
 2. **Privileged & MMU Verification**: Test M/S/U transitions, CSR privilege
    and read-only enforcement, trap delegation (`medeleg`/`mideleg`), Sv39
    4 KiB / 2 MiB / 1 GiB translations, page faults (fetch/load/store, U/S

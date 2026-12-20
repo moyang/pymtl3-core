@@ -21,7 +21,7 @@ respected as listed below.
 - **Reference RISC-V 64-bit General-Purpose plus Compressed (RV64GC)
   Unprivileged Register-Transfer Level (RTL)**: The
   unprivileged RV64IMAFDC arithmetic, Floating-Point Unit (FPU), and
-  decompressor design patterns in `rv64gc_linux/rtl/` are adapted from Moyang
+  decompressor design patterns in `pymtl3_core/units/` are adapted from Moyang
   Wang's prior RV64GC gem5 co-simulation work in
   `https://github.com/moyang/pymtl3/tree/pymtl3_gem5_simobject_cosim/examples/ex05_gem5_cosim/rv64gc`
   (BSD 3-Clause License), extended here with full RISC-V Privileged v1.12
@@ -84,7 +84,7 @@ respected as listed below.
 
 ## 6. Devicetree Specification
 - **Specification**: Devicetree Specification v0.4 (`https://www.devicetree.org/`)
-- **Usage**: `rv64gc_linux/soc/dtb.py` is a clean-room Python implementation
+- **Usage**: `pymtl3_core/soc/dtb.py` is a clean-room Python implementation
   of the public Flattened Device Tree (FDT v17) binary format.
 
 ## 7. Benchmark Algorithms (Dhrystone & CoreMark)

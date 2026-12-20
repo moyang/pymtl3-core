@@ -86,7 +86,7 @@ def test_store_queue_stlf_override_and_partial_block():
   dut.agu_fill_data  @= b64( 0xAAAA5555 )
   dut.sim_tick()
 
-  # Load at ROB2 (between SQ0 and SQ1) for 8B @ 0x80001000 -> partial block
+  # Load at ROB2 (between SQ0 and SQ1) for 8B @ 0x80001000 -> block
   _clear_inputs( dut, width )
   dut.ld_query_en @= b1( 1 )
   dut.ld_rob      @= b5( 2 )

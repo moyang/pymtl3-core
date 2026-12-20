@@ -135,7 +135,7 @@ def test_rename_table_recovery_and_flush():
 
   assert int( dut.rat_valid[ 6 ] ) == 1
 
-  # Recover across ROB wrap: head=30, cnt=3 -> ROB30(x5), ROB31(x5), ROB0(f3)
+  # Recover across ROB wrap: head=30, cnt=3 -> ROB30(x5), ROB31, ROB0(f3)
   _clear_inputs( dut, width, rob_size )
   dut.recover_en       @= b1( 1 )
   dut.recover_head     @= b5( 30 )

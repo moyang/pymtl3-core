@@ -57,7 +57,7 @@ Verification is organized into five escalating layers:
 
 All automated tests run via `pytest -v` (core-level suites automatically
 parametrize over every registered Central Processing Unit (CPU) core in
-`rv64gc_linux/cores/registry.py`, or target a single core via
+`pymtl3_core/cores/registry.py`, or target a single core via
 `pytest -v --core <name>`). After fetching upstream guest images via `python scripts/fetch_linux_images.py`, **71 active tests pass
 by default** and **3 opt-in full Linux userspace poweroff tests** (one per core)
 enable via `RUN_FULL_LINUX_BOOT=1` (without `./images/`, the 9 Linux boot tests
