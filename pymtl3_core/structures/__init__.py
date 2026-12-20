@@ -14,6 +14,7 @@ from .FetchQueue import FetchQueue
 from .L1ICache import L1ICache
 from .RenameTable import RenameTable
 from .ReorderBuffer import ReorderBuffer
+from .StoreQueue import StoreQueue
 
 __all__ = [
   "BranchPred",
@@ -21,4 +22,5 @@ __all__ = [
   "L1ICache",
   "RenameTable",
   "ReorderBuffer",
+  "StoreQueue",
 ]
