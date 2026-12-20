@@ -567,12 +567,10 @@ class InstDecode( Component ):
             we_f   = ~to_x
 
         elif opcode == b7( OP_MISC_MEM ):
-          if funct3 == b3( 0 ):
-            pass
-          elif funct3 == b3( 1 ):
+          if funct3 == b3( 1 ):
             serial     = b1( 1 )
             is_fence_i = b1( 1 )
-          else:
+          elif funct3 != b3( 0 ):
             ill = b1( 1 )
 
         elif opcode == b7( OP_SYSTEM ):

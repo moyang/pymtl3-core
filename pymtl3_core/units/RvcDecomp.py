@@ -109,7 +109,8 @@ class RvcDecomp( Component ):
         # Quadrant 1 (quad == 2'b01)
 
         elif quad == b2( 1 ):
-          imm6_sext = sext( concat( c[ 12:13 ], c[ 2:7 ] ), 12 )
+          imm6_raw  = concat( c[ 12:13 ], c[ 2:7 ] )
+          imm6_sext = sext( imm6_raw, 12 )
 
           if funct3 == b3( 0 ):
             s.inst_out @= concat(
@@ -136,18 +137,16 @@ class RvcDecomp( Component ):
               s.illegal  @= b1( 1 )
               s.inst_out @= b32( 0 )
             elif rd_full == b5( 2 ):
-              imm10 = sext(
-                concat(
-                  c[ 12:13 ], c[ 3:5 ], c[ 5:6 ], c[ 2:3 ],
-                  c[ 6:7 ], b4( 0 )
-                ),
-                12,
+              imm10_raw = concat(
+                c[ 12:13 ], c[ 3:5 ], c[ 5:6 ], c[ 2:3 ],
+                c[ 6:7 ], b4( 0 )
               )
+              imm10 = sext( imm10_raw, 12 )
               s.inst_out @= concat(
                 imm10, b5( 2 ), b3( 0 ), b5( 2 ), b7( 0x13 )
               )
             else:
-              imm20 = sext( concat( c[ 12:13 ], c[ 2:7 ] ), 20 )
+              imm20 = sext( imm6_raw, 20 )
               s.inst_out @= concat( imm20, rd_full, b7( 0x37 ) )
 
           elif funct3 == b3( 4 ):
@@ -198,39 +197,33 @@ class RvcDecomp( Component ):
                   s.inst_out @= b32( 0 )
 
           elif funct3 == b3( 5 ):
-            jimm = sext(
-              concat(
-                c[ 12:13 ], c[ 8:9 ], c[ 9:11 ], c[ 6:7 ], c[ 7:8 ],
-                c[ 2:3 ], c[ 11:12 ], c[ 3:6 ], b1( 0 )
-              ),
-              21,
+            jimm_raw = concat(
+              c[ 12:13 ], c[ 8:9 ], c[ 9:11 ], c[ 6:7 ], c[ 7:8 ],
+              c[ 2:3 ], c[ 11:12 ], c[ 3:6 ], b1( 0 )
             )
+            jimm = sext( jimm_raw, 21 )
             s.inst_out @= concat(
               jimm[ 20:21 ], jimm[ 1:11 ], jimm[ 11:12 ], jimm[ 12:20 ],
               b5( 0 ), b7( 0x6F )
             )
 
           elif funct3 == b3( 6 ):
-            bimm = sext(
-              concat(
-                c[ 12:13 ], c[ 5:7 ], c[ 2:3 ], c[ 10:12 ],
-                c[ 3:5 ], b1( 0 )
-              ),
-              13,
+            bimm_raw = concat(
+              c[ 12:13 ], c[ 5:7 ], c[ 2:3 ], c[ 10:12 ],
+              c[ 3:5 ], b1( 0 )
             )
+            bimm = sext( bimm_raw, 13 )
             s.inst_out @= concat(
               bimm[ 12:13 ], bimm[ 5:11 ], b5( 0 ), rs1_p, b3( 0 ),
               bimm[ 1:5 ], bimm[ 11:12 ], b7( 0x63 )
             )
 
           else:
-            bimm = sext(
-              concat(
-                c[ 12:13 ], c[ 5:7 ], c[ 2:3 ], c[ 10:12 ],
-                c[ 3:5 ], b1( 0 )
-              ),
-              13,
+            bimm_raw = concat(
+              c[ 12:13 ], c[ 5:7 ], c[ 2:3 ], c[ 10:12 ],
+              c[ 3:5 ], b1( 0 )
             )
+            bimm = sext( bimm_raw, 13 )
             s.inst_out @= concat(
               bimm[ 12:13 ], bimm[ 5:11 ], b5( 0 ), rs1_p, b3( 1 ),
               bimm[ 1:5 ], bimm[ 11:12 ], b7( 0x63 )

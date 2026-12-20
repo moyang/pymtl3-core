@@ -31,6 +31,7 @@ class FetchQueue( Component ):
 
   def construct( s, width: int = 5 ):
     assert 1 <= width <= 8
+    idx_bits = max( 1, ( width - 1 ).bit_length() )
 
     #---------------------------------------------------------------------
     # Interface
@@ -137,7 +138,7 @@ class FetchQueue( Component ):
         else:
           for dst in range( width ):
             if b4( dst ) < rem:
-              src = b4( dst ) + s.consume_cnt
+              src = trunc( b4( dst ) + s.consume_cnt, idx_bits )
               s.q_pc[ dst ]          <<= s.q_pc[ src ]
               s.q_raw[ dst ]         <<= s.q_raw[ src ]
               s.q_pred_taken[ dst ]  <<= s.q_pred_taken[ src ]

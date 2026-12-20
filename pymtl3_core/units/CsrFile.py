@@ -520,7 +520,7 @@ class CsrFile( Component ):
           deleg_bit  = trunc( deleg_mask >> zext( s.trap_cause, 64 ), 1 )
           to_s       = ( s.priv != b2( PRIV_M ) ) & ( deleg_bit == b1( 1 ) )
           c_zext     = zext( s.trap_cause, 64 )
-          cause_val  = ( ( b64( 1 ) << b64( 63 ) ) | c_zext ) \
+          cause_val  = ( b64( 0x8000000000000000 ) | c_zext ) \
                        if s.trap_is_irq == b1( 1 ) else c_zext
 
           if to_s == b1( 1 ):
