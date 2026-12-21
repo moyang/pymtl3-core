@@ -107,9 +107,11 @@ def test_canonical_package_exports():
   assert pymtl3_core.FsmProc     is pkg_cores.FsmProc
   assert pymtl3_core.InOrderProc is pkg_cores.InOrderProc
   assert pymtl3_core.OooProc     is pkg_cores.OooProc
+  assert pymtl3_core.HpOooProc   is pkg_cores.HpOooProc
   assert pkg_cores.rv64.FsmProc     is pymtl3_core.FsmProc
   assert pkg_cores.rv64.InOrderProc is pymtl3_core.InOrderProc
   assert pkg_cores.rv64.OooProc     is pymtl3_core.OooProc
+  assert pkg_cores.rv64.HpOooProc   is pymtl3_core.HpOooProc
 
   assert hasattr( pkg_units, "IntAluMulDiv" )
   assert hasattr( pkg_units, "Fpu" )
@@ -214,6 +216,7 @@ def test_cli_list_cores():
   assert "fsm" in proc.stdout
   assert "in-order" in proc.stdout
   assert "ooo" in proc.stdout
+  assert "hp_ooo" in proc.stdout
 
 #-------------------------------------------------------------------------
 # test_rust_compiled_smoke_all_cores
