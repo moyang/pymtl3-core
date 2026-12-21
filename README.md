@@ -3,14 +3,17 @@
 [![CI](https://github.com/pymtl/pymtl3-core/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/pymtl/pymtl3-core/actions/workflows/ci.yml)
 
 A **pluggable, 100% pure PyMTL3 Register-Transfer Level (RTL) RISC-V 64-bit
-General-Purpose plus Compressed (RV64GC)** multi-core processor platform where
-**three distinct hardware microarchitectures**—a multi-cycle Finite-State
-Machine (FSM) (`fsm`), a 5-stage pipelined scalar in-order core (`in-order`),
-and a **configurable 5-wide superscalar out-of-order (OOO) core (`ooo`)**—all
-compile with **zero Python fallback blocks**, share a single QEMU
-`virt`-compatible System-on-Chip (SoC) and verification suite, and **boot an
-unmodified upstream Linux 7.3.9 Long-Term Support (LTS) kernel** to BusyBox
-userspace and clean Supervisor Binary Interface (SBI) poweroff.
+General-Purpose, Compressed, and Vector (RV64GC / RV64GCV)** multi-core
+processor platform where **four distinct hardware microarchitectures**—a
+multi-cycle Finite-State Machine (FSM) (`fsm`), a 5-stage pipelined scalar
+in-order core (`in-order`), a **configurable 5-wide superscalar out-of-order
+(OOO) core (`ooo`)**, and a **10-wide super-core out-of-order RV64GCV core with
+a 512-entry Reorder Buffer (ROB), 4-table TAGE/Loop branch predictor, and
+512-bit RISC-V Vector 1.0 (`Zve64d`) engine (`hp_ooo`)**—all compile with
+**zero Python fallback blocks**, share a single QEMU `virt`-compatible
+System-on-Chip (SoC) and verification suite, and **boot an unmodified upstream
+Linux 7.3.9 Long-Term Support (LTS) kernel** to BusyBox userspace and clean
+Supervisor Binary Interface (SBI) poweroff.
 
 ![Pluggable Core and System-on-Chip Architecture](docs/figures/core_soc_architecture.png)
 
@@ -18,18 +21,21 @@ userspace and clean Supervisor Binary Interface (SBI) poweroff.
 
 ## Project Highlights
 
-- **Three Complete 100% Pure PyMTL3 RTL Linux-Booting RV64GC Cores**:
+- **Four Complete 100% Pure PyMTL3 RTL Linux-Booting RV64GC / RV64GCV Cores**:
   - **[`fsm`](pymtl3_core/cores/rv64/fsm/README.md)** (`FsmProc`):
     Baseline 16-state multi-cycle FSM reference core decomposed into Batten-style
-    `FsmProcCtrl` / `FsmProcDpath` (`0` Python fallback, `0` SCCs, **8.59 Mcycles/s**
-    in standalone C++17).
+    `FsmProcCtrl` / `FsmProcDpath` (`0` Python fallback, `0` Strongly Connected
+    Components (SCCs), **8.39 Mcycles/s** during Linux boot / **2.76 Mcycles/s**
+    bare-metal in standalone C++17).
   - **[`in-order`](pymtl3_core/cores/rv64/inorder/README.md)** (`InOrderProc`):
     5-stage pipelined scalar in-order core (`IF`, `ID`, `EX`, `MEM`, `WB`)
     decomposed into `InOrderProcCtrl` / `InOrderProcDpath` with full integer/FP
     bypassing, `L1ICache(64,1)` (512 B store-snooped), and `BranchPred(1,1)`
-    (64-entry BTB, 2-bit GShare BHT, 8-entry RAS) (inspired by UC Berkeley's
+    (64-entry Branch Target Buffer (BTB), 2-bit GShare Branch History Table
+    (BHT), 8-entry Return Address Stack (RAS)) (inspired by UC Berkeley's
     Rocket; `0` Python fallback, `0` SCCs, **2.53×** fewer Linux boot cycles,
-    **fastest wall-clock Linux boot at 2m 32s / 4.05 MIPS**).
+    **fastest wall-clock Linux boot at 2m 32s / 4.86 Mcycles/s** and
+    **2.22 MIPS** bare-metal).
   - **[`ooo`](pymtl3_core/cores/rv64/ooo/README.md)** (`OooProc`):
     **Configurable `W`-wide (`1 <= width <= 8`, default `width = 5`)**
     superscalar out-of-order core composed of `FetchFrontend`, `DecodeRenameUnit`,
@@ -38,10 +44,31 @@ userspace and clean Supervisor Binary Interface (SBI) poweroff.
     `FetchQueue(W)`, `RenameTable(W,32)`, 32-entry circular `ReorderBuffer`,
     16-entry age-ordered `IssueQueue`, `W` parallel `IntAluMulDiv` pipes,
     `StoreQueue(W,8,32)` with 1-cycle Store-to-Load Forwarding (STLF),
-    non-speculative MMIO guard, and eager branch misprediction recovery
-    (inspired by UC Berkeley's BOOM; `0` Python fallback, `0` SCCs, up to
-    **4.23 IPC**, **4.01×** fewer Linux boot cycles).
-- **Modular Batten-Style CPU IP Library (`pymtl3_core/`)**:
+    non-speculative Memory-Mapped Input/Output (MMIO) guard, and eager branch
+    misprediction recovery (inspired by UC Berkeley's BOOM; `0` Python fallback,
+    `0` SCCs, up to **4.23 Instructions Per Cycle (IPC)**, **4.01×** fewer Linux
+    boot cycles).
+  - **[`hp_ooo`](pymtl3_core/cores/rv64/hp_ooo/README.md)** (`HpOooProc`):
+    **Flagship 10-wide super-core out-of-order RV64GCV processor** (`4 <= width <= 12`,
+    default `width = 10`) targeting Apple M6 Super Core / ARM Neoverse V4 class sizing
+    with a full **192 KiB 6-way Level-1 Instruction Cache (L1I, `64 B/cycle`),
+    128 KiB 8-way 2-read-port Level-1 Data Cache (L1D), and 1.5 MiB 12-way Private
+    Unified Level-2 (L2) Cache**, 4-table geometric Tagged Geometric History Length
+    (TAGE, `24b` Global History Register (GHR)) + 16-entry Hardware Loop Predictor +
+    128-entry 2-way BTB + 32-entry indirect BTB + 16-entry RAS, **512-entry
+    O(1)-squash ROB**, **16-slot Hardware Branch Checkpoint Register Alias Table
+    (RAT)**, **112-entry distributed scheduler** (`4 × 16` banked integer Issue
+    Queue (`IntIQ`) + `32` `MemIQ` + `16` `FpIQ`, **12-wide peak scalar issue**
+    across `8` Arithmetic Logic Unit (ALU) + `2` Address Generation Unit (AGU) +
+    `2` Floating-Point Unit (FPU) pipes), **32-entry 2-port Store Queue (SQ)** with
+    dual 1-cycle STLF, and a **512-bit RISC-V Vector 1.0 (RVV 1.0, `Zve64d`,
+    `VLEN = 512`, `8 ×` parallel IEEE-754 `Fpu` lanes = `16` FP64 Floating-Point
+    Operations (FLOPs)/cycle)** engine (`262 / 262` native blocks, `0` Python
+    fallback under C++17 & Rust Just-In-Time (JIT), `0` SCCs, **2.595 Dhrystone
+    Million Instructions Per Second per Megahertz (DMIPS/MHz)**, **2.450 IPC**
+    suite overall, up to **5.59 IPC** scalar and **21.81×** RVV 1.0 FP64 General
+    Matrix Multiply (GEMM) speedup).
+- **Modular Batten-Style Central Processing Unit (CPU) Intellectual Property (IP) Library (`pymtl3_core/`)**:
   Every core implements the validated acyclic `val`/`rdy` 20-port contract in
   [interface.py](pymtl3_core/cores/interface.py) (including Cornell ECE 4750
   `mngr2proc`/`proc2mngr`/`stats_en` testing streams) and registers via a single
@@ -52,11 +79,12 @@ userspace and clean Supervisor Binary Interface (SBI) poweroff.
   `FpRegFile`, `Sv39Tlb`, `Sv39PermCheck`, `Sv39Ptw`, `CsrFile`) and 7 reusable
   microarchitectural structures in `pymtl3_core/structures/` (`BranchPred`,
   `L1ICache`, `FetchQueue`, `RenameTable`, `ReorderBuffer`, `StoreQueue`,
-  `IssueQueue`) — all 32 modules translate cleanly via `VerilogTranslationPass`
+  `IssueQueue`) — all 44 standalone-linted modules (including `HpOooProc` and
+  11 standalone-linted submodules) translate cleanly via `VerilogTranslationPass`
   and pass `verilator --lint-only`.
 - **Full RV64GC + RISC-V Privileged v1.12 + Hardware Sv39 Memory Management
   Unit (MMU)**:
-  All three cores execute the genuine Instruction Set Architecture (ISA) in
+  All four cores execute the genuine Instruction Set Architecture (ISA) in
   RTL (`RV64IMAFDC + Zicsr + Zifencei`), Machine (`M`), Supervisor (`S`), and
   User (`U`) modes, trap delegation, IEEE-754 Floating-Point Unit (FPU) with
   commit-stage `fcsr.fflags` accumulation and lazy context tracking
@@ -72,7 +100,9 @@ userspace and clean Supervisor Binary Interface (SBI) poweroff.
   bit-for-bit identical across `python`, `rust_sim`, `cpp_sim`,
   `rust_compiled`, `cpp_compiled`, and `cpp_standalone`.
 
-![Three Pluggable PyMTL3 RV64GC Core Microarchitectures](docs/figures/cores_microarch.png)
+![Baseline Three Pluggable PyMTL3 RV64GC Core Microarchitectures (fsm, in-order, ooo)](docs/figures/cores_microarch.png)
+
+![HpOooProc 10-Wide Super-Core Out-of-Order RV64GCV Microarchitecture](docs/figures/hp_ooo_arch.png)
 
 ---
 
@@ -81,50 +111,50 @@ userspace and clean Supervisor Binary Interface (SBI) poweroff.
 Each core has dedicated documentation detailing its internal microarchitecture,
 configuration parameters, dedicated verification tests, and performance profile:
 
-| Core Name | RTL Class | Microarchitecture | Fallback / SCCs | Suite IPC | Linux 7.3 Boot Cycles | Dedicated Docs |
-|---|---|---|---:|---:|---:|---|
-| **`fsm`** *(default)* | `FsmProc` | 16-state multi-cycle FSM (`FsmProcCtrl` / `FsmProcDpath`) | `0` / `0` | `0.315` | `1,871,702,139` (`1.00×`) | [cores/rv64/fsm/README.md](pymtl3_core/cores/rv64/fsm/README.md) |
-| **`in-order`** | `InOrderProc` | 5-stage scalar (`InOrderProcCtrl` / `InOrderProcDpath`) + BPU + L1 I-Cache | `0` / `0` | `0.784` | `739,579,105` (**2.53×**) | [cores/rv64/inorder/README.md](pymtl3_core/cores/rv64/inorder/README.md) |
-| **`ooo`** | `OooProc` | Configurable `W`-wide superscalar OOO (`width=5`, modular 7-unit pipeline) | `0` / `0` | **1.589** | **`466,295,812` (4.01×)** | [cores/rv64/ooo/README.md](pymtl3_core/cores/rv64/ooo/README.md) |
+| Core Name | RTL Class | ISA | Microarchitecture | Fallback / SCCs | Suite IPC | Dedicated Docs |
+|---|---|---|---|---:|---:|---|
+| **`fsm`** *(default)* | `FsmProc` | RV64GC | 16-state multi-cycle FSM (`FsmProcCtrl` / `FsmProcDpath`) | `0` / `0` | `0.315` | [cores/rv64/fsm/README.md](pymtl3_core/cores/rv64/fsm/README.md) |
+| **`in-order`** | `InOrderProc` | RV64GC | 5-stage scalar (`InOrderProcCtrl` / `InOrderProcDpath`) + Branch Prediction Unit (BPU) + L1 I-Cache | `0` / `0` | `0.784` | [cores/rv64/inorder/README.md](pymtl3_core/cores/rv64/inorder/README.md) |
+| **`ooo`** | `OooProc` | RV64GC | Configurable `W`-wide superscalar OOO (`width=5`, 32-ROB, 16-IQ) | `0` / `0` | `1.590` | [cores/rv64/ooo/README.md](pymtl3_core/cores/rv64/ooo/README.md) |
+| **`hp_ooo`** | `HpOooProc` | **RV64GCV** | **10-wide super-core OOO (`192 KiB` L1I / `128 KiB` L1D / `1.5 MiB` L2, `512`-ROB, `112`-IQ, TAGE/Loop/iBTB, `512b` RVV 1.0)** | `0` / `0` | **2.450** | [cores/rv64/hp_ooo/README.md](pymtl3_core/cores/rv64/hp_ooo/README.md) |
 
 ---
 
 ## Benchmark & Linux Boot Highlights
 
-![RV64GC Core Performance and Multi-Backend Simulation Throughput](docs/figures/benchmarks_comparison.png)
+![Four-Core RV64GC IPC Scaling and 512-Bit RVV 1.0 Supercore Speedup](docs/figures/hp_ooo_benchmarks.png)
 
-### Simulated Core Performance & Full Upstream Linux 7.3 Boot
+### Simulated Core Performance (Standard RV64GC Suite & 512-Bit RVV 1.0 Highlights)
 
 All bare-metal workloads compile with `clang -march=rv64gc -mabi=lp64d -O2` and
 assert bit-exact 64-bit Cyclic Redundancy Check (CRC) agreement across all
-three cores. Full Linux boot runs unmodified **OpenSBI v1.9 + Alpine Linux
-7.3.9 LTS + BusyBox 1.38.0** through `/init` userspace commands to clean
-`poweroff -f` (`exit_code = 0`):
+four cores (plus bit-exact scalar vs. 512-bit RVV 1.0 CRC agreement on
+`hp_ooo`):
 
-| Workload | `fsm` | `in-order` | `ooo` (`width=5`) | `ooo` vs. `fsm` |
-|---|---:|---:|---:|---:|
-| **Dhrystone** (200 iters; Dhrystone Million Instructions Per Second per Megahertz, DMIPS/MHz) | `0.290` IPC (`0.404` DMIPS/MHz) | `0.652` IPC (`0.910` DMIPS/MHz) | **1.192 IPC (`1.662` DMIPS/MHz)** | **4.12×** |
-| **CoreMark-Algorithm** (20 iters) | `0.318` IPC (`28.1` Iter/MHz) | `0.795` IPC (`70.3` Iter/MHz) | **1.467 IPC (`129.7` Iter/MHz)** | **4.62×** |
-| **MatMul** (24×24 int64) | `0.294` IPC | `0.811` IPC | **1.947 IPC** | **6.63×** |
-| **Quicksort** (512 int64) | `0.344` IPC | `0.845` IPC | **1.789 IPC** | **5.21×** |
-| **Double-Precision A·X + Y (DAXPY)** (512×8 f64 Fused Multiply-Add, FMA) | `0.238` IPC | `0.703` IPC | **1.266 IPC** | **5.32×** |
-| **Instruction-Level Parallelism ALU (ILP-ALU)** (5-way parallel) | `0.436` IPC | `1.000` IPC | **4.235 IPC** | **9.71×** |
-| **Bare-Metal Suite Overall** | `0.315` IPC | `0.784` IPC | **1.589 IPC** | **5.05×** |
-| **Full Linux 7.3 Boot (`cpp_standalone`)** | `1.87B` cyc · `223.0 s` (`8.39 Mc/s`) | `740M` cyc · **152.0 s** (`4.86 Mc/s`) | **466M cyc** · `288.7 s` (`1.62 Mc/s`) | **4.01× fewer cycles** |
+| Workload | `fsm` | `in-order` | `ooo` (`width=5`) | **`hp_ooo` (`width=10`)** | `hp_ooo` vs. `fsm` |
+|---|---:|---:|---:|---:|---:|
+| **Dhrystone** (200 iters; DMIPS/MHz) | `0.290` IPC (`0.404` DMIPS/MHz) | `0.652` IPC (`0.910` DMIPS/MHz) | `1.195` IPC (`1.667` DMIPS/MHz) | **1.860 IPC (`2.595` DMIPS/MHz)** | **6.42×** |
+| **CoreMark-Algorithm** (20 iters) | `0.318` IPC (`28.1` Iter/MHz) | `0.795` IPC (`70.3` Iter/MHz) | `1.467` IPC (`129.7` Iter/MHz) | **2.482 IPC (`219.3` Iter/MHz)** | **7.81×** |
+| **MatMul** (24×24 int64) | `0.294` IPC | `0.811` IPC | `1.947` IPC | **3.513 IPC** | **11.96×** |
+| **Quicksort** (512 int64) | `0.344` IPC | `0.845` IPC | `1.789` IPC | **2.384 IPC** | **6.94×** |
+| **DAXPY** (512×8 f64 Fused Multiply-Add (FMA)) | `0.238` IPC | `0.703` IPC | `1.266` IPC | **2.107 IPC** | **8.86×** |
+| **Instruction-Level Parallelism (ILP)-ALU** (5-way parallel) | `0.436` IPC | `1.000` IPC | `4.235` IPC | **5.178 IPC** | **11.88×** |
+| **Bare-Metal RV64GC Suite Overall** | `0.315` IPC | `0.784` IPC | `1.590` IPC | **2.450 IPC** | **7.79×** |
+| **Super-Core 8-Kernel GeoMean (Scalar / +512b RVV 1.0)** | `1.00×` | `2.63×` | `5.44×` | **`8.11×` / `9.13×`** (**`21.81×` FP64 GEMM**) | **9.13×** |
 
 ### Multi-Backend Simulation Throughput (`cycles/s` and Effective Guest thousand Instructions Per Second, `kIPS`)
 
-| Backend | PyMTL3 Pass / Target | `fsm` | `in-order` | `ooo` (`width=5`) |
-|---|---|---|---|---|
-| `python` | `DefaultPassGroup` | `1.78 kc/s` (`0.55 kIPS`) | `1.12 kc/s` (**0.89 kIPS**) | `0.41 kc/s` (`0.79 kIPS`) |
-| `rust_sim` | `RustSimPassGroup` | `5.35 kc/s` (`1.65 kIPS`) | `3.39 kc/s` (**2.69 kIPS**) | `1.29 kc/s` (`2.49 kIPS`) |
-| `cpp_sim` | `CppSimPassGroup` | `8.66 kc/s` (`2.66 kIPS`) | `5.59 kc/s` (**4.45 kIPS**) | `2.06 kc/s` (`3.96 kIPS`) |
-| `rust_compiled` | `RustCompiledPassGroup` | `333.11 kc/s` (`99.84 kIPS`) | `313.26 kc/s` (`232.37 kIPS`) | `196.50 kc/s` (**275.75 kIPS**) |
-| `cpp_compiled` | `CppCompiledPassGroup` | `378.30 kc/s` (`113.38 kIPS`) | `348.17 kc/s` (`258.27 kIPS`) | `204.80 kc/s` (**287.39 kIPS**) |
-| `cpp_standalone` | `sim_cpp` standalone `-O3` | **8,591.12 kc/s** (`2.72 MIPS`) | `5,129.16 kc/s` (**4.05 MIPS**) | `1,289.78 kc/s` (`2.05 MIPS`) |
+| Backend | PyMTL3 Pass / Target | `fsm` | `in-order` | `ooo` (`width=5`) | `hp_ooo` (`width=10`, 1.82 MiB Static Random-Access Memory (SRAM)) |
+|---|---|---|---|---|---|
+| `python` | `DefaultPassGroup` | `0.81 kc/s` (`0.25 kIPS`) | `0.57 kc/s` (**0.45 kIPS**) | `0.21 kc/s` (`0.40 kIPS`) | `0.03 kc/s` (`0.04 kIPS`) |
+| `rust_sim` | `RustSimPassGroup` | `2.77 kc/s` (`0.85 kIPS`) | `1.91 kc/s` (**1.52 kIPS**) | `0.69 kc/s` (`1.33 kIPS`) | `0.19 kc/s` (`0.29 kIPS`) |
+| `cpp_sim` | `CppSimPassGroup` | `4.28 kc/s` (`1.32 kIPS`) | `2.94 kc/s` (**2.34 kIPS**) | `0.99 kc/s` (`1.91 kIPS`) | `0.26 kc/s` (`0.39 kIPS`) |
+| `rust_compiled` | `RustCompiledPassGroup` | `162.49 kc/s` (`48.66 kIPS`) | `151.76 kc/s` (`111.65 kIPS`) | `97.12 kc/s` (**136.27 kIPS**) | `15.94 kc/s` (`31.65 kIPS`) |
+| `cpp_compiled` | `CppCompiledPassGroup` | `332.48 kc/s` (`99.56 kIPS`) | `283.84 kc/s` (**208.82 kIPS**) | `138.40 kc/s` (`194.20 kIPS`) | `19.97 kc/s` (`38.15 kIPS`) |
+| `cpp_standalone` | `sim_cpp` standalone `-O3` | `2,759.48 kc/s` (`0.87 MIPS`) | **2,829.37 kc/s (`2.22 MIPS`)** | `464.09 kc/s` (`0.74 MIPS`) | `24.72 kc/s` (`58.60 kIPS`) |
 
-*Full tables, methodology, and architectural analysis are in
-[docs/benchmarks.md](docs/benchmarks.md).*
+*Full tables, published Apple M6 & ARM Neoverse V3/V4 comparisons, methodology,
+and architectural analysis are in [docs/benchmarks.md](docs/benchmarks.md).*
 
 ![Multi-Backend Simulation and Translation Flow](docs/figures/sim_translation_flow.png)
 
@@ -149,20 +179,20 @@ pip install -e .
 python scripts/fetch_linux_images.py
 ```
 
-### 3. Run the Verification Suite Across All Three Cores
+### 3. Run the Verification Suite Across All Four Cores
 
-Runs the full verification suite (**267 tests** across co-located unit,
+Runs the full verification suite (**431 tests** across co-located unit,
 structure, ISA, and `BaseProcTests` processor suites, SystemVerilog translation
 + Verilator lint, interface validation, privileged/Sv39 MMU, 6-backend
-equivalence, OpenSBI/Linux boot, plus dedicated `in-order` and `ooo`
-microarchitecture suites):
+equivalence, OpenSBI/Linux boot, plus dedicated `in-order`, `ooo`, and `hp_ooo`
+microarchitecture, M6-class cache hierarchy, and 512-bit RVV 1.0 suites):
 
 ```bash
-# Test all registered cores (fsm, in-order, ooo)
+# Test all registered cores (fsm, in-order, ooo, hp_ooo)
 pytest -v
 
 # Or target a single core
-pytest -v --core ooo
+pytest -v --core hp_ooo
 ```
 
 ### 4. Boot Linux & Run Benchmarks
@@ -171,7 +201,7 @@ pytest -v --core ooo
 # List all registered pluggable cores
 python scripts/boot_linux.py --list-cores
 
-# Boot unmodified OpenSBI v1.9 + Linux 7.3.9 LTS + BusyBox (pick fsm, in-order, or ooo)
+# Boot unmodified OpenSBI v1.9 + Linux 7.3.9 LTS + BusyBox (pick fsm, in-order, ooo, or hp_ooo)
 python scripts/boot_linux.py \
   --core in-order \
   --backend cpp_standalone \
@@ -218,7 +248,7 @@ guidelines) in [User Guide §8: Plugging In a New CPU Core Implementation](docs/
 
 ## Representative Line Trace Example (`OooProc`, ECE 4750 Style)
 
-All three cores implement fixed-width, label-free **Cornell ECE 4750 /
+All four cores implement fixed-width, label-free **Cornell ECE 4750 /
 Batten-style `line_trace()`** (enabled automatically with `pytest ... -s`).
 Below is a live `OooProc` (`W=5`) trace on a 6-cycle load followed by
 independent ALU operations (`#` = stall/busy, `~` = mispredict squash, ROB
@@ -254,12 +284,13 @@ overlap and eager partial branch misprediction recovery example).
   - [`fsm` Core README](pymtl3_core/cores/rv64/fsm/README.md) — 16-state multi-cycle FSM reference core
   - [`in-order` Core README](pymtl3_core/cores/rv64/inorder/README.md) — 5-stage pipelined in-order core (forwarding, BPU, store-snooped L1 I-Cache)
   - [`ooo` Core README](pymtl3_core/cores/rv64/ooo/README.md) — Configurable `W`-wide (default 5-wide) superscalar out-of-order core
+  - [`hp_ooo` Core README](pymtl3_core/cores/rv64/hp_ooo/README.md) — Flagship 10-wide super-core out-of-order RV64GCV core (192 KiB L1I / 128 KiB L1D / 1.5 MiB Private L2, 512-ROB, 16-slot Branch Checkpoint RAT, 112-IQ, TAGE/Loop/iBTB, 512-bit RVV 1.0 `Zve64d`, Apple M6 / Neoverse V3–V4 comparisons)
 - **Platform & Engineering Documentation**:
   - [Line Tracing Guide](docs/line_tracing.md) — ECE 4750 / Batten-style fixed-width line traces comparing `fsm`, `in-order`, and `ooo` (including out-of-order issue, ROB completion strips, partial misprediction squash, and 5-wide commit)
   - [Architecture Specification](docs/architecture.md) — ISA coverage, pluggable core contract, side-by-side core design, Sv39 MMU/TLB, QEMU `virt` SoC, and multi-backend translation
-  - [Benchmark Report](docs/benchmarks.md) — Bare-metal RV64GC performance (Dhrystone, CoreMark-algorithm, MatMul, Quicksort, DAXPY, ILP-ALU), Linux 7.3 boot comparison, and 6-backend simulation speed analysis
+  - [Benchmark Report](docs/benchmarks.md) — Bare-metal RV64GC performance (Dhrystone, CoreMark-algorithm, MatMul, Quicksort, DAXPY, ILP-ALU), Super-Core & 512-bit RVV 1.0 PassMark-proxy suite, published Apple M6 & ARM Neoverse V3/V4 comparisons, Linux 7.3 boot comparison, and 6-backend simulation speed analysis
   - [User Guide & Core Plug-In Handbook](docs/user_guide.md) — Prerequisites, setup, fetching images, testing, booting Linux on all 6 backends, benchmarking, and plugging in new Central Processing Unit (CPU) cores
-  - [Verification Report](docs/verification.md) — 74-test breakdown, core-specific microarchitecture verification, zero-fallback compilation checks, and end-to-end Linux boot results
+  - [Verification Report](docs/verification.md) — 431-test breakdown across all four cores, core-specific microarchitecture, cache hierarchy, and RVV 1.0 verification, zero-fallback compilation checks, and end-to-end Linux boot results
   - [Coding Rules (`AGENTS.md`)](AGENTS.md) — Mandatory PyMTL3 RTL coding standards, architectural rules, and Git workflow
 
 ---

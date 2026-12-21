@@ -3,10 +3,11 @@
 This guide provides step-by-step instructions to set up your environment, run
 the multi-core verification suites, boot an unmodified upstream RISC-V 64-bit
 General-Purpose plus Compressed (RV64GC) Linux kernel on any built-in Central
-Processing Unit (CPU) core (`fsm`, `in-order`, or configurable 5-wide
-out-of-order (OOO) `ooo`), run the performance and simulation-speed benchmarks,
-and **plug in your own custom PyMTL3 Register-Transfer Level (RTL) processor
-core** while reusing 100% of the shared verification and Linux boot
+Processing Unit (CPU) core (`fsm`, `in-order`, configurable 5-wide out-of-order
+(OOO) `ooo`, or flagship 10-wide RV64GCV super-core `hp_ooo`), run the
+performance, 512-bit RISC-V Vector 1.0 (RVV 1.0), and simulation-speed
+benchmarks, and **plug in your own custom PyMTL3 Register-Transfer Level (RTL)
+processor core** while reusing 100% of the shared verification and Linux boot
 infrastructure.
 
 ---
@@ -63,7 +64,7 @@ python "$PYMTL3_DIR/pymtl3/passes/sim_cpp/build.py"
 pip install -e "$PYMTL3_DIR"
 ```
 
-Verify that both `sim_cpp` and `sim_rust` compile all three built-in cores with
+Verify that both `sim_cpp` and `sim_rust` compile all four built-in cores with
 **zero Python fallback blocks**:
 
 ```bash
@@ -108,9 +109,9 @@ python scripts/fetch_linux_images.py
 
 ## 4. Running the Verification Test Suite
 
-Run all **74 tests** (71 default active with `./images/`, 3 opt-in full Linux
-userspace poweroff tests) across all three built-in cores (`fsm`, `in-order`,
-`ooo`):
+Run all **431 tests** (427 default active with `./images/`, 4 opt-in full Linux
+userspace poweroff tests) across all four built-in cores (`fsm`, `in-order`,
+`ooo`, `hp_ooo`):
 
 ```bash
 # Full verification suite across all registered cores
@@ -120,16 +121,18 @@ pytest -v
 pytest -v --core fsm
 pytest -v --core in-order
 pytest -v --core ooo
+pytest -v --core hp_ooo
 
-# Run core-specific microarchitecture verification suites directly
+# Run core-specific microarchitecture & RVV 1.0 verification suites directly
 pytest -v tests/test_inorder_microarch.py
 pytest -v tests/test_ooo_microarch.py
+pytest -v tests/test_hp_ooo_microarch.py
 
-# Include the opt-in full BusyBox userspace + poweroff tests (~10 min across all 3 cores)
+# Include the opt-in full BusyBox userspace + poweroff tests
 RUN_FULL_LINUX_BOOT=1 pytest -v tests/test_linux_boot.py
 
 # Inspect ECE 4750 / Batten-style cycle-by-cycle line traces on any core
-pytest pymtl3_core/cores/rv64/ooo/test/OooProc_test.py -k "test_csr and basic" -s
+pytest pymtl3_core/cores/rv64/hp_ooo/test/HpOooProc_test.py -k "test_csr and basic" -s
 ```
 
 See [Verification Report](verification.md) for the complete module-by-module
@@ -149,9 +152,9 @@ python scripts/boot_linux.py --list-cores
 ### 5.1 Fast Full Linux Boot via Standalone `sim_cpp` C++17 Binary (Recommended)
 
 `boot_linux.py` translates the selected core (`--core fsm`, `--core in-order`,
-or `--core ooo`) via PyMTL3's `sim_cpp` pass into a SHA-256 cached zero-Python
-C++17 binary under `build/cpp_standalone/<core>/` and boots OpenSBI + Linux +
-BusyBox to clean `poweroff -f`:
+`--core ooo`, or `--core hp_ooo`) via PyMTL3's `sim_cpp` pass into a SHA-256
+cached zero-Python C++17 binary under `build/cpp_standalone/<core>/` and boots
+OpenSBI + Linux + BusyBox to clean `poweroff -f`:
 
 ```bash
 # Fastest wall-clock boot: in-order (740M cycles, ~2m 32s at 4.86 Mcycles/s)
@@ -218,11 +221,14 @@ Run the complete bare-metal RV64GC benchmark suite (`dhrystone`, `coremark`,
 comparison across all registered cores:
 
 ```bash
-# Benchmark all cores and write JavaScript Object Notation (JSON) results
+# Benchmark all four cores and write JavaScript Object Notation (JSON) results
 python scripts/run_benchmarks.py --json-out build/benchmark_results.json
 
+# Run the 8-kernel Super-Core & 512-bit RVV 1.0 PassMark-proxy benchmark suite
+python scripts/run_supercore_benchmarks.py --json-out build/supercore_benchmarks.json
+
 # Benchmark a subset of cores (or only core performance, skipping sim speed)
-python scripts/run_benchmarks.py --cores fsm in-order ooo --skip-sim-speed
+python scripts/run_benchmarks.py --cores fsm in-order ooo hp_ooo --skip-sim-speed
 ```
 
 See [Benchmark Report](benchmarks.md) for complete methodology and measured
@@ -236,7 +242,7 @@ results.
 from pymtl3_core.sim import run_simulation
 from pymtl3_core.cores import OooProc
 
-# Run any registered core by name ("fsm", "in-order", "ooo")
+# Run any registered core by name ("fsm", "in-order", "ooo", "hp_ooo")
 res = run_simulation(
     core="ooo",
     backend="rust_compiled",
@@ -272,7 +278,7 @@ print(export_core_to_cpp('build/exported_core', core='ooo'))
 processor core requires zero changes to the System-on-Chip (SoC), simulation
 backends, C++17 exporter, Linux boot runner, benchmark harness, or shared
 verification suites**, and never breaks existing registered cores (`fsm`,
-`in-order`, `ooo`).
+`in-order`, `ooo`, `hp_ooo`).
 
 Follow these six steps to plug in a new core (for example, registry name
 `my-core` implemented in Python package `pymtl3_core/cores/rv64/my_core/`, just
@@ -293,8 +299,9 @@ pymtl3_core/cores/rv64/my_core/
 
 Reuse the verified shared units from `pymtl3_core.units` and microarchitectural
 structures from `pymtl3_core.structures`:
-- `pymtl3_core.isa` (`pymtl3_core.isa.defs`) — Opcodes, ALU/FPU ops, CSRs, trap
-  causes, Sv39 constants, `assemble()`, `disassemble_inst_tiny()`
+- `pymtl3_core.isa` (`pymtl3_core.isa.defs`) — Opcodes, Arithmetic Logic Unit
+  (ALU) / Floating-Point Unit (FPU) ops, Control and Status Registers (CSRs),
+  trap causes, Sv39 constants, `assemble()`, `disassemble_inst_tiny()`
 - `pymtl3_core.units` — `IntAluMulDiv`, `RvcDecomp`, `InstDecode`, `ImmGen`,
   `Fpu`, `AmoAlu`, `LoadAlign`/`StoreAlign`/`AddrAlignCheck`,
   `IntRegFile`/`FpRegFile`, `Sv39Tlb`, `Sv39PermCheck`, `Sv39Ptw`, `CsrFile`
@@ -385,8 +392,9 @@ pymtl3-core-boot --list-cores
 
 Because `tests/conftest.py` dynamically discovers every core from `registry.py`,
 your core is immediately wired into all shared tests—interface contract,
-privileged modes, Sv39 MMU, atomics, interrupts, zero-fallback compilation,
-6-backend bit-exact equivalence, and OpenSBI/Linux boot:
+privileged modes, Sv39 Memory Management Unit (MMU), atomics, interrupts,
+zero-fallback compilation, 6-backend bit-exact equivalence, and OpenSBI/Linux
+boot:
 
 ```bash
 # Verify your new core in isolation first
@@ -417,5 +425,5 @@ python scripts/boot_linux.py \
   --bootargs "console=ttyS0 earlycon=sbi root=/dev/ram0 rw rdinit=/init lpj=10000 pymtl_autotest"
 
 # Compare bare-metal Instructions Per Cycle (IPC) & 6-backend simulation speed side-by-side
-python scripts/run_benchmarks.py --cores fsm in-order ooo my-core
+python scripts/run_benchmarks.py --cores fsm in-order ooo hp_ooo my-core
 ```
