@@ -368,8 +368,8 @@ translates cleanly to SystemVerilog passing `verilator --lint-only`:
 
 | Verification Check | Result | Details |
 |---|---|---|
-| **`CppCompiledPassGroup` (`sim_cpp`)** | **262 / 262 native (`0` fallback)** | `322,125` signal slots (`317,920` in `cpp_standalone`, 1.82 MiB RTL SRAMs), `0` combinational SCCs |
-| **`RustCompiledPassGroup` (`sim_rust`)** | **262 / 262 native (`0` fallback)** | `322,125` signal slots, Cranelift JIT |
+| **`CppCompiledPassGroup` (`sim_cpp`)** | **270 / 270 native (`0` fallback)** | `323,195` signal slots (`317,920` in `cpp_standalone`, 1.82 MiB RTL SRAMs), `0` combinational SCCs |
+| **`RustCompiledPassGroup` (`sim_rust`)** | **270 / 270 native (`0` fallback)** | `323,195` signal slots, Cranelift JIT |
 | **`VerilogTranslationPass` + `verilator --lint-only`** | **PASS (`rc = 0`, 12 / 12 targets)** | `HpOooProc` + 11 standalone-linted submodules (`HpL1ICache`, `HpL1DCache`, `HpL2Cache`, `TageBranchPred`, `VecDecode`, `VecUnit`, `HpFetchQueue`, `HpRenameTable`, `HpReorderBuffer`, `HpStoreQueue`, `HpIssueCluster`; plus 5 pipeline stage wrappers translated & linted inside `HpOooProc`) |
 | **Pluggable 20-Port Contract (`validate_core_interface`)** | **PASS** | Drop-in compatible with `fsm`, `in-order`, and `ooo` |
 
@@ -535,7 +535,7 @@ presents all three side by side:
      bank delays) have not been closed on a standard-cell Process Design Kit
      (PDK).
   4. *Host Simulation Bandwidth Trade-Off*: Instantiating **1.82 MiB** of true
-     cycle-accurate PyMTL3 RTL SRAM arrays (`322,125` `CppCompiledPassGroup` /
+     cycle-accurate PyMTL3 RTL SRAM arrays (`323,195` `CppCompiledPassGroup` /
      `317,920` `cpp_standalone` signal slots) requires
      ~2 MiB of flip-flop arena double-buffering per simulated cycle, bounding
      `cpp_standalone` to **`24.72 kc/s` (`58.60 kIPS`)** on Apple Silicon

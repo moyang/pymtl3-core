@@ -372,8 +372,9 @@ class TageBranchPred( Component ):
         s.ras_sp   <<= b4( 0 )
         s.age_cnt  <<= b12( 0 )
 
-        for i in range( 128 ):
-          s.t0_cnt[ i ] <<= b2( 1 )   # weakly not-taken baseline
+        for i in range( 64 ):
+          s.t0_cnt[ i ]      <<= b2( 1 )   # weakly not-taken baseline (<= 64 iters for Verilator 5.020)
+          s.t0_cnt[ i + 64 ] <<= b2( 1 )
 
         for i in range( 64 ):
           s.btb_tag0[ i ] <<= b48( 0 )

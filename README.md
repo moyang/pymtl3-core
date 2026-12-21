@@ -63,7 +63,7 @@ Supervisor Binary Interface (SBI) poweroff.
     `2` Floating-Point Unit (FPU) pipes), **32-entry 2-port Store Queue (SQ)** with
     dual 1-cycle STLF, and a **512-bit RISC-V Vector 1.0 (RVV 1.0, `Zve64d`,
     `VLEN = 512`, `8 ×` parallel IEEE-754 `Fpu` lanes = `16` FP64 Floating-Point
-    Operations (FLOPs)/cycle)** engine (`262 / 262` native blocks, `0` Python
+    Operations (FLOPs)/cycle)** engine (`270 / 270` native blocks, `0` Python
     fallback under C++17 & Rust Just-In-Time (JIT), `0` SCCs, **2.595 Dhrystone
     Million Instructions Per Second per Megahertz (DMIPS/MHz)**, **2.450 IPC**
     suite overall, up to **5.59 IPC** scalar and **21.81×** RVV 1.0 FP64 General

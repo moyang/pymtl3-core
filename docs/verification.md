@@ -107,7 +107,7 @@ both `CppCompiledPassGroup` and `RustCompiledPassGroup`:
 | `fsm` (`FsmProc`) | **48 / 48** (`0` fallback) | **48 / 48** (`0` fallback) | `755` |
 | `in-order` (`InOrderProc`) | **61 / 61** (`0` fallback) | **61 / 61** (`0` fallback) | `1,628` |
 | `ooo` (`OooProc`, `width=5`) | **112 / 112** (`0` fallback) | **112 / 112** (`0` fallback) | `5,378` |
-| `hp_ooo` (`HpOooProc`, `width=10`) | **262 / 262** (`0` fallback) | **262 / 262** (`0` fallback) | `322,125` *(1.82 MiB Static Random-Access Memory (SRAM))* |
+| `hp_ooo` (`HpOooProc`, `width=10`) | **270 / 270** (`0` fallback) | **270 / 270** (`0` fallback) | `323,195` *(1.82 MiB Static Random-Access Memory (SRAM))* |
 
 `tests/test_ooo_microarch.py` additionally verifies `python_blocks == 0` for
 `OooProc(width=w)` across `w ∈ {1, 2, 4, 5, 8}`.

@@ -113,6 +113,16 @@ class HpRenameTable( Component ):
     s.chk_it     = [ Wire( RobTagT ) for _ in range( 512 ) ]
     s.chk_ft     = [ Wire( RobTagT ) for _ in range( 512 ) ]
 
+    # Combinational next-RAT & branch-checkpoint snapshot wires (keeps @update_ff loops tiny for Verilator 5.020)
+    s.nxt_iv_w   = [ Wire( Bits1   ) for _ in range( 32 ) ]
+    s.nxt_it_w   = [ Wire( RobTagT ) for _ in range( 32 ) ]
+    s.nxt_fv_w   = [ Wire( Bits1   ) for _ in range( 32 ) ]
+    s.nxt_ft_w   = [ Wire( RobTagT ) for _ in range( 32 ) ]
+    s.snap_it_w  = [ Wire( RobTagT ) for _ in range( 32 ) ]
+    s.snap_ft_w  = [ Wire( RobTagT ) for _ in range( 32 ) ]
+    s.snap_iv_w  = Wire( Bits32 )
+    s.snap_fv_w  = Wire( Bits32 )
+
     #---------------------------------------------------------------------
     # 0. Layer-0 Registered Table & Checkpoint-Availability Outputs
     #---------------------------------------------------------------------
@@ -136,7 +146,67 @@ class HpRenameTable( Component ):
       s.chk_free_id @= fid
 
     #---------------------------------------------------------------------
-    # 1. Sequential Flush, O(32) Checkpoint Recovery, Commit & Dispatch
+    # 1. Combinational Post-Commit / Post-Dispatch RAT & Checkpoint Snapshot
+    #---------------------------------------------------------------------
+
+    @update
+    def up_rat_next():
+      snap_iv = b32( 0 )
+      snap_fv = b32( 0 )
+
+      for r in range( 32 ):
+        r5   = b5( r )
+        iv_r = s.i_valid[ r ]
+        it_r = s.i_tag[ r ]
+        fv_r = s.f_valid[ r ]
+        ft_r = s.f_tag[ r ]
+
+        # Apply W-wide commit clears
+        for c in range( width ):
+          if s.commit_en[ c ] == b1( 1 ):
+            if s.commit_we_x[ c ] & ( s.commit_rd[ c ] == r5 ) & ( r5 != b5( 0 ) ):
+              if iv_r & ( it_r == s.commit_rob[ c ] ):
+                iv_r = b1( 0 )
+            if s.commit_we_f[ c ] & ( s.commit_rd[ c ] == r5 ):
+              if fv_r & ( ft_r == s.commit_rob[ c ] ):
+                fv_r = b1( 0 )
+
+        # Apply W-wide dispatch updates (capture snapshot right after chk_alloc_lane!)
+        s_iv_r = iv_r
+        s_it_r = it_r
+        s_fv_r = fv_r
+        s_ft_r = ft_r
+
+        for k in range( width ):
+          if s.disp_en[ k ] == b1( 1 ):
+            if s.disp_we_x[ k ] & ( s.disp_rd[ k ] == r5 ) & ( r5 != b5( 0 ) ):
+              iv_r = b1( 1 )
+              it_r = s.disp_rob[ k ]
+            if s.disp_we_f[ k ] & ( s.disp_rd[ k ] == r5 ):
+              fv_r = b1( 1 )
+              ft_r = s.disp_rob[ k ]
+          if b4( k ) == s.chk_alloc_lane:
+            s_iv_r = iv_r
+            s_it_r = it_r
+            s_fv_r = fv_r
+            s_ft_r = ft_r
+
+        s.nxt_iv_w[ r ]  @= iv_r
+        s.nxt_it_w[ r ]  @= it_r
+        s.nxt_fv_w[ r ]  @= fv_r
+        s.nxt_ft_w[ r ]  @= ft_r
+        s.snap_it_w[ r ] @= s_it_r
+        s.snap_ft_w[ r ] @= s_ft_r
+        if s_iv_r == b1( 1 ):
+          snap_iv = snap_iv | ( b32( 1 ) << zext( r5, 32 ) )
+        if s_fv_r == b1( 1 ):
+          snap_fv = snap_fv | ( b32( 1 ) << zext( r5, 32 ) )
+
+      s.snap_iv_w @= snap_iv
+      s.snap_fv_w @= snap_fv
+
+    #---------------------------------------------------------------------
+    # 2. Sequential Flush, O(32) Checkpoint Recovery, Commit & Dispatch
     #---------------------------------------------------------------------
 
     @update_ff
@@ -196,65 +266,20 @@ class HpRenameTable( Component ):
               if zext( c_age, cnt_bits ) < zext( s.commit_cnt, cnt_bits ):
                 new_mask = new_mask & ( ~( b16( 1 ) << zext( b4( c ), 16 ) ) )
 
-        aid    = s.chk_free_id
-        snap_iv = b32( 0 )
-        snap_fv = b32( 0 )
-
+        aid = s.chk_free_id
         for r in range( 32 ):
-          r5   = b5( r )
-          iv_r = s.i_valid[ r ]
-          it_r = s.i_tag[ r ]
-          fv_r = s.f_valid[ r ]
-          ft_r = s.f_tag[ r ]
-
-          # Apply W-wide commit clears
-          for c in range( width ):
-            if s.commit_en[ c ] == b1( 1 ):
-              if s.commit_we_x[ c ] & ( s.commit_rd[ c ] == r5 ) & ( r5 != b5( 0 ) ):
-                if iv_r & ( it_r == s.commit_rob[ c ] ):
-                  iv_r = b1( 0 )
-              if s.commit_we_f[ c ] & ( s.commit_rd[ c ] == r5 ):
-                if fv_r & ( ft_r == s.commit_rob[ c ] ):
-                  fv_r = b1( 0 )
-
-          # Apply W-wide dispatch updates (capture snapshot right after chk_alloc_lane!)
-          s_iv_r = iv_r
-          s_it_r = it_r
-          s_fv_r = fv_r
-          s_ft_r = ft_r
-
-          for k in range( width ):
-            if s.disp_en[ k ] == b1( 1 ):
-              if s.disp_we_x[ k ] & ( s.disp_rd[ k ] == r5 ) & ( r5 != b5( 0 ) ):
-                iv_r = b1( 1 )
-                it_r = s.disp_rob[ k ]
-              if s.disp_we_f[ k ] & ( s.disp_rd[ k ] == r5 ):
-                fv_r = b1( 1 )
-                ft_r = s.disp_rob[ k ]
-            if b4( k ) == s.chk_alloc_lane:
-              s_iv_r = iv_r
-              s_it_r = it_r
-              s_fv_r = fv_r
-              s_ft_r = ft_r
-
-          s.i_valid[ r ] <<= iv_r
-          s.i_tag[ r ]   <<= it_r
-          s.f_valid[ r ] <<= fv_r
-          s.f_tag[ r ]   <<= ft_r
-
-          if s.chk_alloc_en == b1( 1 ):
-            slot = concat( aid, r5 )
-            s.chk_it[ slot ] <<= s_it_r
-            s.chk_ft[ slot ] <<= s_ft_r
-            if s_iv_r == b1( 1 ):
-              snap_iv = snap_iv | ( b32( 1 ) << zext( r5, 32 ) )
-            if s_fv_r == b1( 1 ):
-              snap_fv = snap_fv | ( b32( 1 ) << zext( r5, 32 ) )
+          s.i_valid[ r ] <<= s.nxt_iv_w[ r ]
+          s.i_tag[ r ]   <<= s.nxt_it_w[ r ]
+          s.f_valid[ r ] <<= s.nxt_fv_w[ r ]
+          s.f_tag[ r ]   <<= s.nxt_ft_w[ r ]
 
         if s.chk_alloc_en == b1( 1 ):
+          for r in range( 32 ):
+            s.chk_it[ concat( aid, b5( r ) ) ] <<= s.snap_it_w[ r ]
+            s.chk_ft[ concat( aid, b5( r ) ) ] <<= s.snap_ft_w[ r ]
           s.chk_rob[ aid ] <<= s.chk_alloc_rob
-          s.chk_iv[ aid ]  <<= snap_iv
-          s.chk_fv[ aid ]  <<= snap_fv
+          s.chk_iv[ aid ]  <<= s.snap_iv_w
+          s.chk_fv[ aid ]  <<= s.snap_fv_w
           new_mask = new_mask | ( b16( 1 ) << zext( aid, 16 ) )
 
         s.chk_v_mask <<= new_mask

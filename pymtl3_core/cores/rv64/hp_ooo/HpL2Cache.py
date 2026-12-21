@@ -64,10 +64,14 @@ class HpL2Cache( Component ):
     nslots    = nsets * nways                    # 24,576 lines (1.5 MiB)
     slot_bits = ( nslots - 1 ).bit_length()      # 15 bits
     nvwords   = nways * nbanks                   # 384 valid words
-    assert nvwords >= 4 and ( nvwords % 4 ) == 0
-    nvq       = nvwords // 4                     # 96 quads (<= 256 Cranelift unroll cap)
-    nvq2      = nvq * 2
-    nvq3      = nvq * 3
+    assert nvwords >= 8 and ( nvwords % 8 ) == 0
+    nv8       = nvwords // 8                     # 48 octs (<= 64 Verilator 5.020 unroll cap)
+    nv8_2     = nv8 * 2
+    nv8_3     = nv8 * 3
+    nv8_4     = nv8 * 4
+    nv8_5     = nv8 * 5
+    nv8_6     = nv8 * 6
+    nv8_7     = nv8 * 7
     vw_bits   = ( nvwords - 1 ).bit_length()     # 9 bits
     ndata     = nslots * 8                       # 196,608 x 8B = 1.5 MiB
     data_bits = ( ndata - 1 ).bit_length()       # 18 bits
@@ -282,12 +286,16 @@ class HpL2Cache( Component ):
     @update_ff
     def up_l2_ff():
       if s.reset | s.flush_all:
-        # 4-way unrolled flush loop (<= 96 iters) stays within Cranelift JIT unroll limit
-        for b in range( nvq ):
-          s.valid_b[ b ]        <<= b64( 0 )
-          s.valid_b[ b + nvq ]  <<= b64( 0 )
-          s.valid_b[ b + nvq2 ] <<= b64( 0 )
-          s.valid_b[ b + nvq3 ] <<= b64( 0 )
+        # 8-way unrolled flush loop (<= 48 iters) stays within Verilator 5.020 (64) & Cranelift unroll limits
+        for b in range( nv8 ):
+          s.valid_b[ b ]         <<= b64( 0 )
+          s.valid_b[ b + nv8 ]   <<= b64( 0 )
+          s.valid_b[ b + nv8_2 ] <<= b64( 0 )
+          s.valid_b[ b + nv8_3 ] <<= b64( 0 )
+          s.valid_b[ b + nv8_4 ] <<= b64( 0 )
+          s.valid_b[ b + nv8_5 ] <<= b64( 0 )
+          s.valid_b[ b + nv8_6 ] <<= b64( 0 )
+          s.valid_b[ b + nv8_7 ] <<= b64( 0 )
         if s.reset:
           s.i_hit_pend   <<= b1( 0 )
           s.i_hit_data   <<= b64( 0 )

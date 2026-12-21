@@ -140,6 +140,10 @@ class HpIntIqBank( Component ):
 
     s.sel_mask_w = Wire( Bits16 )
     s.occ_mask_w = Wire( Bits16 )
+    s.w_s1_hit   = [ Wire( Bits1  ) for _ in range( iq_size ) ]
+    s.w_s1_val   = [ Wire( Bits64 ) for _ in range( iq_size ) ]
+    s.w_s2_hit   = [ Wire( Bits1  ) for _ in range( iq_size ) ]
+    s.w_s2_val   = [ Wire( Bits64 ) for _ in range( iq_size ) ]
 
     #---------------------------------------------------------------------
     # 1. Layer-1 Age-Ordered 2-Issue Selection (16×2 = 32 iterations)
@@ -200,6 +204,26 @@ class HpIntIqBank( Component ):
       s.occ_mask_w @= occ
       s.free_cnt   @= fc
 
+    @update
+    def up_wake():
+      for i in range( iq_size ):
+        h1 = b1( 0 )
+        v1 = b64( 0 )
+        h2 = b1( 0 )
+        v2 = b64( 0 )
+        for w in range( nwake ):
+          if s.wake_v[ w ] == b1( 1 ):
+            if ( s.q_s1_rdy[ i ] == b1( 0 ) ) & ( s.q_s1_tag[ i ] == s.wake_rob[ w ] ):
+              h1 = b1( 1 )
+              v1 = s.wake_val[ w ]
+            if ( s.q_s2_rdy[ i ] == b1( 0 ) ) & ( s.q_s2_tag[ i ] == s.wake_rob[ w ] ):
+              h2 = b1( 1 )
+              v2 = s.wake_val[ w ]
+        s.w_s1_hit[ i ] @= h1
+        s.w_s1_val[ i ] @= v1
+        s.w_s2_hit[ i ] @= h2
+        s.w_s2_val[ i ] @= v2
+
     #---------------------------------------------------------------------
     # 3. Sequential Wakeup, Dealloc, Branch Squash & Dispatch Alloc
     #---------------------------------------------------------------------
@@ -212,20 +236,18 @@ class HpIntIqBank( Component ):
         br_age   = s.squash_rob - s.rob_head
         new_val  = s.occ_mask_w
 
-        # Multi-CDB wakeup + branch squash
+        # Multi-CDB wakeup + branch squash (body <= 10 stmts for Verilator 5.020 unroll)
         for i in range( iq_size ):
           if trunc( new_val >> zext( b4( i ), 16 ), 1 ) == b1( 1 ):
             if s.squash_en & ( ( s.q_rob[ i ] - s.rob_head ) > br_age ):
               new_val = new_val & ( ~( b16( 1 ) << zext( b4( i ), 16 ) ) )
             else:
-              for w in range( nwake ):
-                if s.wake_v[ w ] == b1( 1 ):
-                  if ( s.q_s1_rdy[ i ] == b1( 0 ) ) & ( s.q_s1_tag[ i ] == s.wake_rob[ w ] ):
-                    s.q_s1_rdy[ i ] <<= b1( 1 )
-                    s.q_s1_val[ i ] <<= s.wake_val[ w ]
-                  if ( s.q_s2_rdy[ i ] == b1( 0 ) ) & ( s.q_s2_tag[ i ] == s.wake_rob[ w ] ):
-                    s.q_s2_rdy[ i ] <<= b1( 1 )
-                    s.q_s2_val[ i ] <<= s.wake_val[ w ]
+              if s.w_s1_hit[ i ] == b1( 1 ):
+                s.q_s1_rdy[ i ] <<= b1( 1 )
+                s.q_s1_val[ i ] <<= s.w_s1_val[ i ]
+              if s.w_s2_hit[ i ] == b1( 1 ):
+                s.q_s2_rdy[ i ] <<= b1( 1 )
+                s.q_s2_val[ i ] <<= s.w_s2_val[ i ]
 
         # Dispatch allocation (only lanes targeting FU_ALU & bank_id)
         if s.squash_en == b1( 0 ):
@@ -362,6 +384,10 @@ class HpMemIq( Component ):
 
     s.sel_idx_w  = [ Wire( Bits5 ) for _ in range( 2 ) ]
     s.occ_mask_w = Wire( Bits32 )
+    s.w_s1_hit   = [ Wire( Bits1  ) for _ in range( iq_size ) ]
+    s.w_s1_val   = [ Wire( Bits64 ) for _ in range( iq_size ) ]
+    s.w_s2_hit   = [ Wire( Bits1  ) for _ in range( iq_size ) ]
+    s.w_s2_val   = [ Wire( Bits64 ) for _ in range( iq_size ) ]
 
     #---------------------------------------------------------------------
     # 1. Layer-1 Age-Ordered 2-Issue Memory Selection (32×2 = 64 iters)
@@ -423,6 +449,26 @@ class HpMemIq( Component ):
       s.occ_mask_w @= occ
       s.free_cnt   @= fc
 
+    @update
+    def up_wake():
+      for i in range( iq_size ):
+        h1 = b1( 0 )
+        v1 = b64( 0 )
+        h2 = b1( 0 )
+        v2 = b64( 0 )
+        for w in range( nwake ):
+          if s.wake_v[ w ] == b1( 1 ):
+            if ( s.q_s1_rdy[ i ] == b1( 0 ) ) & ( s.q_s1_tag[ i ] == s.wake_rob[ w ] ):
+              h1 = b1( 1 )
+              v1 = s.wake_val[ w ]
+            if ( s.q_s2_rdy[ i ] == b1( 0 ) ) & ( s.q_s2_tag[ i ] == s.wake_rob[ w ] ):
+              h2 = b1( 1 )
+              v2 = s.wake_val[ w ]
+        s.w_s1_hit[ i ] @= h1
+        s.w_s1_val[ i ] @= v1
+        s.w_s2_hit[ i ] @= h2
+        s.w_s2_val[ i ] @= v2
+
     #---------------------------------------------------------------------
     # 3. Sequential Wakeup, Dealloc, Branch Squash & Dispatch Alloc
     #---------------------------------------------------------------------
@@ -440,14 +486,12 @@ class HpMemIq( Component ):
             if s.squash_en & ( ( s.q_rob[ i ] - s.rob_head ) > br_age ):
               new_val = new_val & ( ~( b32( 1 ) << zext( b5( i ), 32 ) ) )
             else:
-              for w in range( nwake ):
-                if s.wake_v[ w ] == b1( 1 ):
-                  if ( s.q_s1_rdy[ i ] == b1( 0 ) ) & ( s.q_s1_tag[ i ] == s.wake_rob[ w ] ):
-                    s.q_s1_rdy[ i ] <<= b1( 1 )
-                    s.q_s1_val[ i ] <<= s.wake_val[ w ]
-                  if ( s.q_s2_rdy[ i ] == b1( 0 ) ) & ( s.q_s2_tag[ i ] == s.wake_rob[ w ] ):
-                    s.q_s2_rdy[ i ] <<= b1( 1 )
-                    s.q_s2_val[ i ] <<= s.wake_val[ w ]
+              if s.w_s1_hit[ i ] == b1( 1 ):
+                s.q_s1_rdy[ i ] <<= b1( 1 )
+                s.q_s1_val[ i ] <<= s.w_s1_val[ i ]
+              if s.w_s2_hit[ i ] == b1( 1 ):
+                s.q_s2_rdy[ i ] <<= b1( 1 )
+                s.q_s2_val[ i ] <<= s.w_s2_val[ i ]
 
         if s.squash_en == b1( 0 ):
           occ = new_val
@@ -558,6 +602,12 @@ class HpFpIq( Component ):
 
     s.sel_mask_w = Wire( Bits16 )
     s.occ_mask_w = Wire( Bits16 )
+    s.w_s1_hit   = [ Wire( Bits1  ) for _ in range( iq_size ) ]
+    s.w_s1_val   = [ Wire( Bits64 ) for _ in range( iq_size ) ]
+    s.w_s2_hit   = [ Wire( Bits1  ) for _ in range( iq_size ) ]
+    s.w_s2_val   = [ Wire( Bits64 ) for _ in range( iq_size ) ]
+    s.w_s3_hit   = [ Wire( Bits1  ) for _ in range( iq_size ) ]
+    s.w_s3_val   = [ Wire( Bits64 ) for _ in range( iq_size ) ]
 
     @update
     def up_select():
@@ -602,6 +652,33 @@ class HpFpIq( Component ):
       s.occ_mask_w @= occ
       s.free_cnt   @= fc
 
+    @update
+    def up_wake():
+      for i in range( iq_size ):
+        h1 = b1( 0 )
+        v1 = b64( 0 )
+        h2 = b1( 0 )
+        v2 = b64( 0 )
+        h3 = b1( 0 )
+        v3 = b64( 0 )
+        for w in range( nwake ):
+          if s.wake_v[ w ] == b1( 1 ):
+            if ( s.q_s1_rdy[ i ] == b1( 0 ) ) & ( s.q_s1_tag[ i ] == s.wake_rob[ w ] ):
+              h1 = b1( 1 )
+              v1 = s.wake_val[ w ]
+            if ( s.q_s2_rdy[ i ] == b1( 0 ) ) & ( s.q_s2_tag[ i ] == s.wake_rob[ w ] ):
+              h2 = b1( 1 )
+              v2 = s.wake_val[ w ]
+            if ( s.q_s3_rdy[ i ] == b1( 0 ) ) & ( s.q_s3_tag[ i ] == s.wake_rob[ w ] ):
+              h3 = b1( 1 )
+              v3 = s.wake_val[ w ]
+        s.w_s1_hit[ i ] @= h1
+        s.w_s1_val[ i ] @= v1
+        s.w_s2_hit[ i ] @= h2
+        s.w_s2_val[ i ] @= v2
+        s.w_s3_hit[ i ] @= h3
+        s.w_s3_val[ i ] @= v3
+
     @update_ff
     def up_iq_ff():
       if s.reset | s.flush:
@@ -615,17 +692,15 @@ class HpFpIq( Component ):
             if s.squash_en & ( ( s.q_rob[ i ] - s.rob_head ) > br_age ):
               new_val = new_val & ( ~( b16( 1 ) << zext( b4( i ), 16 ) ) )
             else:
-              for w in range( nwake ):
-                if s.wake_v[ w ] == b1( 1 ):
-                  if ( s.q_s1_rdy[ i ] == b1( 0 ) ) & ( s.q_s1_tag[ i ] == s.wake_rob[ w ] ):
-                    s.q_s1_rdy[ i ] <<= b1( 1 )
-                    s.q_s1_val[ i ] <<= s.wake_val[ w ]
-                  if ( s.q_s2_rdy[ i ] == b1( 0 ) ) & ( s.q_s2_tag[ i ] == s.wake_rob[ w ] ):
-                    s.q_s2_rdy[ i ] <<= b1( 1 )
-                    s.q_s2_val[ i ] <<= s.wake_val[ w ]
-                  if ( s.q_s3_rdy[ i ] == b1( 0 ) ) & ( s.q_s3_tag[ i ] == s.wake_rob[ w ] ):
-                    s.q_s3_rdy[ i ] <<= b1( 1 )
-                    s.q_s3_val[ i ] <<= s.wake_val[ w ]
+              if s.w_s1_hit[ i ] == b1( 1 ):
+                s.q_s1_rdy[ i ] <<= b1( 1 )
+                s.q_s1_val[ i ] <<= s.w_s1_val[ i ]
+              if s.w_s2_hit[ i ] == b1( 1 ):
+                s.q_s2_rdy[ i ] <<= b1( 1 )
+                s.q_s2_val[ i ] <<= s.w_s2_val[ i ]
+              if s.w_s3_hit[ i ] == b1( 1 ):
+                s.q_s3_rdy[ i ] <<= b1( 1 )
+                s.q_s3_val[ i ] <<= s.w_s3_val[ i ]
 
         if s.squash_en == b1( 0 ):
           occ = new_val

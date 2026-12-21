@@ -273,6 +273,12 @@ class VecUnit( Component ):
     s.done_trap_r    = Wire( Bits1  )
     s.done_trap_c_r  = Wire( Bits6  )
     s.done_trap_tv_r = Wire( Bits64 )
+
+    # Combinational 8-lane integer SIMD writeback wires (keeps @update_ff loop tiny for Verilator 5.020)
+    s.int_wb_en_w    = [ Wire( Bits1  ) for _ in range( NLANES ) ]
+    s.int_wb_dat_w   = [ Wire( Bits64 ) for _ in range( NLANES ) ]
+    s.int_cmp_bits_w = Wire( Bits64 )
+    s.int_is_cmp_w   = Wire( Bits1  )
     s.done_vst_we_r  = Wire( Bits1  )
     s.done_vst_r     = Wire( Bits64 )
 
@@ -505,6 +511,303 @@ class VecUnit( Component ):
           s_dat = ( w64 >> sh ) & b64( 0xFF )
         s.mem_req_size @= m_sz
         s.mem_req_data @= s_dat
+
+    #---------------------------------------------------------------------
+    # 1b. Combinational 8-Lane Integer SIMD Execution Datapath (VS_INT_EXEC)
+    #---------------------------------------------------------------------
+
+    @update
+    def up_vec_int_comb():
+      funct6 = s.inst_r[ 26:32 ]
+      funct3 = s.inst_r[ 12:15 ]
+      vs1_b  = s.inst_r[ 15:20 ]
+      vs2_b  = s.inst_r[ 20:25 ]
+      vd_b   = s.inst_r[ 7:12 ]
+      vm     = s.inst_r[ 25:26 ]
+      vsew   = s.vtype_r[ 3:6 ]
+      ri5    = zext( s.reg_idx, 5 )
+      r_s1   = vs1_b + ri5
+      r_s2   = vs2_b + ri5
+      r_vd   = vd_b  + ri5
+
+      imm5_s = sext( vs1_b, 64 )
+      imm5_u = zext( vs1_b, 64 )
+      is_vi  = funct3 == b3( 3 )
+      is_vx  = ( funct3 == b3( 4 ) ) | ( funct3 == b3( 6 ) )
+      is_mvf = ( funct3 == b3( 5 ) ) & ( funct6 == b6( 0x17 ) )
+      is_opm = ( funct3 == b3( 2 ) ) | ( funct3 == b3( 6 ) )
+      is_cmp = ( ~is_opm ) & ( ~is_mvf ) & ( funct6 >= b6( 0x18 ) ) & ( funct6 <= b6( 0x1F ) )
+      is_vid = ( funct3 == b3( 2 ) ) & ( funct6 == b6( 0x14 ) ) & ( vs1_b == b5( 17 ) )
+
+      cmp_bits = b64( 0 )
+
+      for lane in range( NLANES ):
+        l3   = b3( lane )
+        v2_w = s.vrf[ concat( r_s2, l3 ) ]
+        v1_w = s.vrf[ concat( r_s1, l3 ) ]
+        vd_w = s.vrf[ concat( r_vd, l3 ) ]
+        wb_e = b1( 0 )
+        wb_d = vd_w
+
+        if vsew == b3( 3 ):
+          # --- SEW = 64: 1 x 64-bit element per lane (8 elements/reg) ---
+          e_idx = ( zext( s.reg_idx, 10 ) << b10( 3 ) ) + b10( lane )
+          v0_w  = s.vrf[ concat( b5( 0 ), e_idx[ 6:9 ] ) ]
+          m_bit = b1( 1 ) if vm == b1( 1 ) else trunc( v0_w >> zext( e_idx[ 0:6 ], 64 ), 1 )
+          act   = ( zext( e_idx, 64 ) < s.vl_r ) & ( m_bit == b1( 1 ) )
+
+          op_a  = v2_w
+          if   is_mvf == b1( 1 ): op_b = s.fs1_r
+          elif is_vi  == b1( 1 ): op_b = imm5_u if ( funct6 >= b6( 0x25 ) ) else imm5_s
+          elif is_vx  == b1( 1 ): op_b = s.rs1_r
+          else:                   op_b = v1_w
+
+          a_neg = op_a[ 63:64 ]
+          b_neg = op_b[ 63:64 ]
+          s_lt  = ( b1( 1 ) if a_neg == b1( 1 ) else b1( 0 ) ) if ( a_neg != b_neg ) else ( b1( 1 ) if op_a < op_b else b1( 0 ) )
+          u_lt  = b1( 1 ) if op_a < op_b else b1( 0 )
+          eq    = b1( 1 ) if op_a == op_b else b1( 0 )
+
+          res = vd_w
+          if is_mvf == b1( 1 ):
+            res = s.fs1_r
+          elif is_vid == b1( 1 ):
+            res = zext( e_idx, 64 )
+          elif is_opm == b1( 1 ):
+            if   funct6 == b6( 0x25 ): res = op_a * op_b                      # vmul
+            elif funct6 == b6( 0x29 ): res = ( op_b * vd_w ) + op_a           # vmadd
+            elif funct6 == b6( 0x2B ): res = op_a - ( op_b * vd_w )           # vnmsub
+            elif funct6 == b6( 0x2D ): res = vd_w + ( op_b * op_a )           # vmacc
+            elif funct6 == b6( 0x2F ): res = vd_w - ( op_b * op_a )           # vnmsac
+          else:
+            sh = op_b[ 0:6 ]
+            if   funct6 == b6( 0x00 ): res = op_a + op_b
+            elif funct6 == b6( 0x02 ): res = op_a - op_b
+            elif funct6 == b6( 0x03 ): res = op_b - op_a
+            elif funct6 == b6( 0x04 ): res = op_a if u_lt == b1( 1 ) else op_b
+            elif funct6 == b6( 0x05 ): res = op_a if s_lt == b1( 1 ) else op_b
+            elif funct6 == b6( 0x06 ): res = op_b if u_lt == b1( 1 ) else op_a
+            elif funct6 == b6( 0x07 ): res = op_b if s_lt == b1( 1 ) else op_a
+            elif funct6 == b6( 0x09 ): res = op_a & op_b
+            elif funct6 == b6( 0x0A ): res = op_a | op_b
+            elif funct6 == b6( 0x0B ): res = op_a ^ op_b
+            elif funct6 == b6( 0x17 ): res = op_b                             # vmv.v.v/x/i
+            elif funct6 == b6( 0x25 ): res = op_a << zext( sh, 64 )
+            elif funct6 == b6( 0x28 ): res = op_a >> zext( sh, 64 )
+            elif funct6 == b6( 0x29 ):
+              sgn_fill = b64( 0xFFFFFFFFFFFFFFFF ) if a_neg == b1( 1 ) else b64( 0 )
+              res = ( op_a >> zext( sh, 64 ) ) | ( sgn_fill << ( b64( 64 ) - zext( sh, 64 ) ) ) if sh != b6( 0 ) else op_a
+
+          if is_cmp == b1( 1 ):
+            c_b = b1( 0 )
+            if   funct6 == b6( 0x18 ): c_b = eq
+            elif funct6 == b6( 0x19 ): c_b = ~eq
+            elif funct6 == b6( 0x1A ): c_b = u_lt
+            elif funct6 == b6( 0x1B ): c_b = s_lt
+            elif funct6 == b6( 0x1C ): c_b = u_lt | eq
+            elif funct6 == b6( 0x1D ): c_b = s_lt | eq
+            elif funct6 == b6( 0x1E ): c_b = ( ~u_lt ) & ( ~eq )
+            elif funct6 == b6( 0x1F ): c_b = ( ~s_lt ) & ( ~eq )
+            if act & ( c_b == b1( 1 ) ):
+              cmp_bits = cmp_bits | ( b64( 1 ) << zext( e_idx[ 0:6 ], 64 ) )
+          elif act == b1( 1 ):
+            wb_e = b1( 1 )
+            wb_d = res
+
+        elif vsew == b3( 2 ):
+          # --- SEW = 32: 2 x 32-bit elements per 64-bit lane (16 elements/reg) ---
+          out64 = vd_w
+          for sub in range( 2 ):
+            e_idx = ( zext( s.reg_idx, 10 ) << b10( 4 ) ) + b10( lane * 2 + sub )
+            v0_w  = s.vrf[ concat( b5( 0 ), e_idx[ 6:9 ] ) ]
+            m_bit = b1( 1 ) if vm == b1( 1 ) else trunc( v0_w >> zext( e_idx[ 0:6 ], 64 ), 1 )
+            act   = ( zext( e_idx, 64 ) < s.vl_r ) & ( m_bit == b1( 1 ) )
+
+            a32 = v2_w[ 32:64 ] if sub == 1 else v2_w[ 0:32 ]
+            d32 = vd_w[ 32:64 ] if sub == 1 else vd_w[ 0:32 ]
+            if   is_mvf == b1( 1 ): b32_v = s.fs1_r[ 0:32 ]
+            elif is_vi  == b1( 1 ): b32_v = trunc( imm5_u if ( funct6 >= b6( 0x25 ) ) else imm5_s, 32 )
+            elif is_vx  == b1( 1 ): b32_v = s.rs1_r[ 0:32 ]
+            else:                   b32_v = v1_w[ 32:64 ] if sub == 1 else v1_w[ 0:32 ]
+
+            a_neg = a32[ 31:32 ]
+            b_neg = b32_v[ 31:32 ]
+            s_lt  = ( b1( 1 ) if a_neg == b1( 1 ) else b1( 0 ) ) if ( a_neg != b_neg ) else ( b1( 1 ) if a32 < b32_v else b1( 0 ) )
+            u_lt  = b1( 1 ) if a32 < b32_v else b1( 0 )
+            eq    = b1( 1 ) if a32 == b32_v else b1( 0 )
+
+            r32 = d32
+            if is_mvf == b1( 1 ):
+              r32 = s.fs1_r[ 0:32 ]
+            elif is_vid == b1( 1 ):
+              r32 = zext( e_idx, 32 )
+            elif is_opm == b1( 1 ):
+              p32 = trunc( zext( a32, 64 ) * zext( b32_v, 64 ), 32 )
+              pd3 = trunc( zext( b32_v, 64 ) * zext( d32, 64 ), 32 )
+              if   funct6 == b6( 0x25 ): r32 = p32
+              elif funct6 == b6( 0x29 ): r32 = pd3 + a32
+              elif funct6 == b6( 0x2B ): r32 = a32 - pd3
+              elif funct6 == b6( 0x2D ): r32 = d32 + p32
+              elif funct6 == b6( 0x2F ): r32 = d32 - p32
+            else:
+              sh5 = b32_v[ 0:5 ]
+              if   funct6 == b6( 0x00 ): r32 = a32 + b32_v
+              elif funct6 == b6( 0x02 ): r32 = a32 - b32_v
+              elif funct6 == b6( 0x03 ): r32 = b32_v - a32
+              elif funct6 == b6( 0x04 ): r32 = a32 if u_lt == b1( 1 ) else b32_v
+              elif funct6 == b6( 0x05 ): r32 = a32 if s_lt == b1( 1 ) else b32_v
+              elif funct6 == b6( 0x06 ): r32 = b32_v if u_lt == b1( 1 ) else a32
+              elif funct6 == b6( 0x07 ): r32 = b32_v if s_lt == b1( 1 ) else a32
+              elif funct6 == b6( 0x09 ): r32 = a32 & b32_v
+              elif funct6 == b6( 0x0A ): r32 = a32 | b32_v
+              elif funct6 == b6( 0x0B ): r32 = a32 ^ b32_v
+              elif funct6 == b6( 0x17 ): r32 = b32_v
+              elif funct6 == b6( 0x25 ): r32 = a32 << zext( sh5, 32 )
+              elif funct6 == b6( 0x28 ): r32 = a32 >> zext( sh5, 32 )
+              elif funct6 == b6( 0x29 ):
+                sf32 = b32( 0xFFFFFFFF ) if a_neg == b1( 1 ) else b32( 0 )
+                r32 = ( a32 >> zext( sh5, 32 ) ) | ( sf32 << ( b32( 32 ) - zext( sh5, 32 ) ) ) if sh5 != b5( 0 ) else a32
+
+            if is_cmp == b1( 1 ):
+              c_b = b1( 0 )
+              if   funct6 == b6( 0x18 ): c_b = eq
+              elif funct6 == b6( 0x19 ): c_b = ~eq
+              elif funct6 == b6( 0x1A ): c_b = u_lt
+              elif funct6 == b6( 0x1B ): c_b = s_lt
+              elif funct6 == b6( 0x1C ): c_b = u_lt | eq
+              elif funct6 == b6( 0x1D ): c_b = s_lt | eq
+              elif funct6 == b6( 0x1E ): c_b = ( ~u_lt ) & ( ~eq )
+              elif funct6 == b6( 0x1F ): c_b = ( ~s_lt ) & ( ~eq )
+              if act & ( c_b == b1( 1 ) ):
+                cmp_bits = cmp_bits | ( b64( 1 ) << zext( e_idx[ 0:6 ], 64 ) )
+            elif act == b1( 1 ):
+              if sub == 0:
+                out64 = ( out64 & b64( 0xFFFFFFFF00000000 ) ) | zext( r32, 64 )
+              else:
+                out64 = ( out64 & b64( 0x00000000FFFFFFFF ) ) | ( zext( r32, 64 ) << b64( 32 ) )
+          if is_cmp == b1( 0 ):
+            wb_e = b1( 1 )
+            wb_d = out64
+
+        elif vsew == b3( 1 ):
+          # --- SEW = 16: 4 x 16-bit elements per 64-bit lane (32 elements/reg) ---
+          out64 = vd_w
+          for sub in range( 4 ):
+            e_idx = ( zext( s.reg_idx, 10 ) << b10( 5 ) ) + b10( lane * 4 + sub )
+            v0_w  = s.vrf[ concat( b5( 0 ), e_idx[ 6:9 ] ) ]
+            m_bit = b1( 1 ) if vm == b1( 1 ) else trunc( v0_w >> zext( e_idx[ 0:6 ], 64 ), 1 )
+            act   = ( zext( e_idx, 64 ) < s.vl_r ) & ( m_bit == b1( 1 ) )
+            sh16  = b64( sub * 16 )
+            a16   = trunc( v2_w >> sh16, 16 )
+            d16   = trunc( vd_w >> sh16, 16 )
+            if   is_vi == b1( 1 ): b16_v = trunc( imm5_u if ( funct6 >= b6( 0x25 ) ) else imm5_s, 16 )
+            elif is_vx == b1( 1 ): b16_v = s.rs1_r[ 0:16 ]
+            else:                  b16_v = trunc( v1_w >> sh16, 16 )
+
+            a_neg = a16[ 15:16 ]
+            b_neg = b16_v[ 15:16 ]
+            s_lt  = ( b1( 1 ) if a_neg == b1( 1 ) else b1( 0 ) ) if ( a_neg != b_neg ) else ( b1( 1 ) if a16 < b16_v else b1( 0 ) )
+            u_lt  = b1( 1 ) if a16 < b16_v else b1( 0 )
+            eq    = b1( 1 ) if a16 == b16_v else b1( 0 )
+
+            r16 = d16
+            if   is_vid == b1( 1 ): r16 = zext( e_idx, 16 )
+            elif is_opm == b1( 1 ):
+              p16 = trunc( zext( a16, 32 ) * zext( b16_v, 32 ), 16 )
+              if   funct6 == b6( 0x25 ): r16 = p16
+              elif funct6 == b6( 0x2D ): r16 = d16 + p16
+              elif funct6 == b6( 0x2F ): r16 = d16 - p16
+            else:
+              if   funct6 == b6( 0x00 ): r16 = a16 + b16_v
+              elif funct6 == b6( 0x02 ): r16 = a16 - b16_v
+              elif funct6 == b6( 0x03 ): r16 = b16_v - a16
+              elif funct6 == b6( 0x09 ): r16 = a16 & b16_v
+              elif funct6 == b6( 0x0A ): r16 = a16 | b16_v
+              elif funct6 == b6( 0x0B ): r16 = a16 ^ b16_v
+              elif funct6 == b6( 0x17 ): r16 = b16_v
+              elif funct6 == b6( 0x25 ): r16 = a16 << zext( b16_v[ 0:4 ], 16 )
+              elif funct6 == b6( 0x28 ): r16 = a16 >> zext( b16_v[ 0:4 ], 16 )
+            if is_cmp == b1( 1 ):
+              c_b = b1( 0 )
+              if   funct6 == b6( 0x18 ): c_b = eq
+              elif funct6 == b6( 0x19 ): c_b = ~eq
+              elif funct6 == b6( 0x1A ): c_b = u_lt
+              elif funct6 == b6( 0x1B ): c_b = s_lt
+              elif funct6 == b6( 0x1C ): c_b = u_lt | eq
+              elif funct6 == b6( 0x1D ): c_b = s_lt | eq
+              elif funct6 == b6( 0x1E ): c_b = ( ~u_lt ) & ( ~eq )
+              elif funct6 == b6( 0x1F ): c_b = ( ~s_lt ) & ( ~eq )
+              if act & ( c_b == b1( 1 ) ):
+                cmp_bits = cmp_bits | ( b64( 1 ) << zext( e_idx[ 0:6 ], 64 ) )
+            elif act == b1( 1 ):
+              m64   = b64( 0xFFFF ) << sh16
+              out64 = ( out64 & ( ~m64 ) ) | ( zext( r16, 64 ) << sh16 )
+          if is_cmp == b1( 0 ):
+            wb_e = b1( 1 )
+            wb_d = out64
+
+        else:
+          # --- SEW = 8: 8 x 8-bit elements per 64-bit lane (64 elements/reg) ---
+          out64 = vd_w
+          for sub in range( 8 ):
+            e_idx = ( zext( s.reg_idx, 10 ) << b10( 6 ) ) + b10( lane * 8 + sub )
+            v0_w  = s.vrf[ concat( b5( 0 ), e_idx[ 6:9 ] ) ]
+            m_bit = b1( 1 ) if vm == b1( 1 ) else trunc( v0_w >> zext( e_idx[ 0:6 ], 64 ), 1 )
+            act   = ( zext( e_idx, 64 ) < s.vl_r ) & ( m_bit == b1( 1 ) )
+            sh8   = b64( sub * 8 )
+            a8    = trunc( v2_w >> sh8, 8 )
+            d8    = trunc( vd_w >> sh8, 8 )
+            if   is_vi == b1( 1 ): b8_v = trunc( imm5_u if ( funct6 >= b6( 0x25 ) ) else imm5_s, 8 )
+            elif is_vx == b1( 1 ): b8_v = s.rs1_r[ 0:8 ]
+            else:                  b8_v = trunc( v1_w >> sh8, 8 )
+
+            a_neg = a8[ 7:8 ]
+            b_neg = b8_v[ 7:8 ]
+            s_lt  = ( b1( 1 ) if a_neg == b1( 1 ) else b1( 0 ) ) if ( a_neg != b_neg ) else ( b1( 1 ) if a8 < b8_v else b1( 0 ) )
+            u_lt  = b1( 1 ) if a8 < b8_v else b1( 0 )
+            eq    = b1( 1 ) if a8 == b8_v else b1( 0 )
+
+            r8 = d8
+            if   is_vid == b1( 1 ): r8 = trunc( e_idx, 8 )
+            elif is_opm == b1( 1 ):
+              p8 = trunc( zext( a8, 16 ) * zext( b8_v, 16 ), 8 )
+              if   funct6 == b6( 0x25 ): r8 = p8
+              elif funct6 == b6( 0x2D ): r8 = d8 + p8
+              elif funct6 == b6( 0x2F ): r8 = d8 - p8
+            else:
+              if   funct6 == b6( 0x00 ): r8 = a8 + b8_v
+              elif funct6 == b6( 0x02 ): r8 = a8 - b8_v
+              elif funct6 == b6( 0x03 ): r8 = b8_v - a8
+              elif funct6 == b6( 0x09 ): r8 = a8 & b8_v
+              elif funct6 == b6( 0x0A ): r8 = a8 | b8_v
+              elif funct6 == b6( 0x0B ): r8 = a8 ^ b8_v
+              elif funct6 == b6( 0x17 ): r8 = b8_v
+              elif funct6 == b6( 0x25 ): r8 = a8 << zext( b8_v[ 0:3 ], 8 )
+              elif funct6 == b6( 0x28 ): r8 = a8 >> zext( b8_v[ 0:3 ], 8 )
+            if is_cmp == b1( 1 ):
+              c_b = b1( 0 )
+              if   funct6 == b6( 0x18 ): c_b = eq
+              elif funct6 == b6( 0x19 ): c_b = ~eq
+              elif funct6 == b6( 0x1A ): c_b = u_lt
+              elif funct6 == b6( 0x1B ): c_b = s_lt
+              elif funct6 == b6( 0x1C ): c_b = u_lt | eq
+              elif funct6 == b6( 0x1D ): c_b = s_lt | eq
+              elif funct6 == b6( 0x1E ): c_b = ( ~u_lt ) & ( ~eq )
+              elif funct6 == b6( 0x1F ): c_b = ( ~s_lt ) & ( ~eq )
+              if act & ( c_b == b1( 1 ) ):
+                cmp_bits = cmp_bits | ( b64( 1 ) << zext( e_idx[ 0:6 ], 64 ) )
+            elif act == b1( 1 ):
+              m64   = b64( 0xFF ) << sh8
+              out64 = ( out64 & ( ~m64 ) ) | ( zext( r8, 64 ) << sh8 )
+          if is_cmp == b1( 0 ):
+            wb_e = b1( 1 )
+            wb_d = out64
+
+        s.int_wb_en_w[ lane ]  @= wb_e
+        s.int_wb_dat_w[ lane ] @= wb_d
+
+      s.int_cmp_bits_w @= cmp_bits
+      s.int_is_cmp_w   @= is_cmp
 
     #---------------------------------------------------------------------
     # 2. Sequential RVV 1.0 Execution FSM & 512-Bit Vector Register File
@@ -849,290 +1152,15 @@ class VecUnit( Component ):
         # (1 cycle for LMUL=1, up to 8 cycles for LMUL=8!)
         # --------------------------------------------------------------
         elif s.state == b3( VS_INT_EXEC ):
-          funct6 = s.inst_r[ 26:32 ]
-          funct3 = s.inst_r[ 12:15 ]
-          vs1_b  = s.inst_r[ 15:20 ]
-          vs2_b  = s.inst_r[ 20:25 ]
-          vd_b   = s.inst_r[ 7:12 ]
-          vm     = s.inst_r[ 25:26 ]
-          vsew   = s.vtype_r[ 3:6 ]
-          ri5    = zext( s.reg_idx, 5 )
-          r_s1   = vs1_b + ri5
-          r_s2   = vs2_b + ri5
-          r_vd   = vd_b  + ri5
-
-          # Immediate / scalar operand
-          imm5_s = sext( vs1_b, 64 )
-          imm5_u = zext( vs1_b, 64 )
-          is_vi  = funct3 == b3( 3 )
-          is_vx  = ( funct3 == b3( 4 ) ) | ( funct3 == b3( 6 ) )
-          is_mvf = ( funct3 == b3( 5 ) ) & ( funct6 == b6( 0x17 ) )
-          is_opm = ( funct3 == b3( 2 ) ) | ( funct3 == b3( 6 ) )
-          is_cmp = ( ~is_opm ) & ( ~is_mvf ) & ( funct6 >= b6( 0x18 ) ) & ( funct6 <= b6( 0x1F ) )
-          is_vid = ( funct3 == b3( 2 ) ) & ( funct6 == b6( 0x14 ) ) & ( vs1_b == b5( 17 ) )
-
-          # Mask comparison writeback accumulator (up to 64 bits per reg)
-          cmp_bits = b64( 0 )
+          vd_b = s.inst_r[ 7:12 ]
+          vsew = s.vtype_r[ 3:6 ]
+          r_vd = vd_b + zext( s.reg_idx, 5 )
 
           for lane in range( NLANES ):
-            l3   = b3( lane )
-            v2_w = s.vrf[ concat( r_s2, l3 ) ]
-            v1_w = s.vrf[ concat( r_s1, l3 ) ]
-            vd_w = s.vrf[ concat( r_vd, l3 ) ]
+            if s.int_wb_en_w[ lane ] == b1( 1 ):
+              s.vrf[ concat( r_vd, b3( lane ) ) ] <<= s.int_wb_dat_w[ lane ]
 
-            if vsew == b3( 3 ):
-              # --- SEW = 64: 1 x 64-bit element per lane (8 elements/reg) ---
-              e_idx = ( zext( s.reg_idx, 10 ) << b10( 3 ) ) + b10( lane )
-              v0_w  = s.vrf[ concat( b5( 0 ), e_idx[ 6:9 ] ) ]
-              m_bit = b1( 1 ) if vm == b1( 1 ) else trunc( v0_w >> zext( e_idx[ 0:6 ], 64 ), 1 )
-              act   = ( zext( e_idx, 64 ) < s.vl_r ) & ( m_bit == b1( 1 ) )
-
-              op_a  = v2_w
-              if   is_mvf == b1( 1 ): op_b = s.fs1_r
-              elif is_vi  == b1( 1 ): op_b = imm5_u if ( funct6 >= b6( 0x25 ) ) else imm5_s
-              elif is_vx  == b1( 1 ): op_b = s.rs1_r
-              else:                   op_b = v1_w
-
-              # Signed comparison helper
-              a_neg = op_a[ 63:64 ]
-              b_neg = op_b[ 63:64 ]
-              s_lt  = ( b1( 1 ) if a_neg == b1( 1 ) else b1( 0 ) ) if ( a_neg != b_neg ) else ( b1( 1 ) if op_a < op_b else b1( 0 ) )
-              u_lt  = b1( 1 ) if op_a < op_b else b1( 0 )
-              eq    = b1( 1 ) if op_a == op_b else b1( 0 )
-
-              res = vd_w
-              if is_mvf == b1( 1 ):
-                res = s.fs1_r
-              elif is_vid == b1( 1 ):
-                res = zext( e_idx, 64 )
-              elif is_opm == b1( 1 ):
-                if   funct6 == b6( 0x25 ): res = op_a * op_b                      # vmul
-                elif funct6 == b6( 0x29 ): res = ( op_b * vd_w ) + op_a           # vmadd
-                elif funct6 == b6( 0x2B ): res = op_a - ( op_b * vd_w )           # vnmsub
-                elif funct6 == b6( 0x2D ): res = vd_w + ( op_b * op_a )           # vmacc
-                elif funct6 == b6( 0x2F ): res = vd_w - ( op_b * op_a )           # vnmsac
-              else:
-                sh = op_b[ 0:6 ]
-                if   funct6 == b6( 0x00 ): res = op_a + op_b
-                elif funct6 == b6( 0x02 ): res = op_a - op_b
-                elif funct6 == b6( 0x03 ): res = op_b - op_a
-                elif funct6 == b6( 0x04 ): res = op_a if u_lt == b1( 1 ) else op_b
-                elif funct6 == b6( 0x05 ): res = op_a if s_lt == b1( 1 ) else op_b
-                elif funct6 == b6( 0x06 ): res = op_b if u_lt == b1( 1 ) else op_a
-                elif funct6 == b6( 0x07 ): res = op_b if s_lt == b1( 1 ) else op_a
-                elif funct6 == b6( 0x09 ): res = op_a & op_b
-                elif funct6 == b6( 0x0A ): res = op_a | op_b
-                elif funct6 == b6( 0x0B ): res = op_a ^ op_b
-                elif funct6 == b6( 0x17 ): res = op_b                             # vmv.v.v/x/i
-                elif funct6 == b6( 0x25 ): res = op_a << zext( sh, 64 )
-                elif funct6 == b6( 0x28 ): res = op_a >> zext( sh, 64 )
-                elif funct6 == b6( 0x29 ):
-                  # Arithmetic right shift (<=64b pure RTL)
-                  sgn_fill = b64( 0xFFFFFFFFFFFFFFFF ) if a_neg == b1( 1 ) else b64( 0 )
-                  res = ( op_a >> zext( sh, 64 ) ) | ( sgn_fill << ( b64( 64 ) - zext( sh, 64 ) ) ) if sh != b6( 0 ) else op_a
-
-              if is_cmp == b1( 1 ):
-                c_b = b1( 0 )
-                if   funct6 == b6( 0x18 ): c_b = eq
-                elif funct6 == b6( 0x19 ): c_b = ~eq
-                elif funct6 == b6( 0x1A ): c_b = u_lt
-                elif funct6 == b6( 0x1B ): c_b = s_lt
-                elif funct6 == b6( 0x1C ): c_b = u_lt | eq
-                elif funct6 == b6( 0x1D ): c_b = s_lt | eq
-                elif funct6 == b6( 0x1E ): c_b = ( ~u_lt ) & ( ~eq )
-                elif funct6 == b6( 0x1F ): c_b = ( ~s_lt ) & ( ~eq )
-                if act & ( c_b == b1( 1 ) ):
-                  cmp_bits = cmp_bits | ( b64( 1 ) << zext( e_idx[ 0:6 ], 64 ) )
-              elif act == b1( 1 ):
-                s.vrf[ concat( r_vd, l3 ) ] <<= res
-
-            elif vsew == b3( 2 ):
-              # --- SEW = 32: 2 x 32-bit elements per 64-bit lane (16 elements/reg) ---
-              out64 = vd_w
-              for sub in range( 2 ):
-                e_idx = ( zext( s.reg_idx, 10 ) << b10( 4 ) ) + b10( lane * 2 + sub )
-                v0_w  = s.vrf[ concat( b5( 0 ), e_idx[ 6:9 ] ) ]
-                m_bit = b1( 1 ) if vm == b1( 1 ) else trunc( v0_w >> zext( e_idx[ 0:6 ], 64 ), 1 )
-                act   = ( zext( e_idx, 64 ) < s.vl_r ) & ( m_bit == b1( 1 ) )
-
-                a32 = v2_w[ 32:64 ] if sub == 1 else v2_w[ 0:32 ]
-                d32 = vd_w[ 32:64 ] if sub == 1 else vd_w[ 0:32 ]
-                if   is_mvf == b1( 1 ): b32_v = s.fs1_r[ 0:32 ]
-                elif is_vi  == b1( 1 ): b32_v = trunc( imm5_u if ( funct6 >= b6( 0x25 ) ) else imm5_s, 32 )
-                elif is_vx  == b1( 1 ): b32_v = s.rs1_r[ 0:32 ]
-                else:                   b32_v = v1_w[ 32:64 ] if sub == 1 else v1_w[ 0:32 ]
-
-                a_neg = a32[ 31:32 ]
-                b_neg = b32_v[ 31:32 ]
-                s_lt  = ( b1( 1 ) if a_neg == b1( 1 ) else b1( 0 ) ) if ( a_neg != b_neg ) else ( b1( 1 ) if a32 < b32_v else b1( 0 ) )
-                u_lt  = b1( 1 ) if a32 < b32_v else b1( 0 )
-                eq    = b1( 1 ) if a32 == b32_v else b1( 0 )
-
-                r32 = d32
-                if is_mvf == b1( 1 ):
-                  r32 = s.fs1_r[ 0:32 ]
-                elif is_vid == b1( 1 ):
-                  r32 = zext( e_idx, 32 )
-                elif is_opm == b1( 1 ):
-                  p32 = trunc( zext( a32, 64 ) * zext( b32_v, 64 ), 32 )
-                  pd3 = trunc( zext( b32_v, 64 ) * zext( d32, 64 ), 32 )
-                  if   funct6 == b6( 0x25 ): r32 = p32
-                  elif funct6 == b6( 0x29 ): r32 = pd3 + a32
-                  elif funct6 == b6( 0x2B ): r32 = a32 - pd3
-                  elif funct6 == b6( 0x2D ): r32 = d32 + p32
-                  elif funct6 == b6( 0x2F ): r32 = d32 - p32
-                else:
-                  sh5 = b32_v[ 0:5 ]
-                  if   funct6 == b6( 0x00 ): r32 = a32 + b32_v
-                  elif funct6 == b6( 0x02 ): r32 = a32 - b32_v
-                  elif funct6 == b6( 0x03 ): r32 = b32_v - a32
-                  elif funct6 == b6( 0x04 ): r32 = a32 if u_lt == b1( 1 ) else b32_v
-                  elif funct6 == b6( 0x05 ): r32 = a32 if s_lt == b1( 1 ) else b32_v
-                  elif funct6 == b6( 0x06 ): r32 = b32_v if u_lt == b1( 1 ) else a32
-                  elif funct6 == b6( 0x07 ): r32 = b32_v if s_lt == b1( 1 ) else a32
-                  elif funct6 == b6( 0x09 ): r32 = a32 & b32_v
-                  elif funct6 == b6( 0x0A ): r32 = a32 | b32_v
-                  elif funct6 == b6( 0x0B ): r32 = a32 ^ b32_v
-                  elif funct6 == b6( 0x17 ): r32 = b32_v
-                  elif funct6 == b6( 0x25 ): r32 = a32 << zext( sh5, 32 )
-                  elif funct6 == b6( 0x28 ): r32 = a32 >> zext( sh5, 32 )
-                  elif funct6 == b6( 0x29 ):
-                    sf32 = b32( 0xFFFFFFFF ) if a_neg == b1( 1 ) else b32( 0 )
-                    r32 = ( a32 >> zext( sh5, 32 ) ) | ( sf32 << ( b32( 32 ) - zext( sh5, 32 ) ) ) if sh5 != b5( 0 ) else a32
-
-                if is_cmp == b1( 1 ):
-                  c_b = b1( 0 )
-                  if   funct6 == b6( 0x18 ): c_b = eq
-                  elif funct6 == b6( 0x19 ): c_b = ~eq
-                  elif funct6 == b6( 0x1A ): c_b = u_lt
-                  elif funct6 == b6( 0x1B ): c_b = s_lt
-                  elif funct6 == b6( 0x1C ): c_b = u_lt | eq
-                  elif funct6 == b6( 0x1D ): c_b = s_lt | eq
-                  elif funct6 == b6( 0x1E ): c_b = ( ~u_lt ) & ( ~eq )
-                  elif funct6 == b6( 0x1F ): c_b = ( ~s_lt ) & ( ~eq )
-                  if act & ( c_b == b1( 1 ) ):
-                    cmp_bits = cmp_bits | ( b64( 1 ) << zext( e_idx[ 0:6 ], 64 ) )
-                elif act == b1( 1 ):
-                  if sub == 0:
-                    out64 = ( out64 & b64( 0xFFFFFFFF00000000 ) ) | zext( r32, 64 )
-                  else:
-                    out64 = ( out64 & b64( 0x00000000FFFFFFFF ) ) | ( zext( r32, 64 ) << b64( 32 ) )
-              if is_cmp == b1( 0 ):
-                s.vrf[ concat( r_vd, l3 ) ] <<= out64
-
-            elif vsew == b3( 1 ):
-              # --- SEW = 16: 4 x 16-bit elements per 64-bit lane (32 elements/reg) ---
-              out64 = vd_w
-              for sub in range( 4 ):
-                e_idx = ( zext( s.reg_idx, 10 ) << b10( 5 ) ) + b10( lane * 4 + sub )
-                v0_w  = s.vrf[ concat( b5( 0 ), e_idx[ 6:9 ] ) ]
-                m_bit = b1( 1 ) if vm == b1( 1 ) else trunc( v0_w >> zext( e_idx[ 0:6 ], 64 ), 1 )
-                act   = ( zext( e_idx, 64 ) < s.vl_r ) & ( m_bit == b1( 1 ) )
-                sh16  = b64( sub * 16 )
-                a16   = trunc( v2_w >> sh16, 16 )
-                d16   = trunc( vd_w >> sh16, 16 )
-                if   is_vi == b1( 1 ): b16_v = trunc( imm5_u if ( funct6 >= b6( 0x25 ) ) else imm5_s, 16 )
-                elif is_vx == b1( 1 ): b16_v = s.rs1_r[ 0:16 ]
-                else:                  b16_v = trunc( v1_w >> sh16, 16 )
-
-                a_neg = a16[ 15:16 ]
-                b_neg = b16_v[ 15:16 ]
-                s_lt  = ( b1( 1 ) if a_neg == b1( 1 ) else b1( 0 ) ) if ( a_neg != b_neg ) else ( b1( 1 ) if a16 < b16_v else b1( 0 ) )
-                u_lt  = b1( 1 ) if a16 < b16_v else b1( 0 )
-                eq    = b1( 1 ) if a16 == b16_v else b1( 0 )
-
-                r16 = d16
-                if   is_vid == b1( 1 ): r16 = zext( e_idx, 16 )
-                elif is_opm == b1( 1 ):
-                  p16 = trunc( zext( a16, 32 ) * zext( b16_v, 32 ), 16 )
-                  if   funct6 == b6( 0x25 ): r16 = p16
-                  elif funct6 == b6( 0x2D ): r16 = d16 + p16
-                  elif funct6 == b6( 0x2F ): r16 = d16 - p16
-                else:
-                  if   funct6 == b6( 0x00 ): r16 = a16 + b16_v
-                  elif funct6 == b6( 0x02 ): r16 = a16 - b16_v
-                  elif funct6 == b6( 0x03 ): r16 = b16_v - a16
-                  elif funct6 == b6( 0x09 ): r16 = a16 & b16_v
-                  elif funct6 == b6( 0x0A ): r16 = a16 | b16_v
-                  elif funct6 == b6( 0x0B ): r16 = a16 ^ b16_v
-                  elif funct6 == b6( 0x17 ): r16 = b16_v
-                  elif funct6 == b6( 0x25 ): r16 = a16 << zext( b16_v[ 0:4 ], 16 )
-                  elif funct6 == b6( 0x28 ): r16 = a16 >> zext( b16_v[ 0:4 ], 16 )
-                if is_cmp == b1( 1 ):
-                  c_b = b1( 0 )
-                  if   funct6 == b6( 0x18 ): c_b = eq
-                  elif funct6 == b6( 0x19 ): c_b = ~eq
-                  elif funct6 == b6( 0x1A ): c_b = u_lt
-                  elif funct6 == b6( 0x1B ): c_b = s_lt
-                  elif funct6 == b6( 0x1C ): c_b = u_lt | eq
-                  elif funct6 == b6( 0x1D ): c_b = s_lt | eq
-                  elif funct6 == b6( 0x1E ): c_b = ( ~u_lt ) & ( ~eq )
-                  elif funct6 == b6( 0x1F ): c_b = ( ~s_lt ) & ( ~eq )
-                  if act & ( c_b == b1( 1 ) ):
-                    cmp_bits = cmp_bits | ( b64( 1 ) << zext( e_idx[ 0:6 ], 64 ) )
-                elif act == b1( 1 ):
-                  m64   = b64( 0xFFFF ) << sh16
-                  out64 = ( out64 & ( ~m64 ) ) | ( zext( r16, 64 ) << sh16 )
-              if is_cmp == b1( 0 ):
-                s.vrf[ concat( r_vd, l3 ) ] <<= out64
-
-            else:
-              # --- SEW = 8: 8 x 8-bit elements per 64-bit lane (64 elements/reg) ---
-              out64 = vd_w
-              for sub in range( 8 ):
-                e_idx = ( zext( s.reg_idx, 10 ) << b10( 6 ) ) + b10( lane * 8 + sub )
-                v0_w  = s.vrf[ concat( b5( 0 ), e_idx[ 6:9 ] ) ]
-                m_bit = b1( 1 ) if vm == b1( 1 ) else trunc( v0_w >> zext( e_idx[ 0:6 ], 64 ), 1 )
-                act   = ( zext( e_idx, 64 ) < s.vl_r ) & ( m_bit == b1( 1 ) )
-                sh8   = b64( sub * 8 )
-                a8    = trunc( v2_w >> sh8, 8 )
-                d8    = trunc( vd_w >> sh8, 8 )
-                if   is_vi == b1( 1 ): b8_v = trunc( imm5_u if ( funct6 >= b6( 0x25 ) ) else imm5_s, 8 )
-                elif is_vx == b1( 1 ): b8_v = s.rs1_r[ 0:8 ]
-                else:                  b8_v = trunc( v1_w >> sh8, 8 )
-
-                a_neg = a8[ 7:8 ]
-                b_neg = b8_v[ 7:8 ]
-                s_lt  = ( b1( 1 ) if a_neg == b1( 1 ) else b1( 0 ) ) if ( a_neg != b_neg ) else ( b1( 1 ) if a8 < b8_v else b1( 0 ) )
-                u_lt  = b1( 1 ) if a8 < b8_v else b1( 0 )
-                eq    = b1( 1 ) if a8 == b8_v else b1( 0 )
-
-                r8 = d8
-                if   is_vid == b1( 1 ): r8 = trunc( e_idx, 8 )
-                elif is_opm == b1( 1 ):
-                  p8 = trunc( zext( a8, 16 ) * zext( b8_v, 16 ), 8 )
-                  if   funct6 == b6( 0x25 ): r8 = p8
-                  elif funct6 == b6( 0x2D ): r8 = d8 + p8
-                  elif funct6 == b6( 0x2F ): r8 = d8 - p8
-                else:
-                  if   funct6 == b6( 0x00 ): r8 = a8 + b8_v
-                  elif funct6 == b6( 0x02 ): r8 = a8 - b8_v
-                  elif funct6 == b6( 0x03 ): r8 = b8_v - a8
-                  elif funct6 == b6( 0x09 ): r8 = a8 & b8_v
-                  elif funct6 == b6( 0x0A ): r8 = a8 | b8_v
-                  elif funct6 == b6( 0x0B ): r8 = a8 ^ b8_v
-                  elif funct6 == b6( 0x17 ): r8 = b8_v
-                  elif funct6 == b6( 0x25 ): r8 = a8 << zext( b8_v[ 0:3 ], 8 )
-                  elif funct6 == b6( 0x28 ): r8 = a8 >> zext( b8_v[ 0:3 ], 8 )
-                if is_cmp == b1( 1 ):
-                  c_b = b1( 0 )
-                  if   funct6 == b6( 0x18 ): c_b = eq
-                  elif funct6 == b6( 0x19 ): c_b = ~eq
-                  elif funct6 == b6( 0x1A ): c_b = u_lt
-                  elif funct6 == b6( 0x1B ): c_b = s_lt
-                  elif funct6 == b6( 0x1C ): c_b = u_lt | eq
-                  elif funct6 == b6( 0x1D ): c_b = s_lt | eq
-                  elif funct6 == b6( 0x1E ): c_b = ( ~u_lt ) & ( ~eq )
-                  elif funct6 == b6( 0x1F ): c_b = ( ~s_lt ) & ( ~eq )
-                  if act & ( c_b == b1( 1 ) ):
-                    cmp_bits = cmp_bits | ( b64( 1 ) << zext( e_idx[ 0:6 ], 64 ) )
-                elif act == b1( 1 ):
-                  m64   = b64( 0xFF ) << sh8
-                  out64 = ( out64 & ( ~m64 ) ) | ( zext( r8, 64 ) << sh8 )
-              if is_cmp == b1( 0 ):
-                s.vrf[ concat( r_vd, l3 ) ] <<= out64
-
-          if is_cmp == b1( 1 ):
+          if s.int_is_cmp_w == b1( 1 ):
             # Write mask destination register bit-vector across 512b VRF lanes
             if   vsew == b3( 0 ):
               cmp_lane = s.reg_idx[ 0:3 ]
@@ -1147,9 +1175,9 @@ class VecUnit( Component ):
               cmp_lane = b3( 0 )
               cmp_clr  = b1( 1 ) if s.reg_idx == b4( 0 ) else b1( 0 )
             if cmp_clr == b1( 1 ):
-              s.vrf[ concat( vd_b, cmp_lane ) ] <<= cmp_bits
+              s.vrf[ concat( vd_b, cmp_lane ) ] <<= s.int_cmp_bits_w
             else:
-              s.vrf[ concat( vd_b, cmp_lane ) ] <<= s.vrf[ concat( vd_b, cmp_lane ) ] | cmp_bits
+              s.vrf[ concat( vd_b, cmp_lane ) ] <<= s.vrf[ concat( vd_b, cmp_lane ) ] | s.int_cmp_bits_w
 
           if ( s.reg_idx + b4( 1 ) ) >= s.reg_cnt:
             s.state         <<= b3( VS_IDLE )
