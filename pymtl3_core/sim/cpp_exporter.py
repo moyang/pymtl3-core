@@ -600,24 +600,18 @@ def export_core_to_cpp(out_dir: str, core: str = DEFAULT_CORE) -> ExportedCoreRe
 
       num_signals = len(builder.signal_list)
       nbits_init_str = ", ".join(str(int(b.nbits)) for b in builder.signal_list)
-      slot_binds = []
+      _reg_code = {"ff32": 0, "comb32": 1, "ff64": 2, "comb64": 3}
+      slot_bind_rows = []
       for sidx, b in enumerate(builder.signal_list):
         if (int(b.nbits) + 63) // 64 == 1:
           loc = arena.loc.get(id(b))
           if loc is not None:
             reg, aidx, _ = loc
-            if reg == "ff32":
-              slot_binds.append(f"        storage[{sidx}].big_val = reinterpret_cast<uint64_t*>(&ff32In.ptr[{aidx}]);")
-              slot_binds.append(f"        storage[{sidx}].big_next = reinterpret_cast<uint64_t*>(&ff32Out.ptr[{aidx}]);")
-            elif reg == "comb32":
-              slot_binds.append(f"        storage[{sidx}].big_val = reinterpret_cast<uint64_t*>(&comb32.ptr[{aidx}]);")
-              slot_binds.append(f"        storage[{sidx}].big_next = reinterpret_cast<uint64_t*>(&comb32.ptr[{aidx}]);")
-            elif reg == "ff64":
-              slot_binds.append(f"        storage[{sidx}].big_val = &ff64In.ptr[{aidx}];")
-              slot_binds.append(f"        storage[{sidx}].big_next = &ff64Out.ptr[{aidx}];")
-            elif reg == "comb64":
-              slot_binds.append(f"        storage[{sidx}].big_val = &comb64.ptr[{aidx}];")
-              slot_binds.append(f"        storage[{sidx}].big_next = &comb64.ptr[{aidx}];")
+            rc = _reg_code.get(reg)
+            if rc is not None:
+              slot_bind_rows.append(f"{{{sidx}U,{aidx}U,{rc}U}}")
+      slot_binds_init = ", ".join(slot_bind_rows) if slot_bind_rows else "{0U,0U,255U}"
+      num_slot_binds = len(slot_bind_rows)
 
       init_stmts = []
       for aidx, b in enumerate(arena.ff32_objs):
@@ -679,7 +673,9 @@ def export_core_to_cpp(out_dir: str, core: str = DEFAULT_CORE) -> ExportedCoreRe
           "    (void)F32I;(void)F32O;(void)C32;(void)F64I;(void)F64O;(void)C64;(void)S;",
           ff_body,
           "}",
-          f"static constexpr uint32_t kSignalNbits[{max(1, num_signals)}] = {{ {nbits_init_str or '1'} }};",
+          f"static const uint32_t kSignalNbits[{max(1, num_signals)}] = {{ {nbits_init_str or '1'} }};",
+          "struct _SlotBind { uint32_t sidx; uint32_t aidx; uint8_t reg; };",
+          f"static const _SlotBind kSlotBinds[{max(1, num_slot_binds)}] = {{ {slot_binds_init} }};",
           f"struct {model_cls}::Impl {{",
           "    AlignedArena<uint32_t> ff32In, ff32Out, comb32;",
           "    AlignedArena<uint64_t> ff64In, ff64Out, comb64;",
@@ -701,7 +697,16 @@ def export_core_to_cpp(out_dir: str, core: str = DEFAULT_CORE) -> ExportedCoreRe
           "            }",
           "            slots[i] = &storage[i];",
           "        }",
-          "\n".join(slot_binds),
+          f"        for (size_t i = 0; i < {num_slot_binds}U; ++i) {{",
+          "            const auto& sb = kSlotBinds[i];",
+          "            switch (sb.reg) {",
+          "                case 0: storage[sb.sidx].big_val = reinterpret_cast<uint64_t*>(&ff32In.ptr[sb.aidx]); storage[sb.sidx].big_next = reinterpret_cast<uint64_t*>(&ff32Out.ptr[sb.aidx]); break;",
+          "                case 1: storage[sb.sidx].big_val = reinterpret_cast<uint64_t*>(&comb32.ptr[sb.aidx]); storage[sb.sidx].big_next = reinterpret_cast<uint64_t*>(&comb32.ptr[sb.aidx]); break;",
+          "                case 2: storage[sb.sidx].big_val = &ff64In.ptr[sb.aidx]; storage[sb.sidx].big_next = &ff64Out.ptr[sb.aidx]; break;",
+          "                case 3: storage[sb.sidx].big_val = &comb64.ptr[sb.aidx]; storage[sb.sidx].big_next = &comb64.ptr[sb.aidx]; break;",
+          "                default: break;",
+          "            }",
+          "        }",
           "\n".join(init_stmts),
           "    }",
           "};",

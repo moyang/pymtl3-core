@@ -27,7 +27,7 @@ from .registry import (
   load_entry_point_cores,
   register_core,
 )
-from .rv64 import FsmProc, InOrderProc, OooProc
+from .rv64 import FsmProc, HpOooProc, InOrderProc, OooProc
 
 __all__ = [
   "CORE_ENTRY_POINT_GROUP",
@@ -35,6 +35,7 @@ __all__ = [
   "DEFAULT_CORE",
   "EXPORTED_SCALAR_SIGNALS",
   "FsmProc",
+  "HpOooProc",
   "InOrderProc",
   "OooProc",
   "REQUIRED_MEM_INTERFACES",

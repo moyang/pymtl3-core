@@ -24,13 +24,16 @@ from typing import Dict, List, Optional, Tuple, Type
 
 from pymtl3 import Component
 
-from .rv64 import FsmProc, InOrderProc, OooProc
+from .rv64 import FsmProc, HpOooProc, InOrderProc, OooProc
 
 CORE_ENTRY_POINT_GROUP = "pymtl3_core.cores"
 DEFAULT_CORE           = "fsm"
 
 RV64GC_EXTENSIONS: Tuple[ str, ... ] = (
   "I", "M", "A", "F", "D", "C", "Zicsr", "Zifencei",
+)
+RV64GCV_EXTENSIONS: Tuple[ str, ... ] = (
+  "I", "M", "A", "F", "D", "C", "V", "Zicsr", "Zifencei",
 )
 
 _REGISTRY: Dict[ str, "CoreSpec" ] = {}
@@ -215,5 +218,26 @@ register_core(
       "SQ with store-to-load forwarding, 1 KiB multi-line I-cache, BTB/"
       "GShare/RAS, and split ITLB/DTLB (inspired by UC Berkeley BOOM)."
     ),
+  )
+)
+
+register_core(
+  CoreSpec(
+    name        = "hp_ooo",
+    core_cls    = HpOooProc,
+    microarch   = "10-wide supercore out-of-order RV64GCV (512-ROB, 512b RVV)",
+    description = (
+      "Apple M6 / ARM Neoverse V4-class 10-wide superscalar out-of-order "
+      "RV64GCV + Privileged v1.12 + Sv39 supercore with 512-entry ROB, "
+      "16-slot hardware branch checkpoint RAT, 112-entry distributed "
+      "scheduler (4x16 IntIQ + 32 MemIQ + 16 FpIQ, 12-wide scalar issue), "
+      "8 ALU + 2 FPU + 192 KiB 6-way L1I (64 B/cycle) + 128 KiB 8-way 2R "
+      "L1D + 1.5 MiB 12-way Private Unified L2 + 32-entry 2-port SQ, "
+      "4-table geometric TAGE (24b GHR) + Loop Predictor + 128-entry "
+      "2-way BTB + 32-entry iBTB + 16-entry RAS, and 512-bit RVV 1.0 "
+      "(Zve64d, VLEN=512, 8x FPU SIMD lanes)."
+    ),
+    isa         = "rv64gcv",
+    extensions  = RV64GCV_EXTENSIONS,
   )
 )
