@@ -83,12 +83,21 @@ from ..isa.defs import (
   CSR_STVAL,
   CSR_STVEC,
   CSR_TIME,
+  CSR_VCSR,
+  CSR_VL,
+  CSR_VLENB,
+  CSR_VSTART,
+  CSR_VTYPE,
+  CSR_VXRM,
+  CSR_VXSAT,
   MEDELEG_WR_MASK,
   MIDELEG_WR_MASK,
   MIE_WR_MASK,
   MIP_SW_WR_MASK,
   MISA_RV64GC_SU,
+  MISA_RV64GCV_SU,
   MSTATUS_FIXED_HI,
+  MSTATUS_V_WR_MASK,
   MSTATUS_WR_MASK,
   PRIV_M,
   PRIV_S,
@@ -96,6 +105,8 @@ from ..isa.defs import (
   SATP_MODE_BARE,
   SATP_MODE_SV39,
   SSTATUS_RD_MASK,
+  SSTATUS_V_RD_MASK,
+  SSTATUS_V_WR_MASK,
   SSTATUS_WR_MASK,
 )
 
@@ -105,7 +116,14 @@ from ..isa.defs import (
 
 class CsrFile( Component ):
 
-  def construct( s ):
+  def construct( s, has_vector: bool = False, vlen_bytes: int = 64 ):
+    s.has_vector = has_vector
+    s.vlen_bytes = vlen_bytes
+
+    misa_val    = MISA_RV64GCV_SU if has_vector else MISA_RV64GC_SU
+    ms_wr_mask  = MSTATUS_V_WR_MASK if has_vector else MSTATUS_WR_MASK
+    ss_rd_mask  = SSTATUS_V_RD_MASK if has_vector else SSTATUS_RD_MASK
+    ss_wr_mask  = SSTATUS_V_WR_MASK if has_vector else SSTATUS_WR_MASK
 
     #---------------------------------------------------------------------
     # Interface
@@ -174,6 +192,57 @@ class CsrFile( Component ):
     s.minstret_out  = OutPort( Bits64 )
     s.stats_en_out  = OutPort( Bits1 )
 
+    # Internal vector CSR plumbing (connected to ports when has_vector=True)
+    s.v_vs_set_dirty = Wire( Bits1  )
+    s.v_vcfg_we      = Wire( Bits1  )
+    s.v_vcfg_vl      = Wire( Bits64 )
+    s.v_vcfg_vtype   = Wire( Bits64 )
+    s.v_vstart_we    = Wire( Bits1  )
+    s.v_vstart_in    = Wire( Bits64 )
+    s.v_vxsat_set    = Wire( Bits1  )
+    s.v_vs_on        = Wire( Bits1  )
+    s.v_vl_out       = Wire( Bits64 )
+    s.v_vtype_out    = Wire( Bits64 )
+    s.v_vstart_out   = Wire( Bits64 )
+    s.v_vxrm_out     = Wire( Bits2  )
+
+    if has_vector:
+      s.vs_set_dirty = InPort ( Bits1  )
+      s.vcfg_we      = InPort ( Bits1  )
+      s.vcfg_vl      = InPort ( Bits64 )
+      s.vcfg_vtype   = InPort ( Bits64 )
+      s.vstart_we    = InPort ( Bits1  )
+      s.vstart_in    = InPort ( Bits64 )
+      s.vxsat_set    = InPort ( Bits1  )
+      s.vs_on        = OutPort( Bits1  )
+      s.vl_out       = OutPort( Bits64 )
+      s.vtype_out    = OutPort( Bits64 )
+      s.vstart_out   = OutPort( Bits64 )
+      s.vxrm_out     = OutPort( Bits2  )
+
+      s.v_vs_set_dirty //= s.vs_set_dirty
+      s.v_vcfg_we      //= s.vcfg_we
+      s.v_vcfg_vl      //= s.vcfg_vl
+      s.v_vcfg_vtype   //= s.vcfg_vtype
+      s.v_vstart_we    //= s.vstart_we
+      s.v_vstart_in    //= s.vstart_in
+      s.v_vxsat_set    //= s.vxsat_set
+      s.vs_on          //= s.v_vs_on
+      s.vl_out         //= s.v_vl_out
+      s.vtype_out      //= s.v_vtype_out
+      s.vstart_out     //= s.v_vstart_out
+      s.vxrm_out       //= s.v_vxrm_out
+    else:
+      s.v_vs_set_dirty //= b1( 0 )
+      s.v_vcfg_we      //= b1( 0 )
+      s.v_vcfg_vl      //= b64( 0 )
+      s.v_vcfg_vtype   //= b64( 0 )
+      s.v_vstart_we    //= b1( 0 )
+      s.v_vstart_in    //= b64( 0 )
+      s.v_vxsat_set    //= b1( 0 )
+
+    hv_en = 1 if has_vector else 0
+
     #---------------------------------------------------------------------
     # Architectural CSR Registers
     #---------------------------------------------------------------------
@@ -205,6 +274,11 @@ class CsrFile( Component ):
     s.csr_stval         = Wire( Bits64 )
     s.csr_satp          = Wire( Bits64 )
     s.csr_stats_en      = Wire( Bits64 )
+    s.csr_vstart        = Wire( Bits64 )
+    s.csr_vxsat         = Wire( Bits1  )
+    s.csr_vxrm          = Wire( Bits2  )
+    s.csr_vl            = Wire( Bits64 )
+    s.csr_vtype         = Wire( Bits64 )
 
     # Internal live effective views
     s.eff_mstatus       = Wire( Bits64 )
@@ -216,8 +290,10 @@ class CsrFile( Component ):
 
     @update
     def up_state_out():
-      # Live SD bit (bit 63 = (FS == 3)) + fixed RV64 UXL/SXL
-      sd = b64( 1 ) if s.csr_mstatus[13:15] == b2( 3 ) else b64( 0 )
+      # Live SD bit (bit 63 = (FS == 3) | (hv_en & (VS == 3))) + fixed RV64 UXL/SXL
+      fs_dirty = s.csr_mstatus[13:15] == b2( 3 )
+      vs_dirty = ( b1( hv_en ) == b1( 1 ) ) & ( s.csr_mstatus[9:11] == b2( 3 ) )
+      sd = b64( 1 ) if ( fs_dirty | vs_dirty ) else b64( 0 )
       eff_ms = ( s.csr_mstatus & b64( 0x7FFFFFFFFFFFFFFF ) ) | \
                ( sd << b64( 63 ) ) | b64( MSTATUS_FIXED_HI )
       s.eff_mstatus @= eff_ms
@@ -281,6 +357,11 @@ class CsrFile( Component ):
       s.stats_en_out  @= s.csr_stats_en[0:1]
       s.mret_pc       @= s.csr_mepc & b64( 0xFFFFFFFFFFFFFFFE )
       s.sret_pc       @= s.csr_sepc & b64( 0xFFFFFFFFFFFFFFFE )
+      s.v_vs_on       @= b1( 1 ) if ( ( b1( hv_en ) == b1( 1 ) ) & ( s.csr_mstatus[9:11] != b2( 0 ) ) ) else b1( 0 )
+      s.v_vl_out      @= s.csr_vl
+      s.v_vtype_out   @= s.csr_vtype
+      s.v_vstart_out  @= s.csr_vstart
+      s.v_vxrm_out    @= s.csr_vxrm
 
     #---------------------------------------------------------------------
     # Combinational CSR Read & Permission Check
@@ -306,7 +387,7 @@ class CsrFile( Component ):
 
       # Supervisor CSRs
       elif csr_ad == b12( CSR_SSTATUS ):
-        csr_val = s.eff_mstatus & b64( SSTATUS_RD_MASK )
+        csr_val = s.eff_mstatus & b64( ss_rd_mask )
       elif csr_ad == b12( CSR_SIE ):
         csr_val = s.csr_mie & s.csr_mideleg
       elif csr_ad == b12( CSR_STVEC ):
@@ -344,7 +425,7 @@ class CsrFile( Component ):
       elif csr_ad == b12( CSR_MSTATUS ):
         csr_val = s.eff_mstatus
       elif csr_ad == b12( CSR_MISA ):
-        csr_val = b64( MISA_RV64GC_SU )
+        csr_val = b64( misa_val )
       elif csr_ad == b12( CSR_MEDELEG ):
         csr_val = s.csr_medeleg
       elif csr_ad == b12( CSR_MIDELEG ):
@@ -419,6 +500,24 @@ class CsrFile( Component ):
       else:
         csr_ok = b1( 0 )
 
+      # Optional RVV 1.0 Vector CSRs (active when has_vector=True)
+      if b1( hv_en ) == b1( 1 ):
+        vs_on_r = s.csr_mstatus[9:11] != b2( 0 )
+        if csr_ad == b12( CSR_VSTART ):
+          csr_val = s.csr_vstart; csr_ok = vs_on_r
+        elif csr_ad == b12( CSR_VXSAT ):
+          csr_val = concat( b63( 0 ), s.csr_vxsat ); csr_ok = vs_on_r
+        elif csr_ad == b12( CSR_VXRM ):
+          csr_val = concat( b62( 0 ), s.csr_vxrm ); csr_ok = vs_on_r
+        elif csr_ad == b12( CSR_VCSR ):
+          csr_val = concat( b61( 0 ), s.csr_vxrm, s.csr_vxsat ); csr_ok = vs_on_r
+        elif csr_ad == b12( CSR_VL ):
+          csr_val = s.csr_vl; csr_ok = vs_on_r
+        elif csr_ad == b12( CSR_VTYPE ):
+          csr_val = s.csr_vtype; csr_ok = vs_on_r
+        elif csr_ad == b12( CSR_VLENB ):
+          csr_val = b64( vlen_bytes ); csr_ok = vs_on_r
+
       # Privilege level check: priv >= csr_ad[9:8]
       if s.priv < csr_ad[8:10]:
         csr_ok = b1( 0 )
@@ -492,6 +591,11 @@ class CsrFile( Component ):
         s.csr_stval         <<= b64( 0 )
         s.csr_satp          <<= b64( 0 )
         s.csr_stats_en      <<= b64( 0 )
+        s.csr_vstart        <<= b64( 0 )
+        s.csr_vxsat         <<= b1( 0 )
+        s.csr_vxrm          <<= b2( 0 )
+        s.csr_vl            <<= b64( 0 )
+        s.csr_vtype         <<= b64( 0x8000000000000000 )  # vill=1 at reset
       else:
         # Cycle and instruction retired counters
         wrote_cycle   = s.wen & ( s.waddr == b12( CSR_MCYCLE ) )
@@ -506,9 +610,20 @@ class CsrFile( Component ):
            ( wrote_instret == b1( 0 ) ):
           s.csr_minstret <<= s.csr_minstret + zext( s.retire_cnt, 64 )
 
-        # Base mstatus with optional FP dirty bit (may coincide with trap)
-        ms_base = ( s.csr_mstatus | b64( 0x6000 ) ) \
-                  if ( s.fs_set_dirty | s.fflags_we ) else s.csr_mstatus
+        # Base mstatus with optional FP/VS dirty bit (may coincide with trap)
+        ms_fp = ( s.csr_mstatus | b64( 0x6000 ) ) \
+                if ( s.fs_set_dirty | s.fflags_we ) else s.csr_mstatus
+        vs_dirty_now = ( b1( hv_en ) == b1( 1 ) ) & ( s.v_vs_set_dirty | s.v_vcfg_we | s.v_vxsat_set )
+        ms_base = ( ms_fp | b64( 0x0600 ) ) if vs_dirty_now else ms_fp
+        if b1( hv_en ) == b1( 1 ):
+          if s.v_vcfg_we == b1( 1 ):
+            s.csr_vl     <<= s.v_vcfg_vl
+            s.csr_vtype  <<= s.v_vcfg_vtype
+            s.csr_vstart <<= b64( 0 )
+          elif s.v_vstart_we == b1( 1 ):
+            s.csr_vstart <<= s.v_vstart_in
+          if s.v_vxsat_set == b1( 1 ):
+            s.csr_vxsat  <<= b1( 1 )
 
         if s.fflags_we == b1( 1 ):
           s.csr_fcsr <<= s.csr_fcsr | concat( b27( 0 ), s.fflags_in )
@@ -565,7 +680,7 @@ class CsrFile( Component ):
         elif s.wen == b1( 1 ):
           w_ad  = s.waddr
           new_v = s.wdata
-          if s.fs_set_dirty | s.fflags_we:
+          if s.fs_set_dirty | s.fflags_we | vs_dirty_now:
             s.csr_mstatus <<= ms_base
 
           if w_ad == b12( CSR_FFLAGS ):
@@ -582,8 +697,8 @@ class CsrFile( Component ):
 
           # Supervisor CSR writes
           elif w_ad == b12( CSR_SSTATUS ):
-            s.csr_mstatus <<= ( ms_base & ( ~b64( SSTATUS_WR_MASK ) ) ) | \
-                              ( new_v & b64( SSTATUS_WR_MASK ) )
+            s.csr_mstatus <<= ( ms_base & ( ~b64( ss_wr_mask ) ) ) | \
+                              ( new_v & b64( ss_wr_mask ) )
           elif w_ad == b12( CSR_SIE ):
             smask      = s.csr_mideleg & b64( MIE_WR_MASK )
             s.csr_mie <<= ( s.csr_mie & ( ~smask ) ) | ( new_v & smask )
@@ -611,7 +726,7 @@ class CsrFile( Component ):
 
           # Machine CSR writes
           elif w_ad == b12( CSR_MSTATUS ):
-            w_ms = ( new_v & b64( MSTATUS_WR_MASK ) ) | b64( MSTATUS_FIXED_HI )
+            w_ms = ( new_v & b64( ms_wr_mask ) ) | b64( MSTATUS_FIXED_HI )
             if w_ms[11:13] == b2( 2 ):
               w_ms = w_ms & b64( 0xFFFFFFFFFFFFE7FF )
             s.csr_mstatus <<= w_ms
@@ -656,8 +771,22 @@ class CsrFile( Component ):
             s.csr_minstret <<= new_v
           elif w_ad == b12( CSR_STATS_EN ):
             s.csr_stats_en <<= new_v
+          if b1( hv_en ) == b1( 1 ):
+            if w_ad == b12( CSR_VSTART ):
+              s.csr_vstart  <<= new_v & b64( 0x3FF )
+              s.csr_mstatus <<= ms_base | b64( 0x0600 )
+            elif w_ad == b12( CSR_VXSAT ):
+              s.csr_vxsat   <<= new_v[0:1]
+              s.csr_mstatus <<= ms_base | b64( 0x0600 )
+            elif w_ad == b12( CSR_VXRM ):
+              s.csr_vxrm    <<= new_v[0:2]
+              s.csr_mstatus <<= ms_base | b64( 0x0600 )
+            elif w_ad == b12( CSR_VCSR ):
+              s.csr_vxsat   <<= new_v[0:1]
+              s.csr_vxrm    <<= new_v[1:3]
+              s.csr_mstatus <<= ms_base | b64( 0x0600 )
 
-        elif s.fs_set_dirty | s.fflags_we:
+        elif s.fs_set_dirty | s.fflags_we | vs_dirty_now:
           s.csr_mstatus <<= ms_base
 
   #-----------------------------------------------------------------------
