@@ -1,7 +1,7 @@
 """
-========================================================================
+==========================================================================
 tests/test_hp_ooo_microarch.py
-========================================================================
+==========================================================================
 Microarchitecture-specific & RVV 1.0 (`Zve64d`, `VLEN=512`, `ELEN=64`)
 verification suite for the Apple M6 / ARM Neoverse V4-class 10-wide
 superscalar out-of-order RV64GCV supercore (`hp_ooo`, `HpOooProc`):
@@ -1096,9 +1096,10 @@ target_b:
   )
   bpu = top.core.fe.bpu
   ibtb_alloc = int(bpu.ibtb_v)
-  t1_alloc = sum(1 for x in bpu.t1_tag if int(x) != 0)
-  t2_alloc = sum(1 for x in bpu.t2_tag if int(x) != 0)
-  t3_alloc = sum(1 for x in bpu.t3_tag if int(x) != 0)
+  # TageBranchPred resets t1_tag/t2_tag/t3_tag to 0xFF (invalid sentinel).
+  t1_alloc = sum(1 for x in bpu.t1_tag if int(x) != 0xFF)
+  t2_alloc = sum(1 for x in bpu.t2_tag if int(x) != 0xFF)
+  t3_alloc = sum(1 for x in bpu.t3_tag if int(x) != 0xFF)
   lp_alloc = int(bpu.lp_valid)
 
   assert ibtb_alloc != 0, "iBTB never allocated — check upd_is_jalr wiring!"
@@ -1193,5 +1194,814 @@ fail4: FAIL 4
 """
   res = _run_hp(asm, march="rv64gc", backend="cpp_standalone", max_cycles=50_000)
   assert res.poweroff and res.exit_code == 0, f"M6 cache hierarchy L1D/L2 test failed: {res}"
+
+
+# ------------------------------------------------------------------------
+# 10. PR #3 Review Regressions: L2 Coherence, RVV Edge Cases, LSU & BPU
+# ------------------------------------------------------------------------
+
+def test_hp_ooo_l2_fence_i_and_refill_race():
+  """Verify (A) FENCE.I flushes both L1I and Private L2 for self-modifying
+  code in DRAM, and (B) HpL2Cache cancels caching of an in-flight I-miss
+  when either `flush_all` asserts or a committed store writes the same
+  64-byte line before the delayed external I-miss response returns."""
+  from pymtl3 import DefaultPassGroup, b1, b3, b4, b8, b64
+  from pymtl3.stdlib.mem import MemMsgType
+  from pymtl3_core.cores.rv64.hp_ooo.HpL2Cache import HpL2Cache
+
+  # Part A: Full-core self-modifying code in DRAM with FENCE.I
+  asm = r"""
+_start:
+  # First call stub (returns a0 = 11) so stub is hot in both L1I and L2
+  jal  ra, smc_stub
+  li   t0, 11
+  bne  a0, t0, fail1
+
+  # Overwrite `addi a0, zero, 11` with `addi a0, zero, 99` (0x06300513)
+  la   t1, smc_stub
+  li   t2, 0x06300513
+  sw   t2, 0(t1)
+  fence.i
+
+  # Second call MUST execute 99 (neither L1I nor L2 may serve stale 11)
+  jal  ra, smc_stub
+  li   t0, 99
+  bne  a0, t0, fail2
+  PASS
+
+.align 3
+.option push
+.option norvc
+smc_stub:
+  addi a0, zero, 11
+  ret
+.option pop
+
+fail1: FAIL 1
+fail2: FAIL 2
+"""
+  res = _run_hp(asm, march="rv64gc", backend="cpp_standalone", max_cycles=20_000)
+  assert res.poweroff and res.exit_code == 0, f"FENCE.I L2 SMC test failed: {res}"
+
+  # Part B: Direct HpL2Cache multi-cycle stale refill race test
+  dut = HpL2Cache(nsets=128, nways=4)
+  dut.elaborate()
+  dut.apply(DefaultPassGroup())
+  dut.sim_reset()
+
+  def _clear_inputs():
+    dut.flush_all          @= b1(0)
+    dut.fe_imem_req_val    @= b1(0)
+    dut.fe_imem_req_addr   @= b64(0)
+    dut.fe_imem_req_opaque @= b8(0)
+    dut.lsu_dmem_req_val   @= b1(0)
+    dut.lsu_dmem_req_type  @= b4(MemMsgType.READ)
+    dut.lsu_dmem_req_addr  @= b64(0)
+    dut.lsu_dmem_req_len   @= b3(0)
+    dut.lsu_dmem_req_data  @= b64(0)
+    dut.lsu_dmem_cacheable @= b1(1)
+    dut.ext_imem_req_rdy   @= b1(1)
+    dut.ext_imem_resp_val  @= b1(0)
+    dut.ext_imem_resp_data @= b64(0)
+    dut.ext_imem_resp_err  @= b1(0)
+    dut.ext_dmem_req_rdy   @= b1(1)
+    dut.ext_dmem_resp_val  @= b1(0)
+    dut.ext_dmem_resp_data @= b64(0)
+    dut.ext_dmem_resp_err  @= b1(0)
+
+  addr_a = 0x8000_1000
+  stale_word = 0x1111_2222_3333_4444
+  fresh_word = 0xDEAD_BEEF_CAFE_BABE
+
+  # Scenario B1: Start I-miss to addr_a, pulse flush_all before ext_imem_resp returns
+  _clear_inputs()
+  dut.fe_imem_req_val  @= b1(1)
+  dut.fe_imem_req_addr @= b64(addr_a)
+  dut.sim_eval_combinational()
+  assert int(dut.ext_imem_req_val) == 1
+  dut.sim_tick()
+
+  # Pulse flush_all while I-miss is still pending in external memory
+  _clear_inputs()
+  dut.flush_all @= b1(1)
+  dut.sim_tick()
+
+  # Now stale external I-response arrives; must NOT populate L2!
+  _clear_inputs()
+  dut.ext_imem_resp_val  @= b1(1)
+  dut.ext_imem_resp_data @= b64(stale_word)
+  dut.sim_tick()
+
+  # Re-fetch addr_a -> MUST miss to external memory (not hit stale L2!)
+  _clear_inputs()
+  dut.fe_imem_req_val  @= b1(1)
+  dut.fe_imem_req_addr @= b64(addr_a)
+  dut.sim_eval_combinational()
+  assert int(dut.ext_imem_req_val) == 1, "Stale I-miss refilled L2 across flush_all!"
+  dut.sim_tick()
+
+  # Scenario B2: While this new I-miss to addr_a is pending, issue a store
+  # write-through to the SAME 64-byte line (addr_a), then return stale I-resp.
+  _clear_inputs()
+  dut.lsu_dmem_req_val  @= b1(1)
+  dut.lsu_dmem_req_type @= b4(MemMsgType.WRITE)
+  dut.lsu_dmem_req_addr @= b64(addr_a)
+  dut.lsu_dmem_req_len  @= b3(0)
+  dut.lsu_dmem_req_data @= b64(fresh_word)
+  dut.sim_tick()
+
+  # Complete store response and stale I-response
+  _clear_inputs()
+  dut.ext_dmem_resp_val  @= b1(1)
+  dut.ext_imem_resp_val  @= b1(1)
+  dut.ext_imem_resp_data @= b64(stale_word)
+  dut.sim_tick()
+
+  # Next fetch to addr_a MUST hit fresh_word written by store (not stale_word!)
+  _clear_inputs()
+  dut.fe_imem_req_val  @= b1(1)
+  dut.fe_imem_req_addr @= b64(addr_a)
+  dut.sim_eval_combinational()
+  assert int(dut.ext_imem_req_val) == 0, "Expected L2 hit on store-allocated line"
+  dut.sim_tick()
+  assert int(dut.fe_imem_resp_val) == 1
+  assert int(dut.fe_imem_resp_data) == fresh_word, (
+      f"Stale I-miss overwrote coherent store line: got {int(dut.fe_imem_resp_data):#x}"
+  )
+
+
+def test_hp_ooo_rvv_unaligned_masked_and_strided_mem():
+  """Verify unaligned masked unit-stride (`vle64.v`/`vse64.v ..., v0.t`)
+  and unaligned strided (`vlse64.v`/`vsse64.v`, `vlse32.v`/`vsse32.v`)
+  vector memory operations crossing 8-byte boundaries neither zero-fill
+  upper bytes on loads nor drop upper bytes on stores."""
+  asm = r"""
+_start:
+  li   t0, (1 << 9)
+  csrs mstatus, t0
+
+  # 1. Populate 4 x 64-bit reference values at unaligned buffer (0x80040003)
+  #    Every element straddles an 8-byte boundary!
+  li   s0, 0x80040003
+  li   t1, 0x1122334455667788
+  li   t2, 0x99AABBCCDDEEFF01
+  li   t3, 0x0123456789ABCDEF
+  li   t4, 0xFEDCBA9876543210
+
+  # Write 4 unaligned 64b words byte-by-byte via scalar SB to establish ground truth
+  mv   a0, s0
+  mv   a1, t1
+  jal  ra, store_u64
+  addi a0, s0, 8
+  mv   a1, t2
+  jal  ra, store_u64
+  addi a0, s0, 16
+  mv   a1, t3
+  jal  ra, store_u64
+  addi a0, s0, 24
+  mv   a1, t4
+  jal  ra, store_u64
+
+  # Mask v0 = 0b0101 (elements 0 and 2 active, elements 1 and 3 masked off)
+  li   t0, 4
+  vsetvli zero, t0, e64, m1, ta, ma
+  li   t5, 0x5
+  vmv.s.x v0, t5
+  # Pre-fill v2 with sentinel 0xAAAAAAAAAAAAAAAA
+  li   t6, 0xAAAAAAAAAAAAAAAA
+  vmv.v.x v2, t6
+
+  # Unaligned masked load at 0x80040003
+  vle64.v v2, (s0), v0.t
+
+  # Store ALL 4 elements of v2 to aligned scratch (0x80040100) to inspect
+  li   s1, 0x80040100
+  vse64.v v2, (s1)
+  ld   a2, 0(s1)
+  bne  a2, t1, fail1
+  ld   a2, 8(s1)
+  bne  a2, t6, fail2      # masked-off elem 1 stays sentinel
+  ld   a2, 16(s1)
+  bne  a2, t3, fail3
+  ld   a2, 24(s1)
+  bne  a2, t6, fail4      # masked-off elem 3 stays sentinel
+
+  # Unaligned masked store to 0x80040205 (straddling 8B boundaries!)
+  # Pre-fill destination with 0x55 bytes first
+  li   s2, 0x80040200
+  li   a3, 0x5555555555555555
+  sd   a3, 0(s2)
+  sd   a3, 8(s2)
+  sd   a3, 16(s2)
+  sd   a3, 24(s2)
+  sd   a3, 32(s2)
+  sd   a3, 40(s2)
+  li   s3, 0x80040205
+  vse64.v v2, (s3), v0.t
+
+  # Read back via scalar byte-assembled helper and verify exact 64b words!
+  mv   a0, s3
+  jal  ra, load_u64
+  bne  a0, t1, fail5
+  addi a0, s3, 8
+  jal  ra, load_u64
+  bne  a0, a3, fail6      # masked-off elem 1 untouched in memory
+  addi a0, s3, 16
+  jal  ra, load_u64
+  bne  a0, t3, fail7
+
+  # 2. Unaligned strided 64-bit store & load (base=0x80040305, stride=11 bytes!)
+  li   s4, 0x80040305
+  li   s5, 11
+  # Reload full 4 elements unmasked into v4 from aligned array
+  sd   t1, 0(s1)
+  sd   t2, 8(s1)
+  sd   t3, 16(s1)
+  sd   t4, 24(s1)
+  vle64.v v4, (s1)
+  vsse64.v v4, (s4), s5
+  vmv.v.x v5, zero
+  vlse64.v v5, (s4), s5
+  vse64.v v5, (s1)
+  ld   a2, 0(s1)
+  bne  a2, t1, fail8
+  ld   a2, 8(s1)
+  bne  a2, t2, fail9
+  ld   a2, 16(s1)
+  bne  a2, t3, fail10
+  ld   a2, 24(s1)
+  bne  a2, t4, fail11
+
+  # 3. Unaligned strided 32-bit store & load (base=0x80040403, stride=7 bytes!)
+  li   t0, 4
+  vsetvli zero, t0, e32, m1, ta, ma
+  li   t1, 0xCAFEBABE
+  li   t2, 0xDEADBEEF
+  li   t3, 0x13579BDF
+  li   t4, 0x2468ACE0
+  sw   t1, 0(s1)
+  sw   t2, 4(s1)
+  sw   t3, 8(s1)
+  sw   t4, 12(s1)
+  vle32.v v6, (s1)
+  li   s4, 0x80040403
+  li   s5, 7
+  vsse32.v v6, (s4), s5
+  vmv.v.x v7, zero
+  vlse32.v v7, (s4), s5
+  vse32.v v7, (s1)
+  lwu  a2, 0(s1)
+  bne  a2, t1, fail12
+  lwu  a2, 4(s1)
+  bne  a2, t2, fail13
+  lwu  a2, 8(s1)
+  bne  a2, t3, fail14
+  lwu  a2, 12(s1)
+  bne  a2, t4, fail15
+  PASS
+
+# Helper: store_u64(a0=addr, a1=val)
+store_u64:
+  li   t0, 8
+1:
+  sb   a1, 0(a0)
+  srli a1, a1, 8
+  addi a0, a0, 1
+  addi t0, t0, -1
+  bnez t0, 1b
+  ret
+
+# Helper: a0 = load_u64(a0=addr)
+load_u64:
+  mv   t0, a0
+  li   a0, 0
+  li   a4, 0
+  li   a5, 64
+1:
+  lbu  a6, 0(t0)
+  sll  a6, a6, a4
+  or   a0, a0, a6
+  addi t0, t0, 1
+  addi a4, a4, 8
+  blt  a4, a5, 1b
+  ret
+
+fail1:  FAIL 1
+fail2:  FAIL 2
+fail3:  FAIL 3
+fail4:  FAIL 4
+fail5:  FAIL 5
+fail6:  FAIL 6
+fail7:  FAIL 7
+fail8:  FAIL 8
+fail9:  FAIL 9
+fail10: FAIL 10
+fail11: FAIL 11
+fail12: FAIL 12
+fail13: FAIL 13
+fail14: FAIL 14
+fail15: FAIL 15
+"""
+  res = _run_hp(asm, march="rv64gcv", max_cycles=50_000)
+  assert res.poweroff and res.exit_code == 0, f"RVV unaligned masked/strided mem test failed: {res}"
+
+
+def test_hp_ooo_rvv_illegal_encodings_emul_and_sew8_16():
+  """Verify unsupported RVV encodings (`vfcvt`, `vmfeq`, `vmerge`,
+  `vslideup`, segment `vlseg2e64.v`, `vle64ff.v`), illegal `EMUL > 8`,
+  and non-zero `vstart` on reductions all raise `CAUSE_ILLEGAL_INST`
+  without corrupting `vd` or `fflags`, while `SEW=8/16` `vmin`/`vmax`/
+  `vsra`/`vmadd`/`vnmsub` and non-zero `vstart` on `vadd.vv` work."""
+  asm = r"""
+_start:
+  la   t0, trap_handler
+  csrw mtvec, t0
+  li   t0, (1 << 9) | (1 << 13)   # VS = Initial, FS = Initial
+  csrs mstatus, t0
+  csrw fflags, zero
+
+  # Seed v1 with canary 0xCAFE000000001234
+  li   t0, 4
+  vsetvli zero, t0, e64, m1, ta, ma
+  li   s1, 0xCAFE000000001234
+  vmv.v.x v1, s1
+  li   t1, 7
+  vmv.v.x v2, t1
+  li   t2, 3
+  vmv.v.x v3, t2
+  li   a0, 0x80040000
+  li   s10, 0           # illegal trap count
+
+  # 1. Unsupported OPFVV: vfcvt.x.f.v v1, v2 (funct6=0x12)
+  .word 0x4A2090D7
+  # 2. Unsupported OPFVV: vmfeq.vv v1, v2, v3 (funct6=0x18)
+  .word 0x622190D7
+  # 3. Unsupported OPIVV: vmerge.vvm v1, v2, v3, v0 (funct6=0x17, vm=0)
+  .word 0x5C2180D7
+  # 4. Unsupported OPIVI: vslideup.vi v1, v2, 1 (funct6=0x0E)
+  .word 0x3A20B0D7
+  # 5. Unsupported segment load: vlseg2e64.v v1, (a0) (nf=1)
+  .word 0x22057087
+  # 6. Unsupported fault-only-first: vle64ff.v v1, (a0) (umop=16)
+  .word 0x03057087
+
+  # 7. Illegal EMUL > 8: e8, m2 -> vle64.v gives EMUL = (64/8)*2 = 16 > 8
+  vsetvli zero, t0, e8, m2, ta, ma
+  vle64.v v1, (a0)
+
+  # 8. Illegal FP at SEW=8: vfadd.vv under e8 must trap
+  vsetvli zero, t0, e8, m1, ta, ma
+  vfadd.vv v1, v2, v3
+
+  # 9. Illegal reduction with vstart != 0 (RVV 1.0 §14.1)
+  vsetvli zero, t0, e64, m1, ta, ma
+  li   t3, 1
+  csrw vstart, t3
+  vredsum.vs v1, v2, v3
+  csrw vstart, zero
+
+  # All 9 illegal ops must have trapped cleanly!
+  li   t4, 9
+  bne  s10, t4, fail1
+
+  # Canary in v1 and fflags must remain untouched!
+  vmv.x.s t5, v1
+  bne  t5, s1, fail2
+  csrr t6, fflags
+  bnez t6, fail3
+
+  # 10. Verify non-zero vstart skips prestart elements on vadd.vv
+  li   t0, 4
+  vsetvli zero, t0, e64, m1, ta, ma
+  li   t1, 100
+  vmv.v.x v10, t1       # vd pre-filled with 100
+  li   t2, 5
+  vmv.v.x v11, t2
+  li   t3, 7
+  vmv.v.x v12, t3
+  li   t4, 2
+  csrw vstart, t4       # skip elements 0 and 1!
+  vadd.vv v10, v11, v12 # elem 0,1 stay 100; elem 2,3 become 12
+  csrr t5, vstart
+  bnez t5, fail4
+  li   s2, 0x80040100
+  vse64.v v10, (s2)
+  ld   a1, 0(s2)
+  li   a2, 100
+  bne  a1, a2, fail5
+  ld   a1, 8(s2)
+  bne  a1, a2, fail6
+  ld   a1, 16(s2)
+  li   a2, 12
+  bne  a1, a2, fail7
+  ld   a1, 24(s2)
+  bne  a1, a2, fail8
+
+  # 11. Verify SEW=16 vmin, vmax, vsra, vmadd, vnmsub
+  li   t0, 2
+  vsetvli zero, t0, e16, m1, ta, ma
+  li   t1, -16
+  vmv.v.x v13, t1       # -16 (0xFFF0)
+  li   t2, 4
+  vmv.v.x v14, t2       # +4
+  vmin.vv v15, v13, v14
+  vmv.x.s a1, v15
+  li   a2, -16
+  bne  a1, a2, fail9
+  vmax.vv v15, v13, v14
+  vmv.x.s a1, v15
+  li   a2, 4
+  bne  a1, a2, fail10
+  vsra.vi v15, v13, 2   # -16 >> 2 == -4
+  vmv.x.s a1, v15
+  li   a2, -4
+  bne  a1, a2, fail11
+  # vmadd.vv vd, vs1, vs2 -> vd = (vs1 * vd) + vs2 = (4 * 3) + (-16) = -4
+  li   t3, 3
+  vmv.v.x v15, t3
+  vmadd.vv v15, v14, v13
+  vmv.x.s a1, v15
+  li   a2, -4
+  bne  a1, a2, fail12
+  # vnmsub.vv vd, vs1, vs2 -> vd = -(vs1 * vd) + vs2 = -(4 * 3) + (-16) = -28
+  vmv.v.x v15, t3
+  vnmsub.vv v15, v14, v13
+  vmv.x.s a1, v15
+  li   a2, -28
+  bne  a1, a2, fail13
+
+  # 12. Verify SEW=8 vsra & vmin
+  vsetvli zero, t0, e8, m1, ta, ma
+  li   t1, -32
+  vmv.v.x v16, t1
+  vsra.vi v17, v16, 3   # -32 >> 3 == -4
+  vmv.x.s a1, v17
+  li   a2, -4
+  bne  a1, a2, fail14
+  PASS
+
+.align 2
+trap_handler:
+  csrr t6, mcause
+  li   t5, 2            # CAUSE_ILLEGAL_INST
+  bne  t6, t5, fail_trap
+  addi s10, s10, 1
+  csrr t6, mepc
+  addi t6, t6, 4
+  csrw mepc, t6
+  mret
+
+fail1:  FAIL 1
+fail2:  FAIL 2
+fail3:  FAIL 3
+fail4:  FAIL 4
+fail5:  FAIL 5
+fail6:  FAIL 6
+fail7:  FAIL 7
+fail8:  FAIL 8
+fail9:  FAIL 9
+fail10: FAIL 10
+fail11: FAIL 11
+fail12: FAIL 12
+fail13: FAIL 13
+fail14: FAIL 14
+fail_trap: FAIL 99
+"""
+  res = _run_hp(asm, march="rv64gcv", max_cycles=50_000)
+  assert res.poweroff and res.exit_code == 0, f"RVV illegal/EMUL/SEW8-16 test failed: {res}"
+
+
+def test_hp_ooo_rvv_mask_compare_undisturbed_and_v0_overlap():
+  """Verify RVV mask compare (`vmseq.vv`) preserves undisturbed masked-off
+  and tail bits (never forcing them to 0) AND does not clobber unread `v0`
+  mask bits across `LMUL > 1` when `vd == v0` and `vm == 0`."""
+  asm = r"""
+_start:
+  li   t0, (1 << 9)
+  csrs mstatus, t0
+
+  # Configure e64, m2 (16 elements across 2 regs), vl = 12 (tail bits = 12..63)
+  li   t0, 12
+  vsetvli zero, t0, e64, m2, tu, mu
+
+  # Build v2 (regs v2..v3) = [0..11] and v4 (regs v4..v5) such that:
+  #   elem 0, 2, 4, 8, 10 match (v2 == v4); elem 6 does NOT match!
+  #   masked-off odd elems (1,3,5,7,9,11) all match (should stay 0 from v0!)
+  li   s0, 0x80040000
+  li   s1, 0x80040100
+  li   t1, 0
+  li   t2, 12
+init_arr:
+  slli t3, t1, 3
+  add  t4, s0, t3
+  add  t5, s1, t3
+  sd   t1, 0(t4)
+  sd   t1, 0(t5)
+  addi t1, t1, 1
+  blt  t1, t2, init_arr
+  # Make elem 6 mismatch in v4 (so active elem 6 produces 0!)
+  li   t6, 999
+  sd   t6, 48(s1)
+  # Make elem 2 mismatch too (active elem 2 produces 0!)
+  sd   t6, 16(s1)
+
+  vle64.v v2, (s0)
+  vle64.v v4, (s1)
+
+  # Pre-load v0 with 0xFFFFFFFFFFFFF555:
+  #   bits 0..11 = 0b0101_0101_0101 (even elems active, odd elems masked-off=0)
+  #   bits 12..63 = all 1s (tail bits MUST remain 1, NOT forced to 0!)
+  li   t0, 1
+  vsetvli zero, t0, e64, m1, tu, mu
+  li   s2, 0xFFFFFFFFFFFFF555
+  vmv.s.x v0, s2
+
+  # Execute masked compare writing directly back to vd == v0 across LMUL = 2!
+  li   t0, 12
+  vsetvli zero, t0, e64, m2, tu, mu
+  vmseq.vv v0, v2, v4, v0.t
+
+  # Expected v0:
+  #   Active bits (even 0..10): 0->1, 2->0, 4->1, 6->0, 8->1, 10->1 => 0x511
+  #   Masked-off odd bits (1..11): preserved 0
+  #   Tail bits (12..63): preserved 1 => 0xFFFFFFFFFFFFF000
+  #   Combined expected = 0xFFFFFFFFFFFFF511!
+  li   t0, 1
+  vsetvli zero, t0, e64, m1, tu, mu
+  vmv.x.s a0, v0
+  li   a1, 0xFFFFFFFFFFFFF511
+  bne  a0, a1, fail1
+  PASS
+
+fail1: FAIL 1
+"""
+  res = _run_hp(asm, march="rv64gcv", max_cycles=50_000)
+  assert res.poweroff and res.exit_code == 0, f"RVV mask-compare undisturbed/v0 overlap failed: {res}"
+
+
+def test_hp_ooo_rvv_partial_fault_sets_vs_dirty():
+  """Verify a partially executed trapping vector load (`vle64.v` writing
+  elements 0..1 before page-faulting on element 2) sets `mstatus.VS = Dirty`
+  and `mstatus.SD = 1` in addition to recording `vstart = 2`."""
+  asm = r"""
+_start:
+  la   t0, m_trap_handler
+  csrw mtvec, t0
+  li   t0, (1 << 9)     # VS = Initial
+  csrs mstatus, t0
+
+  # Populate elements 0..1 right before page boundary 0x8004_1000
+  li   s0, 0x80040FF0
+  li   t1, 0x1111
+  sd   t1, 0(s0)
+  li   t1, 0x2222
+  sd   t1, 8(s0)
+
+  # Build minimal Sv39 PT mapping 0x8000_0000..0x8004_0FFF & PT pages,
+  # leaving 0x8004_1000 UNMAPPED.
+  li   t0, 0x80050000
+  li   t1, 0x80053000
+zero_pt:
+  sd   zero, 0(t0)
+  addi t0, t0, 8
+  blt  t0, t1, zero_pt
+
+  li   t0, 0x80050000 + (2 * 8)
+  li   t1, ((0x80051000 >> 12) << 10) | 0x01
+  sd   t1, 0(t0)
+  li   t0, 0x80051000
+  li   t1, ((0x80052000 >> 12) << 10) | 0x01
+  sd   t1, 0(t0)
+  li   t0, 0x80052000
+  li   t2, 0
+  li   t3, 0x55
+map_l0:
+  li   t4, 0x41
+  beq  t2, t4, skip_41
+  li   t5, 0x80000
+  add  t5, t5, t2
+  slli t5, t5, 10
+  ori  t5, t5, 0xCF
+  slli t6, t2, 3
+  add  t6, t0, t6
+  sd   t5, 0(t6)
+skip_41:
+  addi t2, t2, 1
+  blt  t2, t3, map_l0
+
+  li   t0, (8 << 60) | 0x80050
+  csrw satp, t0
+  sfence.vma
+
+  # Drop to S-mode (no medeleg -> trap directly to M-mode to inspect mstatus!)
+  li   t0, (3 << 11)
+  csrc mstatus, t0
+  li   t0, (1 << 11)
+  csrs mstatus, t0
+  la   t0, s_entry
+  csrw mepc, t0
+  mret
+
+s_entry:
+  li   t0, 4
+  vsetvli zero, t0, e64, m1, ta, ma
+  # Explicitly set sstatus.VS = Clean (2) and verify SD == 0 before load
+  li   t1, (3 << 9)
+  csrc sstatus, t1
+  li   t1, (2 << 9)
+  csrs sstatus, t1
+  csrr t2, sstatus
+  srli t3, t2, 9
+  andi t3, t3, 3
+  li   t4, 2
+  bne  t3, t4, fail1
+  bltz t2, fail2        # SD (bit 63) must be 0 when FS=0 and VS=Clean!
+
+  # Execute vle64.v across 0x8004_0FF0: writes elems 0..1, faults on elem 2!
+  li   s0, 0x80040FF0
+  vle64.v v8, (s0)
+  j    fail3            # must trap!
+
+.align 2
+m_trap_handler:
+  csrr t0, mcause
+  li   t1, 13           # CAUSE_LOAD_PAGE_FAULT
+  bne  t0, t1, fail4
+  csrr t0, vstart
+  li   t1, 2
+  bne  t0, t1, fail5
+  # mstatus.VS MUST now be Dirty (3) and mstatus.SD (bit 63) MUST be 1!
+  csrr t2, mstatus
+  srli t3, t2, 9
+  andi t3, t3, 3
+  li   t4, 3
+  bne  t3, t4, fail6
+  bgez t2, fail7        # bit 63 (SD) must be 1!
+  csrw satp, zero
+  sfence.vma
+  PASS
+
+fail1: FAIL 1
+fail2: FAIL 2
+fail3: FAIL 3
+fail4: FAIL 4
+fail5: FAIL 5
+fail6: FAIL 6
+fail7: FAIL 7
+"""
+  res = _run_hp(asm, march="rv64gcv", max_cycles=50_000)
+  assert res.poweroff and res.exit_code == 0, f"RVV partial fault VS-dirty test failed: {res}"
+
+
+def test_hp_ooo_lsu_write_error_l1d_invalidation():
+  """Verify `HpLsuUnit` asserts `dcache.inv_en` with the exact physical
+  address on bus errors (`dmem_resp_err == 1`) across all write owners:
+  `DM_COMMIT_ST`, `DM_SPLIT` store, `DM_AMO_RD` SC, `DM_AMO_WR`, and
+  `DM_VEC` store."""
+  from pymtl3 import DefaultPassGroup, b1, b3, b64
+  from pymtl3_core.cores.rv64.hp_ooo.HpLsuUnit import (
+      DM_AMO_RD,
+      DM_AMO_WR,
+      DM_COMMIT_ST,
+      DM_SPLIT,
+      DM_VEC,
+      HpLsuUnit,
+  )
+
+  dut = HpLsuUnit(width=10, rob_size=512, l1d_nsets=128, l1d_nways=4)
+  dut.elaborate()
+  dut.apply(DefaultPassGroup())
+  dut.sim_reset()
+
+  # Exercise combinational st_err_inv & inv_paddr for every write owner
+  cases = [
+      (DM_COMMIT_ST, 0, 0, 0, 0x8001_0000, 0x8002_0000, 0x8003_0000, 0x8001_0000),
+      (DM_SPLIT,     1, 0, 0, 0x8001_0000, 0x8002_0000, 0x8003_0000, 0x8002_0000),
+      (DM_AMO_RD,    0, 1, 0, 0x8001_0000, 0x8002_0000, 0x8003_0000, 0x8002_0000),
+      (DM_AMO_WR,    0, 0, 0, 0x8001_0000, 0x8002_0000, 0x8003_0000, 0x8002_0000),
+      (DM_VEC,       0, 0, 1, 0x8001_0000, 0x8002_0000, 0x8003_0000, 0x8003_0000),
+  ]
+  for owner, h_st, h_sc, v_st, sq_pa, h_pa, v_pa, exp_pa in cases:
+    dut.dmem_owner     @= b3(owner)
+    dut.head_is_store  @= b1(h_st)
+    dut.head_is_sc     @= b1(h_sc)
+    dut.vec_dmem_is_st @= b1(v_st)
+    dut.sq.q_paddr[0]  @= b64(sq_pa)
+    dut.sq.head        @= dut.sq.head
+    dut.head_paddr     @= b64(h_pa)
+    dut.vec_dmem_pa    @= b64(v_pa)
+    dut.dmem_resp_val  @= b1(1)
+    dut.dmem_resp_err  @= b1(1)
+    dut.sim_eval_combinational()
+    assert int(dut.dcache.inv_en) == 1, f"inv_en not asserted for owner={owner}"
+    assert int(dut.dcache.inv_paddr) == exp_pa, (
+        f"inv_paddr mismatch for owner={owner}: got {int(dut.dcache.inv_paddr):#x}, exp {exp_pa:#x}"
+    )
+
+  # Read errors (DM_SPLIT load, DM_AMO_RD LR, DM_VEC load) must NOT assert inv_en
+  for owner, h_st, h_sc, v_st in [(DM_SPLIT, 0, 0, 0), (DM_AMO_RD, 0, 0, 0), (DM_VEC, 0, 0, 0)]:
+    dut.dmem_owner     @= b3(owner)
+    dut.head_is_store  @= b1(h_st)
+    dut.head_is_sc     @= b1(h_sc)
+    dut.vec_dmem_is_st @= b1(v_st)
+    dut.dmem_resp_val  @= b1(1)
+    dut.dmem_resp_err  @= b1(1)
+    dut.sim_eval_combinational()
+    assert int(dut.dcache.inv_en) == 0, f"Read error unexpectedly asserted inv_en for owner={owner}"
+
+
+def test_hp_ooo_bpu_loop_multicommit_and_btb_indirect():
+  """Verify (A) Loop Predictor accurately accumulates multiple iterations
+  of a tight loop retiring in the same 10-wide commit cycle, and (B) BTB
+  `is_indirect` prevents a 4 MiB-aliased `iBTB` entry from hijacking a
+  direct `JAL` prediction."""
+  from pymtl3 import DefaultPassGroup, b1, b2, b12, b24, b64
+  from pymtl3_core.cores.rv64.hp_ooo.TageBranchPred import TageBranchPred
+  from pymtl3_core.isa.defs import BTB_COND, BTB_JMP
+
+  dut = TageBranchPred(npred=10, nupd=10)
+  dut.elaborate()
+  dut.apply(DefaultPassGroup())
+  dut.sim_reset()
+
+  def _clear_upd():
+    dut.spec_en    @= b1(0)
+    dut.restore_en @= b1(0)
+    for k in range(10):
+      dut.upd_en[k]      @= b1(0)
+      dut.upd_pc[k]      @= b64(0)
+      dut.upd_is_br[k]   @= b1(0)
+      dut.upd_is_jalr[k] @= b1(0)
+      dut.upd_taken[k]   @= b1(0)
+      dut.upd_target[k]  @= b64(0)
+      dut.upd_br_type[k] @= b2(0)
+      dut.upd_ghr[k]     @= b24(0)
+      dut.upd_meta[k]    @= b12(0)
+      dut.upd_mispred[k] @= b1(0)
+
+  # Part A: Tight loop retiring 4 taken + 1 exit in a SINGLE 10-wide commit cycle!
+  loop_pc  = 0x8000_0120
+  loop_tgt = 0x8000_0118
+  lp_idx   = (loop_pc >> 1) & 0xF
+
+  for _trip in range(5):
+    _clear_upd()
+    for k in range(4):
+      dut.upd_en[k]      @= b1(1)
+      dut.upd_pc[k]      @= b64(loop_pc)
+      dut.upd_is_br[k]   @= b1(1)
+      dut.upd_taken[k]   @= b1(1)
+      dut.upd_target[k]  @= b64(loop_tgt)
+      dut.upd_br_type[k] @= b2(BTB_COND)
+    # Lane 4: loop exit (not taken) in the exact same commit cycle!
+    dut.upd_en[4]      @= b1(1)
+    dut.upd_pc[4]      @= b64(loop_pc)
+    dut.upd_is_br[4]   @= b1(1)
+    dut.upd_taken[4]   @= b1(0)
+    dut.upd_target[4]  @= b64(loop_pc + 4)
+    dut.upd_br_type[4] @= b2(BTB_COND)
+    dut.sim_tick()
+
+  assert int(dut.lp_past[lp_idx]) == 4, (
+      f"LoopPred lost multi-commit iterations: lp_past={int(dut.lp_past[lp_idx])}, expected 4"
+  )
+  assert int(dut.lp_conf[lp_idx]) >= 3, (
+      f"LoopPred did not gain confidence across multi-commit trips: lp_conf={int(dut.lp_conf[lp_idx])}"
+  )
+
+  # Part B: 4 MiB-aliased iBTB entry must NOT hijack a direct JAL!
+  pc_ind = 0x8000_0200
+  pc_dir = pc_ind + 0x0040_0000   # Same pc[1:6] and pc[6:22] iBTB index & tag!
+  t_ind  = 0x8000_1110
+  t_dir  = 0x8040_2220
+
+  # Train indirect JALR at pc_ind (populates iBTB) + direct JAL at pc_dir (btb_ind=0)
+  _clear_upd()
+  dut.upd_en[0]      @= b1(1)
+  dut.upd_pc[0]      @= b64(pc_ind)
+  dut.upd_is_jalr[0] @= b1(1)
+  dut.upd_taken[0]   @= b1(1)
+  dut.upd_target[0]  @= b64(t_ind)
+  dut.upd_br_type[0] @= b2(BTB_JMP)
+
+  dut.upd_en[1]      @= b1(1)
+  dut.upd_pc[1]      @= b64(pc_dir)
+  dut.upd_is_jalr[1] @= b1(0)
+  dut.upd_taken[1]   @= b1(1)
+  dut.upd_target[1]  @= b64(t_dir)
+  dut.upd_br_type[1] @= b2(BTB_JMP)
+  dut.sim_tick()
+
+  # Query direct JAL at pc_dir: iBTB tag matches, but btb_ind == 0 -> MUST predict t_dir!
+  _clear_upd()
+  dut.pred_valid[0] @= b1(1)
+  dut.pred_pc[0]    @= b64(pc_dir)
+  dut.pred_ilen[0]  @= b64(4)
+  dut.sim_eval_combinational()
+  assert int(dut.pred_hit[0]) == 1 and int(dut.pred_taken[0]) == 1
+  assert int(dut.pred_target[0]) == t_dir, (
+      f"Direct JAL hijacked by 4 MiB-aliased iBTB: got {int(dut.pred_target[0]):#x}, exp {t_dir:#x}"
+  )
+
 
 

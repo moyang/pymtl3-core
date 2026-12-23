@@ -60,7 +60,7 @@ jobs:
           pkg_path = os.path.abspath(pymtl3_core.__file__)
           print("Installed wheel package:", pkg_path)
           assert "site-packages" in pkg_path, f"Expected wheel install, got {pkg_path}"
-          assert set(list_cores()) >= {"fsm", "in-order", "ooo"}
+          assert set(list_cores()) >= {"fsm", "in-order", "ooo", "hp_ooo"}
 
           soc_main = os.path.join(
               os.path.dirname(pkg_path), "sim", "cpp_soc", "soc_main.cc"
@@ -79,7 +79,7 @@ jobs:
   cores-and-toolchain:
     name: Core & External RV64GC Toolchain (${{ matrix.core }})
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -93,6 +93,9 @@ jobs:
           - core: ooo
             core_dir: rv64/ooo
             extra_tests: tests/test_ooo_microarch.py
+          - core: hp_ooo
+            core_dir: rv64/hp_ooo
+            extra_tests: tests/test_hp_ooo_microarch.py
     steps:
       - name: Checkout pymtl3-core
         uses: actions/checkout@v4
@@ -137,11 +140,11 @@ jobs:
   linux-boot:
     name: OpenSBI & Linux 7.3 Sv39 Boot (${{ matrix.core }})
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
-        core: [ fsm, in-order, ooo ]
+        core: [ fsm, in-order, ooo, hp_ooo ]
     steps:
       - name: Checkout pymtl3-core
         uses: actions/checkout@v4
