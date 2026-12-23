@@ -12,8 +12,11 @@ a 512-entry Reorder Buffer (ROB), 4-table TAGE/Loop branch predictor, and
 512-bit RISC-V Vector 1.0 (`Zve64d`) engine (`hp_ooo`)**—all compile with
 **zero Python fallback blocks**, share a single QEMU `virt`-compatible
 System-on-Chip (SoC) and verification suite, and **boot an unmodified upstream
-Linux 7.3.9 Long-Term Support (LTS) kernel** to BusyBox userspace and clean
-Supervisor Binary Interface (SBI) poweroff.
+Linux 7.3.9 Long-Term Support (LTS) kernel** (`fsm`, `in-order`, and `ooo`
+through BusyBox userspace and clean Supervisor Binary Interface (SBI)
+poweroff; `hp_ooo` verified in CI through 4-backend OpenSBI parity and early
+Sv39 Linux kernel boot `Built 1 zonelists`, with opt-in full BusyBox boot via
+`RUN_FULL_LINUX_BOOT=1`).
 
 ![Pluggable Core and System-on-Chip Architecture](docs/figures/core_soc_architecture.png)
 
@@ -63,7 +66,7 @@ Supervisor Binary Interface (SBI) poweroff.
     `2` Floating-Point Unit (FPU) pipes), **32-entry 2-port Store Queue (SQ)** with
     dual 1-cycle STLF, and a **512-bit RISC-V Vector 1.0 (RVV 1.0, `Zve64d`,
     `VLEN = 512`, `8 ×` parallel IEEE-754 `Fpu` lanes = `16` FP64 Floating-Point
-    Operations (FLOPs)/cycle)** engine (`270 / 270` native blocks, `0` Python
+    Operations (FLOPs)/cycle)** engine (`272 / 272` native blocks, `0` Python
     fallback under C++17 & Rust Just-In-Time (JIT), `0` SCCs, **2.595 Dhrystone
     Million Instructions Per Second per Megahertz (DMIPS/MHz)**, **2.450 IPC**
     suite overall, up to **5.59 IPC** scalar and **21.81×** RVV 1.0 FP64 General
@@ -181,7 +184,7 @@ python scripts/fetch_linux_images.py
 
 ### 3. Run the Verification Suite Across All Four Cores
 
-Runs the full verification suite (**431 tests** across co-located unit,
+Runs the full verification suite (**438 tests** across co-located unit,
 structure, ISA, and `BaseProcTests` processor suites, SystemVerilog translation
 + Verilator lint, interface validation, privileged/Sv39 MMU, 6-backend
 equivalence, OpenSBI/Linux boot, plus dedicated `in-order`, `ooo`, and `hp_ooo`
@@ -290,7 +293,7 @@ overlap and eager partial branch misprediction recovery example).
   - [Architecture Specification](docs/architecture.md) — ISA coverage, pluggable core contract, side-by-side core design, Sv39 MMU/TLB, QEMU `virt` SoC, and multi-backend translation
   - [Benchmark Report](docs/benchmarks.md) — Bare-metal RV64GC performance (Dhrystone, CoreMark-algorithm, MatMul, Quicksort, DAXPY, ILP-ALU), Super-Core & 512-bit RVV 1.0 PassMark-proxy suite, published Apple M6 & ARM Neoverse V3/V4 comparisons, Linux 7.3 boot comparison, and 6-backend simulation speed analysis
   - [User Guide & Core Plug-In Handbook](docs/user_guide.md) — Prerequisites, setup, fetching images, testing, booting Linux on all 6 backends, benchmarking, and plugging in new Central Processing Unit (CPU) cores
-  - [Verification Report](docs/verification.md) — 431-test breakdown across all four cores, core-specific microarchitecture, cache hierarchy, and RVV 1.0 verification, zero-fallback compilation checks, and end-to-end Linux boot results
+  - [Verification Report](docs/verification.md) — 438-test breakdown across all four cores, core-specific microarchitecture, cache hierarchy, and RVV 1.0 verification, zero-fallback compilation checks, and end-to-end Linux boot results
   - [Coding Rules (`AGENTS.md`)](AGENTS.md) — Mandatory PyMTL3 RTL coding standards, architectural rules, and Git workflow
 
 ---

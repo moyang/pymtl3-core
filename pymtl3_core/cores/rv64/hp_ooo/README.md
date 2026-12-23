@@ -14,8 +14,9 @@ Multiple Data (SIMD) throughput of contemporary flagship server and mobile
 super-cores—such as the **Apple M6 Super Core** and **ARM Neoverse V4 /
 Cortex-X925**—`HpOooProc` plugs cleanly into the shared 20-port `val`/`rdy`
 System-on-Chip (SoC) socket, passes the entire shared verification suite, and
-boots unmodified **OpenSBI v1.9 + Alpine Linux 7.3.9 Long-Term Support (LTS) +
-BusyBox 1.38.0** in pure RTL.
+boots unmodified **OpenSBI v1.9 + Alpine Linux 7.3.9 Long-Term Support (LTS)**
+through Sv39 kernel boot (`Built 1 zonelists`, with full BusyBox 1.38.0
+userspace boot opt-in via `RUN_FULL_LINUX_BOOT=1`) in pure RTL.
 
 ![HpOooProc 10-Wide Out-of-Order RV64GCV Super-Core Microarchitecture](../../../../docs/figures/hp_ooo_arch.png)
 
@@ -368,8 +369,8 @@ translates cleanly to SystemVerilog passing `verilator --lint-only`:
 
 | Verification Check | Result | Details |
 |---|---|---|
-| **`CppCompiledPassGroup` (`sim_cpp`)** | **270 / 270 native (`0` fallback)** | `323,195` signal slots (`317,920` in `cpp_standalone`, 1.82 MiB RTL SRAMs), `0` combinational SCCs |
-| **`RustCompiledPassGroup` (`sim_rust`)** | **270 / 270 native (`0` fallback)** | `323,195` signal slots, Cranelift JIT |
+| **`CppCompiledPassGroup` (`sim_cpp`)** | **272 / 272 native (`0` fallback)** | `323,283` signal slots (1.82 MiB RTL SRAMs), `0` combinational SCCs |
+| **`RustCompiledPassGroup` (`sim_rust`)** | **272 / 272 native (`0` fallback)** | `322,777` signal slots, Cranelift JIT |
 | **`VerilogTranslationPass` + `verilator --lint-only`** | **PASS (`rc = 0`, 12 / 12 targets)** | `HpOooProc` + 11 standalone-linted submodules (`HpL1ICache`, `HpL1DCache`, `HpL2Cache`, `TageBranchPred`, `VecDecode`, `VecUnit`, `HpFetchQueue`, `HpRenameTable`, `HpReorderBuffer`, `HpStoreQueue`, `HpIssueCluster`; plus 5 pipeline stage wrappers translated & linted inside `HpOooProc`) |
 | **Pluggable 20-Port Contract (`validate_core_interface`)** | **PASS** | Drop-in compatible with `fsm`, `in-order`, and `ooo` |
 
@@ -384,7 +385,8 @@ super-core microarchitecture, cache hierarchy, and 512-bit RVV 1.0 test suite
 1. **Co-Located Batten `BaseProcTests` (`HpOooProc_test.py`)**: 52 tests
    covering CSR, RV64I, RV64M, RV64A, RV64FD (`fcsr.fflags` & wrong-path
    isolation), RV64C, Privileged/Sv39 MMU, random memory delays, standalone
-   C++17 cycle parity, and zero-fallback compilation.
+   C++17 cycle parity (using a compact-cache subclass for fast CI execution),
+   and full-capacity 1.82 MiB zero-fallback compilation.
 2. **Privileged & Sv39 MMU Suite (`tests/test_privileged_and_mmu.py --core hp_ooo`)**:
    11 / 11 PASSED (M/S/U modes, trap delegation, WARL CSRs, 4 KiB / 2 MiB /
    1 GiB Sv39 pages, page-straddling 32-bit RVC fetch, `MPRV`, lazy FPU,
@@ -393,7 +395,7 @@ super-core microarchitecture, cache hierarchy, and 512-bit RVV 1.0 test suite
    2 / 2 PASSED — bit-for-bit, cycle-for-cycle identical across `python`,
    `rust_sim`, `cpp_sim`, `rust_compiled`, `cpp_compiled`, and `cpp_standalone`.
 4. **Dedicated Super-Core, M6-Class Cache & RVV 1.0 Suite (`tests/test_hp_ooo_microarch.py`)**:
-   **9 / 9 PASSED**:
+   **16 / 16 PASSED**:
    - `test_hp_ooo_10wide_ilp_and_width_scaling`: Verifies `IPC > 4.0` on
      wide ALU ILP and monotonic scaling across `width ∈ {4, 6, 10}`.
    - `test_hp_ooo_checkpoint_rat_recovery_and_deep_window`: Verifies 16-slot
@@ -416,12 +418,37 @@ super-core microarchitecture, cache hierarchy, and 512-bit RVV 1.0 test suite
      and true Sv39 page-crossing `vle64.v` reporting exact `scause == 13`,
      `stval`, and element-index `vstart == 3` with demand-map `sret` resume!
    - `test_hp_ooo_tage_and_ibtb_live_allocation`: White-box check asserting live
-     hardware allocation in TAGE tables `T1–T3`, `iBTB`, and the 16-entry Loop
-     Predictor.
+     hardware allocation in TAGE tables `T1–T3` (`tag != 0xFF` sentinel),
+     `iBTB`, and the 16-entry Loop Predictor.
    - `test_hp_ooo_m6_cache_hierarchy_l1i_l1d_l2`: Verifies exact default Apple
      M6-class capacities (`192 KiB 6W L1I`, `128 KiB 8W L1D`, `1.5 MiB 12W L2`),
      12-way colliding L1D eviction -> L2 hit, subword write-through coherence
      across L1D/L2, and `SFENCE.VMA` invalidation.
+   - `test_hp_ooo_l2_fence_i_and_refill_race`: Verifies `FENCE.I` flushes both
+     L1I and Private L2 for self-modifying code in DRAM and that `HpL2Cache`
+     cancels caching of in-flight I-misses across `flush_all` and same-line
+     store write-throughs.
+   - `test_hp_ooo_rvv_unaligned_masked_and_strided_mem`: Verifies sub-byte
+     decomposition for unaligned masked (`v0.t`) and strided (`vlse*`/`vsse*`)
+     vector loads/stores crossing 8-byte boundaries.
+   - `test_hp_ooo_rvv_illegal_encodings_emul_and_sew8_16`: Verifies unsupported
+     RVV encodings (`vfcvt`, `vmfeq`, `vmerge`, `vslideup`, segment `vlseg*`,
+     `vle*ff`), illegal `EMUL > 8`, FP under `SEW < 32`, and `vstart != 0`
+     reductions trap `CAUSE_ILLEGAL_INST` without corrupting `vd`/`fflags`, plus
+     `SEW = 8/16` `vmin`/`vmax`/`vsra`/`vmadd`/`vnmsub` and non-zero `vstart`
+     gating.
+   - `test_hp_ooo_rvv_mask_compare_undisturbed_and_v0_overlap`: Verifies mask
+     compares preserve undisturbed masked-off and tail bits and buffer updates
+     across `LMUL > 1` so `vd == v0` never clobbers unread mask bits.
+   - `test_hp_ooo_rvv_partial_fault_sets_vs_dirty`: Verifies partially executed
+     page-faulting vector loads transition `mstatus.VS` from `Clean` to `Dirty`
+     (`SD == 1`) alongside updating `vstart`.
+   - `test_hp_ooo_lsu_write_error_l1d_invalidation`: Verifies L1D invalidation
+     on bus errors across `DM_COMMIT_ST`, `DM_SPLIT` stores, `SC`, `AMO`
+     writes, and `DM_VEC` stores.
+   - `test_hp_ooo_bpu_loop_multicommit_and_btb_indirect`: Verifies multi-commit
+     Loop Predictor accumulation across tight loops and BTB `is_indirect` gating
+     preventing 4 MiB-aliased `iBTB` hijacks on direct `JAL`s.
 5. **Unmodified Upstream OpenSBI v1.9 + Linux 7.3.9 LTS Boot (`tests/test_linux_boot.py --core hp_ooo`)**:
    4-backend OpenSBI early-boot parity (`python`, `rust_compiled`,
    `cpp_compiled`, `cpp_standalone`) PASSED bit-for-bit, and OpenSBI v1.9 +
@@ -535,14 +562,20 @@ presents all three side by side:
      bank delays) have not been closed on a standard-cell Process Design Kit
      (PDK).
   4. *Host Simulation Bandwidth Trade-Off*: Instantiating **1.82 MiB** of true
-     cycle-accurate PyMTL3 RTL SRAM arrays (`323,195` `CppCompiledPassGroup` /
-     `317,920` `cpp_standalone` signal slots) requires
+     cycle-accurate PyMTL3 RTL SRAM arrays (`323,283` `CppCompiledPassGroup`
+     signal slots) requires
      ~2 MiB of flip-flop arena double-buffering per simulated cycle, bounding
      `cpp_standalone` to **`24.72 kc/s` (`58.60 kIPS`)** on Apple Silicon
      (`785×` faster than pure Python's `0.03 kc/s`). Constructor parameters
      (`l1i_nsets`, `l1d_nsets`, `l2_nsets`) allow users running multi-billion-cycle
      interactive Linux sessions to downsize cache capacities cleanly when rapid
      wall-clock throughput is prioritized over full M6-class cache capacity.
+  5. *Physical Tag Width & DRAM Cacheability Scope*: `HpL1ICache`,
+     `HpL1DCache`, and `HpL2Cache` store 32-bit physical address tags (covering
+     46–49 physical address bits rather than the full 56-bit Sv39 physical
+     address space), and L1D/L2 cacheability is gated on `pa >= 0x8000_0000`
+     (matching QEMU `virt` DRAM while bypassing MMIO and low-address
+     `BaseProcTests` scratch regions cleanly).
 
 ---
 

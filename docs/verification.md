@@ -63,7 +63,7 @@ Verification is organized into five escalating layers:
 
 ---
 
-## 2. Automated Test Suite Summary (431 Total Tests)
+## 2. Automated Test Suite Summary (438 Total Tests)
 
 All automated tests run via `pytest -v` (core-level suites automatically
 parametrize over every registered Central Processing Unit (CPU) core in
@@ -90,8 +90,8 @@ poweroff tests via `RUN_FULL_LINUX_BOOT=1`):
 | `tests/test_linux_boot.py` | 12 | Shared (3 × 4 cores) | 4-backend bit-exact parity on real OpenSBI v1.9 early boot (`python`, `rust_compiled`, `cpp_compiled`, `cpp_standalone`); OpenSBI v1.9 + Linux 7.3.9 LTS Sv39 kernel boot; opt-in full Linux + BusyBox userspace + `poweroff -f` (`RUN_FULL_LINUX_BOOT=1`) |
 | `tests/test_inorder_microarch.py` | 3 | `in-order` specific | Execute-to-Execute (`EX-to-EX`), Memory-to-Execute (`MEM-to-EX`), and Writeback-to-Decode (`WB-to-ID`) Int+FP forwarding chains & load-use stall; Branch Target Buffer (BTB) / 2-bit GShare / Return Address Stack (RAS) loop & call/return Instructions Per Cycle (IPC); L1 I-Cache store-snoop invalidation & `FENCE.I` self-modifying code coherence |
 | `tests/test_ooo_microarch.py` | 4 | `ooo` specific | Configurable superscalar width scaling (`width = 1, 2, 4, 5, 8`, zero Python fallback across all widths, `> 2.0` IPC on the unit loop at `width=5`); Write-After-Read (WAR) / Write-After-Write (WAW) Register Alias Table (RAT) renaming & 56-cycle `FDIV.D` overlap; 1-cycle STLF & partial-overlap memory disambiguation; eager branch misprediction RAT / Floating-Point RAT (FRAT) recovery, wrong-path fault squash, & non-speculative Memory-Mapped Input/Output (MMIO) load guard |
-| `tests/test_hp_ooo_microarch.py` | 9 | `hp_ooo`, M6 Caches & RVV 1.0 | 10-wide IPC (`> 4.0`) & monotonic width scaling (`width = 4, 6, 10`); 16-slot Hardware Branch Checkpoint Table 1-cycle RAT recovery; 4-table geometric TAGE + 16-entry Loop + 32-entry indirect BTB + live white-box allocation check; 192 KiB L1I / 128 KiB 2R L1D / 1.5 MiB L2 hierarchy eviction/coherence/`SFENCE.VMA` + 32-entry dual-STLF SQ + MMIO guard; real `clang -march=rv64gcv` 512-bit RVV 1.0 Int/FP64/masking/reductions/memory (`vlenb == 64`, `mstatus.VS` trap) + edge-case & Sv39 page-crossing `vstart` demand-map resume + 3-backend bit-exact RVV parity |
-| **Total** | **431** | **All Units, Structures & 4 Cores** | **427 default active (with RV64GCV toolchain + `./images/`) + 4 opt-in full Linux boot tests** |
+| `tests/test_hp_ooo_microarch.py` | 16 | `hp_ooo`, M6 Caches & RVV 1.0 | 10-wide IPC (`> 4.0`) & monotonic width scaling (`width = 4, 6, 10`); 16-slot Hardware Branch Checkpoint Table 1-cycle RAT recovery; 4-table geometric TAGE + 16-entry Loop + 32-entry indirect BTB (`is_indirect` gating, multi-commit loop accumulation, & live white-box allocation check); 192 KiB L1I / 128 KiB 2R L1D / 1.5 MiB L2 hierarchy eviction/coherence/`SFENCE.VMA`/`FENCE.I`/refill-race guard + 32-entry dual-STLF SQ + L1D bus-error invalidation + MMIO guard; real `clang -march=rv64gcv` 512-bit RVV 1.0 Int/FP64/masking/reductions/memory (`vlenb == 64`, `mstatus.VS` trap & partial-fault `VS=Dirty`), unaligned masked/strided sub-byte memory, strict illegal-encoding & `EMUL > 8` trapping, undisturbed mask-compare `v0` overlap, Sv39 page-crossing `vstart` demand-map resume, & 3-backend bit-exact RVV parity |
+| **Total** | **438** | **All Units, Structures & 4 Cores** | **434 default active (with RV64GCV toolchain + `./images/`) + 4 opt-in full Linux boot tests** |
 
 ---
 
@@ -107,7 +107,7 @@ both `CppCompiledPassGroup` and `RustCompiledPassGroup`:
 | `fsm` (`FsmProc`) | **48 / 48** (`0` fallback) | **48 / 48** (`0` fallback) | `755` |
 | `in-order` (`InOrderProc`) | **61 / 61** (`0` fallback) | **61 / 61** (`0` fallback) | `1,628` |
 | `ooo` (`OooProc`, `width=5`) | **112 / 112** (`0` fallback) | **112 / 112** (`0` fallback) | `5,378` |
-| `hp_ooo` (`HpOooProc`, `width=10`) | **270 / 270** (`0` fallback) | **270 / 270** (`0` fallback) | `323,195` *(1.82 MiB Static Random-Access Memory (SRAM))* |
+| `hp_ooo` (`HpOooProc`, `width=10`) | **272 / 272** (`0` fallback) | **272 / 272** (`0` fallback) | `323,283` *(1.82 MiB Static Random-Access Memory (SRAM))* |
 
 `tests/test_ooo_microarch.py` additionally verifies `python_blocks == 0` for
 `OooProc(width=w)` across `w ∈ {1, 2, 4, 5, 8}`.
