@@ -59,16 +59,23 @@ _ASM_HEADER = r"""
 """
 
 
+def _default_backend(core: str) -> str:
+  # hp_ooo elaborates 1.82 MiB of RTL SRAMs (~323k slots); reusing the cached
+  # bit-exact cpp_standalone binary (verified against all 6 backends in
+  # test_backends_equivalence.py) prevents repeated Rust JIT memory growth in CI.
+  return "cpp_standalone" if core == "hp_ooo" else "rust_compiled"
+
+
 def _run_asm(
     asm_src: str,
     max_cycles: int = 50_000,
     stdin_text=None,
-    backend: str = "rust_compiled",
+    backend=None,
     core: str = "fsm",
 ):
   blob = compile_rv64_asm_to_bin(_ASM_HEADER + asm_src)
   return run_simulation(
-      backend=backend,
+      backend=backend or _default_backend(core),
       core=core,
       bios_bytes=blob,
       dram_size=4 * 1024 * 1024,
@@ -594,7 +601,7 @@ void m_main(void) {
 """
   blob = compile_rv64_c_and_asm_to_bin(asm, c_src)
   res = run_simulation(
-      backend="rust_compiled",
+      backend=_default_backend(core_name),
       core=core_name,
       bios_bytes=blob,
       dram_size=4 * 1024 * 1024,
@@ -1200,7 +1207,7 @@ void m_main(void) {
 """
   blob = compile_rv64_c_and_asm_to_bin(asm, c_src)
   res = run_simulation(
-      backend="rust_compiled",
+      backend=_default_backend(core_name),
       core=core_name,
       bios_bytes=blob,
       dram_size=4 * 1024 * 1024,

@@ -131,11 +131,12 @@ jobs:
 
       - name: Run co-located BaseProcTests, Privileged/Sv39 MMU, 6-Backend & Microarch Suites
         run: |
-          pytest -v --core ${{ matrix.core }} \
-            pymtl3_core/cores/${{ matrix.core_dir }}/test/ \
-            tests/test_privileged_and_mmu.py \
-            tests/test_backends_equivalence.py \
-            ${{ matrix.extra_tests }}
+          pytest -v --core ${{ matrix.core }} pymtl3_core/cores/${{ matrix.core_dir }}/test/
+          pytest -v --core ${{ matrix.core }} tests/test_privileged_and_mmu.py
+          pytest -v --core ${{ matrix.core }} tests/test_backends_equivalence.py
+          if [ -n "${{ matrix.extra_tests }}" ]; then
+            pytest -v --core ${{ matrix.core }} ${{ matrix.extra_tests }}
+          fi
 
   linux-boot:
     name: OpenSBI & Linux 7.3 Sv39 Boot (${{ matrix.core }})

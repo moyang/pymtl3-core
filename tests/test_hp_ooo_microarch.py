@@ -85,7 +85,7 @@ def _run_hp(
   march: str = "rv64gcv",
   max_cycles: int = 80_000,
   stdin_text=None,
-  backend: str = "rust_compiled",
+  backend: str = "cpp_standalone",
 ):
   blob = compile_rv64_asm_to_bin(_ASM_HEADER + asm_src, march=march)
   return run_simulation(
@@ -105,7 +105,16 @@ def _run_hp_width(asm_src: str, width: int, max_cycles: int = 50_000):
 
   class _WideHp(HpOooProc):
     def construct(s, default_reset_pc=0x00001000):
-      super().construct(default_reset_pc=default_reset_pc, width=width)
+      super().construct(
+        default_reset_pc=default_reset_pc,
+        width=width,
+        l1i_nsets=128,
+        l1i_nways=2,
+        l1d_nsets=128,
+        l1d_nways=4,
+        l2_nsets=128,
+        l2_nways=4,
+      )
 
   core_only = _WideHp()
   core_only.elaborate()
@@ -1074,11 +1083,23 @@ target_b:
   addi a1, a1, 5
   ret
 """
+  class _CompactBpuHp(HpOooProc):
+    def construct(s, default_reset_pc=0x00001000):
+      super().construct(
+        default_reset_pc=default_reset_pc,
+        l1i_nsets=128,
+        l1i_nways=2,
+        l1d_nsets=128,
+        l1d_nways=4,
+        l2_nsets=128,
+        l2_nways=4,
+      )
+
   blob = compile_rv64_asm_to_bin(_ASM_HEADER + asm, march="rv64gc")
   top = LinuxSoCSystem(
       dram_size=2 * 1024 * 1024,
       mtime_div=4,
-      core_cls=HpOooProc,
+      core_cls=_CompactBpuHp,
   )
   top.elaborate()
   top.configure_boot()
