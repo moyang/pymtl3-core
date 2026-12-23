@@ -129,6 +129,8 @@ class TageBranchPred( Component ):
     # 2-way Set-Associative BTB (64 sets x 2 ways = 128 entries)
     s.btb_v0    = Wire( Bits64 )
     s.btb_v1    = Wire( Bits64 )
+    s.btb_ind0  = Wire( Bits64 )   # 1 -> indirect JALR entry (eligible for iBTB)
+    s.btb_ind1  = Wire( Bits64 )
     s.btb_lru   = Wire( Bits64 )   # 0 -> way 0 is LRU, 1 -> way 1 is LRU
     s.btb_tag0  = [ Wire( Bits48 ) for _ in range( 64 ) ]
     s.btb_tag1  = [ Wire( Bits48 ) for _ in range( 64 ) ]
@@ -178,6 +180,13 @@ class TageBranchPred( Component ):
     s.ras_push_idx_w  = Wire( Bits4  )
     s.ras_push_addr_w = Wire( Bits64 )
 
+    # Combinational Loop Predictor multi-commit next-state wires
+    s.lp_valid_nxt_w  = Wire( Bits16 )
+    s.lp_tag_nxt_w    = [ Wire( Bits10 ) for _ in range( 16 ) ]
+    s.lp_past_nxt_w   = [ Wire( Bits10 ) for _ in range( 16 ) ]
+    s.lp_curr_nxt_w   = [ Wire( Bits10 ) for _ in range( 16 ) ]
+    s.lp_conf_nxt_w   = [ Wire( Bits3  ) for _ in range( 16 ) ]
+
     #---------------------------------------------------------------------
     # 0. Layer-0 Registered History Outputs (Acyclic)
     #---------------------------------------------------------------------
@@ -217,6 +226,9 @@ class TageBranchPred( Component ):
         bhit   = hit0 | hit1
         btp    = s.btb_typ0[ bidx ] if hit0 == b1( 1 ) else s.btb_typ1[ bidx ]
         btgt   = s.btb_tgt0[ bidx ] if hit0 == b1( 1 ) else s.btb_tgt1[ bidx ]
+        ind0   = trunc( s.btb_ind0 >> zext( bidx, 64 ), 1 )
+        ind1   = trunc( s.btb_ind1 >> zext( bidx, 64 ), 1 )
+        bind   = ind0 if hit0 == b1( 1 ) else ind1
 
         # History-Indexed Indirect BTB (iBTB) lookup
         iidx   = pc_k[ 1:6 ] ^ cur_ghr[ 0:5 ]
@@ -294,7 +306,7 @@ class TageBranchPred( Component ):
             ptgt = s.ras[ cur_rsp - b4( 1 ) ]
           elif btp == b2( BTB_JMP ):
             ptkn = b1( 1 )
-            if ihit == b1( 1 ):
+            if ( ihit == b1( 1 ) ) & ( bind == b1( 1 ) ):
               ptgt      = itgt
               used_ibtb = b1( 1 )
             else:
@@ -302,7 +314,7 @@ class TageBranchPred( Component ):
           else:
             # BTB_CALL (indirect calls also benefit from history-indexed iBTB)
             ptkn = b1( 1 )
-            if ihit == b1( 1 ):
+            if ( ihit == b1( 1 ) ) & ( bind == b1( 1 ) ):
               ptgt      = itgt
               used_ibtb = b1( 1 )
             else:
@@ -357,6 +369,56 @@ class TageBranchPred( Component ):
       s.ras_push_addr_w @= rp_addr
 
     #---------------------------------------------------------------------
+    # 1b. Combinational Multi-Commit Loop Predictor Next-State Accumulation
+    #---------------------------------------------------------------------
+
+    @update
+    def up_lp_next():
+      lp_v_all = s.lp_valid
+      for i in range( 16 ):
+        lv  = trunc( lp_v_all >> b16( i ), 1 )
+        ltg = s.lp_tag[ i ]
+        lpa = s.lp_past[ i ]
+        lcu = s.lp_curr[ i ]
+        lcf = s.lp_conf[ i ]
+        for k in range( nupd ):
+          if ( s.upd_en[ k ] == b1( 1 ) ) & ( s.upd_is_br[ k ] == b1( 1 ) ):
+            upc = s.upd_pc[ k ]
+            if upc[ 1:5 ] == b4( i ):
+              utkn    = s.upd_taken[ k ]
+              utgt    = s.upd_target[ k ]
+              is_back = utgt < upc
+              lp_t    = upc[ 5:15 ]
+              lp_same = ( lv == b1( 1 ) ) & ( ltg == lp_t )
+              if lp_same == b1( 1 ):
+                if utkn == b1( 1 ):
+                  if lcu < b10( 1023 ):
+                    lcu = lcu + b10( 1 )
+                  else:
+                    lcf = b3( 0 )
+                    lcu = b10( 0 )
+                else:
+                  if ( lcu != b10( 0 ) ) & ( lcu == lpa ):
+                    lcf = b3( 7 ) if lcf == b3( 7 ) else ( lcf + b3( 1 ) )
+                  else:
+                    lpa = lcu
+                    lcf = b3( 0 )
+                  lcu = b10( 0 )
+              elif ( utkn == b1( 1 ) ) & ( is_back == b1( 1 ) ):
+                lv  = b1( 1 )
+                ltg = lp_t
+                lpa = b10( 0 )
+                lcu = b10( 1 )
+                lcf = b3( 0 )
+        if lv == b1( 1 ):
+          lp_v_all = lp_v_all | ( b16( 1 ) << b16( i ) )
+        s.lp_tag_nxt_w[ i ]  @= ltg
+        s.lp_past_nxt_w[ i ] @= lpa
+        s.lp_curr_nxt_w[ i ] @= lcu
+        s.lp_conf_nxt_w[ i ] @= lcf
+      s.lp_valid_nxt_w @= lp_v_all
+
+    #---------------------------------------------------------------------
     # 2. Sequential BTB / iBTB / TAGE / Loop Training & Recovery
     #---------------------------------------------------------------------
 
@@ -365,6 +427,8 @@ class TageBranchPred( Component ):
       if s.reset:
         s.btb_v0   <<= b64( 0 )
         s.btb_v1   <<= b64( 0 )
+        s.btb_ind0 <<= b64( 0 )
+        s.btb_ind1 <<= b64( 0 )
         s.btb_lru  <<= b64( 0 )
         s.ibtb_v   <<= b32( 0 )
         s.lp_valid <<= b16( 0 )
@@ -435,9 +499,10 @@ class TageBranchPred( Component ):
         # 2b. Commit-time BTB / iBTB / TAGE / Loop training (up to nupd lanes)
         btb_v0_n   = s.btb_v0
         btb_v1_n   = s.btb_v1
+        btb_ind0_n = s.btb_ind0
+        btb_ind1_n = s.btb_ind1
         btb_lru_n  = s.btb_lru
         ibtb_v_n   = s.ibtb_v
-        lp_valid_n = s.lp_valid
 
         for k in range( nupd ):
           if s.upd_en[ k ] == b1( 1 ):
@@ -463,19 +528,35 @@ class TageBranchPred( Component ):
               if h0 == b1( 1 ):
                 s.btb_tgt0[ bidx ] <<= utgt
                 s.btb_typ0[ bidx ] <<= utyp
+                btb_ind0_n = (
+                  ( btb_ind0_n | bmask ) if s.upd_is_jalr[ k ] == b1( 1 )
+                  else ( btb_ind0_n & ( ~bmask ) )
+                )
                 btb_lru_n = btb_lru_n | bmask         # way 1 is now LRU
               elif h1 == b1( 1 ):
                 s.btb_tgt1[ bidx ] <<= utgt
                 s.btb_typ1[ bidx ] <<= utyp
+                btb_ind1_n = (
+                  ( btb_ind1_n | bmask ) if s.upd_is_jalr[ k ] == b1( 1 )
+                  else ( btb_ind1_n & ( ~bmask ) )
+                )
                 btb_lru_n = btb_lru_n & ( ~bmask )    # way 0 is now LRU
               elif ( v0 == b1( 0 ) ) | ( lru_w == b1( 0 ) ):
                 btb_v0_n = btb_v0_n | bmask
+                btb_ind0_n = (
+                  ( btb_ind0_n | bmask ) if s.upd_is_jalr[ k ] == b1( 1 )
+                  else ( btb_ind0_n & ( ~bmask ) )
+                )
                 s.btb_tag0[ bidx ] <<= btag
                 s.btb_tgt0[ bidx ] <<= utgt
                 s.btb_typ0[ bidx ] <<= utyp
                 btb_lru_n = btb_lru_n | bmask
               else:
                 btb_v1_n = btb_v1_n | bmask
+                btb_ind1_n = (
+                  ( btb_ind1_n | bmask ) if s.upd_is_jalr[ k ] == b1( 1 )
+                  else ( btb_ind1_n & ( ~bmask ) )
+                )
                 s.btb_tag1[ bidx ] <<= btag
                 s.btb_tgt1[ bidx ] <<= utgt
                 s.btb_typ1[ bidx ] <<= utyp
@@ -570,42 +651,15 @@ class TageBranchPred( Component ):
                     s.t2_u[ h2_i ] <<= s.t2_u[ h2_i ] - b2( 1 )
                   s.t3_u[ h3_i ] <<= s.t3_u[ h3_i ] - b2( 1 )
 
-              # --- Hardware Loop Predictor Update (backward conditional branches) ---
-              is_back = utgt < upc
-              lp_i    = upc[ 1:5 ]
-              lp_t    = upc[ 5:15 ]
-              lp_m    = b16( 1 ) << zext( lp_i, 16 )
-              lp_v    = trunc( lp_valid_n >> zext( lp_i, 16 ), 1 )
-              lp_same = ( lp_v == b1( 1 ) ) & ( s.lp_tag[ lp_i ] == lp_t )
-
-              if lp_same == b1( 1 ):
-                if utkn == b1( 1 ):
-                  if s.lp_curr[ lp_i ] < b10( 1023 ):
-                    s.lp_curr[ lp_i ] <<= s.lp_curr[ lp_i ] + b10( 1 )
-                  else:
-                    # Overflow (>1023 iters): drop confidence
-                    s.lp_conf[ lp_i ] <<= b3( 0 )
-                    s.lp_curr[ lp_i ] <<= b10( 0 )
-                else:
-                  # Loop exited! Compare current count against past trip count
-                  cur_c = s.lp_curr[ lp_i ]
-                  if ( cur_c != b10( 0 ) ) & ( cur_c == s.lp_past[ lp_i ] ):
-                    cf = s.lp_conf[ lp_i ]
-                    s.lp_conf[ lp_i ] <<= b3( 7 ) if cf == b3( 7 ) else ( cf + b3( 1 ) )
-                  else:
-                    s.lp_past[ lp_i ] <<= cur_c
-                    s.lp_conf[ lp_i ] <<= b3( 0 )
-                  s.lp_curr[ lp_i ] <<= b10( 0 )
-              elif ( utkn == b1( 1 ) ) & ( is_back == b1( 1 ) ):
-                # Allocate loop entry on a taken backward branch
-                lp_valid_n = lp_valid_n | lp_m
-                s.lp_tag[ lp_i ]  <<= lp_t
-                s.lp_past[ lp_i ] <<= b10( 0 )
-                s.lp_curr[ lp_i ] <<= b10( 1 )
-                s.lp_conf[ lp_i ] <<= b3( 0 )
-
         s.btb_v0   <<= btb_v0_n
         s.btb_v1   <<= btb_v1_n
+        s.btb_ind0 <<= btb_ind0_n
+        s.btb_ind1 <<= btb_ind1_n
         s.btb_lru  <<= btb_lru_n
         s.ibtb_v   <<= ibtb_v_n
-        s.lp_valid <<= lp_valid_n
+        s.lp_valid <<= s.lp_valid_nxt_w
+        for i in range( 16 ):
+          s.lp_tag[ i ]  <<= s.lp_tag_nxt_w[ i ]
+          s.lp_past[ i ] <<= s.lp_past_nxt_w[ i ]
+          s.lp_curr[ i ] <<= s.lp_curr_nxt_w[ i ]
+          s.lp_conf[ i ] <<= s.lp_conf_nxt_w[ i ]

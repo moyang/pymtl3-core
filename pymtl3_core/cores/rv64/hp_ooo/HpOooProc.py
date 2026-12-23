@@ -643,7 +643,13 @@ class HpOooProc( Component ):
     # 1.5 MiB Private Unified L2 Cache Connections (FE / LSU <-> L2 <-> SoC)
     #---------------------------------------------------------------------
 
-    s.l2.flush_all          //= s.commit.flush_tlb
+    s.l2_flush_w = Wire( Bits1 )
+
+    @update
+    def up_l2_flush():
+      s.l2_flush_w @= s.commit.flush_tlb | s.commit.flush_icache
+
+    s.l2.flush_all          //= s.l2_flush_w
     s.l2.fe_imem_req_val    //= s.fe.imem_req_val
     s.fe.imem_req_rdy       //= s.l2.fe_imem_req_rdy
     s.l2.fe_imem_req_addr   //= s.fe.imem_req_addr

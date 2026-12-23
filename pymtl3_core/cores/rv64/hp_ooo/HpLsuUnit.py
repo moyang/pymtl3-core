@@ -1066,15 +1066,29 @@ class HpLsuUnit( Component ):
         wr_sz  = s.vec_mem_req_size
         wr_dat = s.vec_mem_req_data
 
-      st_err_inv = (
-        ( s.dmem_owner == b3( DM_COMMIT_ST ) ) & s.dmem_resp_val & s.dmem_resp_err
+      err_commit_st = s.dmem_owner == b3( DM_COMMIT_ST )
+      err_head_wr   = (
+        ( ( s.dmem_owner == b3( DM_SPLIT ) ) & s.head_is_store ) |
+        ( ( s.dmem_owner == b3( DM_AMO_RD ) ) & s.head_is_sc ) |
+        ( s.dmem_owner == b3( DM_AMO_WR ) )
       )
+      err_vec_st = ( s.dmem_owner == b3( DM_VEC ) ) & s.vec_dmem_is_st
+      st_err_inv = (
+        s.dmem_resp_val & s.dmem_resp_err &
+        ( err_commit_st | err_head_wr | err_vec_st )
+      )
+      inv_pa = b64( 0 )
+      if st_err_inv == b1( 1 ):
+        if   err_commit_st == b1( 1 ): inv_pa = s.sq.head_paddr
+        elif err_vec_st    == b1( 1 ): inv_pa = s.vec_dmem_pa
+        else:                          inv_pa = s.head_paddr
+
       s.dcache.st_en     @= wr_en
       s.dcache.st_paddr  @= wr_pa
       s.dcache.st_size   @= wr_sz
       s.dcache.st_data   @= wr_dat
       s.dcache.inv_en    @= st_err_inv
-      s.dcache.inv_paddr @= s.sq.head_paddr if st_err_inv == b1( 1 ) else b64( 0 )
+      s.dcache.inv_paddr @= inv_pa
 
       s.ic_snoop_en    @= wr_en
       s.ic_snoop_paddr @= wr_pa

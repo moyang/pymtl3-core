@@ -311,21 +311,40 @@ class HpL2Cache( Component ):
           s.d_miss_is_wr <<= b1( 0 )
           s.rr_ctr       <<= b4( 0 )
         else:
-          # Preserve in-flight hit/miss handshake across SFENCE.VMA flush
-          s.i_hit_pend <<= b1( 0 )
+          # Preserve in-flight hit/miss handshake across SFENCE.VMA / FENCE.I flush,
+          # while clearing miss-cacheable flags so pre-flush in-flight responses
+          # cannot refill L2 with stale instructions or data after the flush.
+          s.i_hit_pend   <<= b1( 0 )
+          s.i_miss_cache <<= b1( 0 )
           if s.i_miss_pend & s.ext_imem_resp_val:
             s.i_miss_pend <<= b1( 0 )
-          s.d_hit_pend <<= b1( 0 )
+          s.d_hit_pend   <<= b1( 0 )
+          s.d_miss_cache <<= b1( 0 )
           if s.d_miss_pend & s.ext_dmem_resp_val:
             s.d_miss_pend <<= b1( 0 )
       else:
         # ---- Track I-channel hit & miss pipeline ----
         i_ext_fire = s.ext_imem_req_val & s.ext_imem_req_rdy
+        d_ext_fire = s.ext_dmem_req_val & s.ext_dmem_req_rdy
+        d_is_wr    = s.lsu_dmem_req_type == b4( MemMsgType.WRITE )
+        d_wr_fire  = d_ext_fire & d_is_wr & ( s.lsu_dmem_req_addr >= b64( 0x80000000 ) )
         i_resp_ok  = s.i_miss_pend & s.ext_imem_resp_val & ( ~s.ext_imem_resp_err )
+
+        # Prevent stale I-refill if a committed store writes the same 64B line
+        wr_hits_imiss = (
+          d_wr_fire & s.i_miss_pend &
+          ( s.lsu_dmem_req_addr[ 6:64 ] == s.i_miss_addr[ 6:64 ] )
+        )
+        wr_hits_ifire = (
+          d_wr_fire & i_ext_fire &
+          ( s.lsu_dmem_req_addr[ 6:64 ] == s.fe_imem_req_addr[ 6:64 ] )
+        )
 
         s.i_hit_pend <<= b1( 0 )
         if s.i_miss_pend & s.ext_imem_resp_val:
           s.i_miss_pend <<= b1( 0 )
+        if wr_hits_imiss == b1( 1 ):
+          s.i_miss_cache <<= b1( 0 )
 
         if s.fe_imem_req_val & s.i_l2_hit_w & ( ~s.i_hit_pend ):
           s.i_hit_pend <<= b1( 1 )
@@ -335,13 +354,12 @@ class HpL2Cache( Component ):
           s.i_miss_pend  <<= b1( 1 )
           s.i_miss_addr  <<= s.fe_imem_req_addr
           s.i_miss_cache <<= (
-            b1( 1 ) if s.fe_imem_req_addr >= b64( 0x80000000 ) else b1( 0 )
+            b1( 1 )
+            if ( ( s.fe_imem_req_addr >= b64( 0x80000000 ) ) & ( ~wr_hits_ifire ) )
+            else b1( 0 )
           )
 
         # ---- Track D-channel hit, miss & write-through pipeline ----
-        d_ext_fire = s.ext_dmem_req_val & s.ext_dmem_req_rdy
-        d_is_wr    = s.lsu_dmem_req_type == b4( MemMsgType.WRITE )
-        d_wr_fire  = d_ext_fire & d_is_wr & ( s.lsu_dmem_req_addr >= b64( 0x80000000 ) )
         d_resp_ok  = (
           s.d_miss_pend & s.ext_dmem_resp_val &
           ( ~s.ext_dmem_resp_err ) & ( ~s.d_miss_is_wr ) & s.d_miss_cache

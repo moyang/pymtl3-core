@@ -109,7 +109,12 @@ class VecDecode( Component ):
     def up_vdec():
       op     = s.inst[ 0:7 ]
       funct3 = s.inst[ 12:15 ]
+      rs1    = s.inst[ 15:20 ]
+      vs2    = s.inst[ 20:25 ]
+      vm     = s.inst[ 25:26 ]
       mop    = s.inst[ 26:28 ]
+      nf     = s.inst[ 29:32 ]
+      funct6 = s.inst[ 26:32 ]
 
       is_v   = b1( 0 )
       ill    = b1( 0 )
@@ -120,22 +125,98 @@ class VecDecode( Component ):
 
       is_veew = ( funct3 == b3( 0 ) ) | ( funct3 == b3( 5 ) ) | \
                 ( funct3 == b3( 6 ) ) | ( funct3 == b3( 7 ) )
+      nf_wh_ok = ( nf == b3( 0 ) ) | ( nf == b3( 1 ) ) | \
+                 ( nf == b3( 3 ) ) | ( nf == b3( 7 ) )
 
       if op == b7( OP_VEC ):
         is_v = b1( 1 )
         if funct3 == b3( 7 ):
           vcfg = b1( 1 )
+          # vsetvl requires inst[25:30] == 0
+          if ( s.inst[ 30:32 ] == b2( 2 ) ) & ( s.inst[ 25:30 ] != b5( 0 ) ):
+            ill = b1( 1 )
         else:
           vop = b1( 1 )
-      elif ( op == b7( OP_LOAD_FP ) ) & is_veew:
+          ok  = b1( 0 )
+          if ( funct3 == b3( 0 ) ) | ( funct3 == b3( 3 ) ) | ( funct3 == b3( 4 ) ):
+            # OPIVV (0), OPIVI (3), OPIVX (4)
+            if ( funct6 == b6( 0x00 ) ) | ( funct6 == b6( 0x09 ) ) | \
+               ( funct6 == b6( 0x0A ) ) | ( funct6 == b6( 0x0B ) ) | \
+               ( funct6 == b6( 0x18 ) ) | ( funct6 == b6( 0x19 ) ) | \
+               ( funct6 == b6( 0x1C ) ) | ( funct6 == b6( 0x1D ) ) | \
+               ( funct6 == b6( 0x25 ) ) | ( funct6 == b6( 0x28 ) ) | \
+               ( funct6 == b6( 0x29 ) ):
+              ok = b1( 1 )
+            elif ( funct6 == b6( 0x02 ) ) | ( funct6 == b6( 0x04 ) ) | \
+                 ( funct6 == b6( 0x05 ) ) | ( funct6 == b6( 0x06 ) ) | \
+                 ( funct6 == b6( 0x07 ) ) | ( funct6 == b6( 0x1A ) ) | \
+                 ( funct6 == b6( 0x1B ) ):
+              ok = b1( 1 ) if funct3 != b3( 3 ) else b1( 0 )
+            elif ( funct6 == b6( 0x03 ) ) | ( funct6 == b6( 0x1E ) ) | \
+                 ( funct6 == b6( 0x1F ) ):
+              ok = b1( 1 ) if funct3 != b3( 0 ) else b1( 0 )
+            elif funct6 == b6( 0x17 ):
+              # vmv.v.v/x/i only (vmerge with vm==0 or vs2!=0 traps illegal)
+              ok = b1( 1 ) if ( ( vm == b1( 1 ) ) & ( vs2 == b5( 0 ) ) ) else b1( 0 )
+          elif funct3 == b3( 2 ):
+            # OPMVV: reductions, vmv.x.s, vid.v, int mul/mac
+            if ( funct6 <= b6( 0x07 ) ) | ( funct6 == b6( 0x25 ) ) | \
+               ( funct6 == b6( 0x29 ) ) | ( funct6 == b6( 0x2B ) ) | \
+               ( funct6 == b6( 0x2D ) ) | ( funct6 == b6( 0x2F ) ):
+              ok = b1( 1 )
+            elif ( funct6 == b6( 0x10 ) ) & ( rs1 == b5( 0 ) ) & ( vm == b1( 1 ) ):
+              ok = b1( 1 )
+            elif ( funct6 == b6( 0x14 ) ) & ( vs2 == b5( 0 ) ) & ( rs1 == b5( 17 ) ):
+              ok = b1( 1 )
+          elif funct3 == b3( 6 ):
+            # OPMVX: vmv.s.x, int mul/mac
+            if ( funct6 == b6( 0x25 ) ) | ( funct6 == b6( 0x29 ) ) | \
+               ( funct6 == b6( 0x2B ) ) | ( funct6 == b6( 0x2D ) ) | \
+               ( funct6 == b6( 0x2F ) ):
+              ok = b1( 1 )
+            elif ( funct6 == b6( 0x10 ) ) & ( vs2 == b5( 0 ) ) & ( vm == b1( 1 ) ):
+              ok = b1( 1 )
+          elif funct3 == b3( 1 ):
+            # OPFVV: FP add/sub/min/max/sgnj/div/mul/fma/red/sqrt/vfmv.f.s
+            if ( funct6 == b6( 0x00 ) ) | ( funct6 == b6( 0x01 ) ) | \
+               ( funct6 == b6( 0x02 ) ) | ( funct6 == b6( 0x03 ) ) | \
+               ( funct6 == b6( 0x04 ) ) | ( funct6 == b6( 0x06 ) ) | \
+               ( funct6 == b6( 0x08 ) ) | ( funct6 == b6( 0x09 ) ) | \
+               ( funct6 == b6( 0x0A ) ) | ( funct6 == b6( 0x20 ) ) | \
+               ( funct6 == b6( 0x24 ) ) | \
+               ( ( funct6 >= b6( 0x28 ) ) & ( funct6 <= b6( 0x2F ) ) ):
+              ok = b1( 1 )
+            elif ( funct6 == b6( 0x10 ) ) & ( rs1 == b5( 0 ) ) & ( vm == b1( 1 ) ):
+              ok = b1( 1 )
+            elif ( funct6 == b6( 0x13 ) ) & ( rs1 == b5( 0 ) ):
+              ok = b1( 1 )
+          elif funct3 == b3( 5 ):
+            # OPFVF: FP add/sub/rsub/min/max/sgnj/div/rdiv/mul/fma/vfmv.s.f/vfmv.v.f
+            if ( funct6 == b6( 0x00 ) ) | ( funct6 == b6( 0x02 ) ) | \
+               ( funct6 == b6( 0x04 ) ) | ( funct6 == b6( 0x06 ) ) | \
+               ( funct6 == b6( 0x08 ) ) | ( funct6 == b6( 0x09 ) ) | \
+               ( funct6 == b6( 0x0A ) ) | ( funct6 == b6( 0x20 ) ) | \
+               ( funct6 == b6( 0x21 ) ) | ( funct6 == b6( 0x24 ) ) | \
+               ( funct6 == b6( 0x27 ) ) | \
+               ( ( funct6 >= b6( 0x28 ) ) & ( funct6 <= b6( 0x2F ) ) ):
+              ok = b1( 1 )
+            elif ( ( funct6 == b6( 0x10 ) ) | ( funct6 == b6( 0x17 ) ) ) & \
+                 ( vs2 == b5( 0 ) ) & ( vm == b1( 1 ) ):
+              ok = b1( 1 )
+          if ok == b1( 0 ):
+            ill = b1( 1 )
+      elif ( ( op == b7( OP_LOAD_FP ) ) | ( op == b7( OP_STORE_FP ) ) ) & is_veew:
         is_v = b1( 1 )
-        vld  = b1( 1 )
-        if ( mop != b2( 0 ) ) & ( mop != b2( 2 ) ):
-          ill = b1( 1 )
-      elif ( op == b7( OP_STORE_FP ) ) & is_veew:
-        is_v = b1( 1 )
-        vst  = b1( 1 )
-        if ( mop != b2( 0 ) ) & ( mop != b2( 2 ) ):
+        if op == b7( OP_LOAD_FP ):
+          vld = b1( 1 )
+        else:
+          vst = b1( 1 )
+        # Whitelist: unit-stride (mop=0, umop=0, nf=0), whole-register
+        # (mop=0, umop=8, vm=1, nf in {0,1,3,7}), strided (mop=2, nf=0)
+        is_unit_ok  = ( mop == b2( 0 ) ) & ( vs2 == b5( 0 ) ) & ( nf == b3( 0 ) )
+        is_whole_ok = ( mop == b2( 0 ) ) & ( vs2 == b5( 8 ) ) & ( vm == b1( 1 ) ) & nf_wh_ok
+        is_strd_ok  = ( mop == b2( 2 ) ) & ( nf == b3( 0 ) )
+        if ( is_unit_ok | is_whole_ok | is_strd_ok ) == b1( 0 ):
           ill = b1( 1 )
 
       if ( is_v == b1( 1 ) ) & ( s.vs_on == b1( 0 ) ):
@@ -235,6 +316,7 @@ class VecUnit( Component ):
     s.frm_r      = Wire( Bits3  )
     s.vl_r       = Wire( Bits64 )
     s.vtype_r    = Wire( Bits64 )
+    s.vstart_r   = Wire( Bits64 )
 
     # Micro-step counters (LMUL register index 0..7, sub-pass, element/beat idx)
     s.reg_idx      = Wire( Bits4  )
@@ -246,6 +328,10 @@ class VecUnit( Component ):
     s.fp_lane_ff   = [ Wire( Bits5  ) for _ in range( NLANES ) ]
     s.acc_fflags   = Wire( Bits5  )
 
+    # Buffered mask-compare results across LMUL>1 (prevents vd==v0 clobber & preserves undisturbed bits)
+    s.cmp_set_buf  = [ Wire( Bits64 ) for _ in range( NLANES ) ]
+    s.cmp_act_buf  = [ Wire( Bits64 ) for _ in range( NLANES ) ]
+
     # Reduction & memory streaming state
     s.red_acc      = Wire( Bits64 )
     s.red_elem     = Wire( Bits10 )
@@ -255,6 +341,8 @@ class VecUnit( Component ):
     s.mem_stride_r = Wire( Bits64 )
     s.mem_eew      = Wire( Bits4  )   # Element width in bytes: 1, 2, 4, 8
     s.mem_beat     = Wire( Bits10 )   # Beat/element cursor
+    s.mem_start_b  = Wire( Bits10 )   # Initial beat/element cursor (for VS dirty check)
+    s.mem_sub_byte = Wire( Bits3  )   # Sub-byte offset (0..7) for unaligned masked/strided beats
     s.mem_total    = Wire( Bits10 )   # Total beats/elements
     s.mem_va_cur   = Wire( Bits64 )
 
@@ -278,6 +366,7 @@ class VecUnit( Component ):
     s.int_wb_en_w    = [ Wire( Bits1  ) for _ in range( NLANES ) ]
     s.int_wb_dat_w   = [ Wire( Bits64 ) for _ in range( NLANES ) ]
     s.int_cmp_bits_w = Wire( Bits64 )
+    s.int_cmp_act_w  = Wire( Bits64 )
     s.int_is_cmp_w   = Wire( Bits1  )
     s.done_vst_we_r  = Wire( Bits1  )
     s.done_vst_r     = Wire( Bits64 )
@@ -447,15 +536,25 @@ class VecUnit( Component ):
       )
 
       # Memory request drive (unit-stride 8B bursts or strided/masked EEW beats)
+      elem_unaligned = (
+        ( s.mem_strided == b1( 1 ) ) & (
+          ( ( s.mem_eew == b4( 8 ) ) & ( s.mem_va_cur[ 0:3 ] != b3( 0 ) ) ) |
+          ( ( s.mem_eew == b4( 4 ) ) & ( s.mem_va_cur[ 0:2 ] != b2( 0 ) ) ) |
+          ( ( s.mem_eew == b4( 2 ) ) & ( s.mem_va_cur[ 0:1 ] != b1( 0 ) ) )
+        )
+      )
       s.mem_req_val  @= (
         m_act if s.state == b3( VS_MEM_REQ ) else b1( 0 )
       )
       s.mem_req_st   @= s.mem_is_st
-      s.mem_req_va   @= s.mem_va_cur
+      s.mem_req_va   @= (
+        ( s.mem_va_cur + zext( s.mem_sub_byte, 64 ) )
+        if elem_unaligned == b1( 1 ) else s.mem_va_cur
+      )
 
       # Compute store data & size for current beat
       if s.mem_strided == b1( 1 ):
-        # Strided / masked element-by-element: 1 element of size mem_eew per beat
+        # Strided / masked element-by-element: 1 element of size mem_eew (or 1B sub-beats when unaligned)
         eb    = s.mem_beat
         if   s.mem_eew == b4( 8 ):
           s_reg = vd_b + zext( eb[ 3:6 ], 5 )
@@ -478,8 +577,14 @@ class VecUnit( Component ):
           w64   = s.vrf[ concat( s_reg, s_ln ) ]
           sh    = zext( eb[ 0:3 ], 64 ) << b64( 3 )
           s_dat = ( w64 >> sh ) & b64( 0xFF )
-        s.mem_req_size @= s.mem_eew
-        s.mem_req_data @= s_dat
+        if elem_unaligned == b1( 1 ):
+          s.mem_req_size @= b4( 1 )
+          s.mem_req_data @= (
+            ( s_dat >> ( zext( s.mem_sub_byte, 64 ) << b64( 3 ) ) ) & b64( 0xFF )
+          )
+        else:
+          s.mem_req_size @= s.mem_eew
+          s.mem_req_data @= s_dat
       else:
         # Unmasked unit-stride: require BOTH VA and VRF cursor alignment for wide beats
         rem_b = s.mem_total - s.mem_beat
@@ -540,6 +645,7 @@ class VecUnit( Component ):
       is_vid = ( funct3 == b3( 2 ) ) & ( funct6 == b6( 0x14 ) ) & ( vs1_b == b5( 17 ) )
 
       cmp_bits = b64( 0 )
+      cmp_act  = b64( 0 )
 
       for lane in range( NLANES ):
         l3   = b3( lane )
@@ -554,7 +660,11 @@ class VecUnit( Component ):
           e_idx = ( zext( s.reg_idx, 10 ) << b10( 3 ) ) + b10( lane )
           v0_w  = s.vrf[ concat( b5( 0 ), e_idx[ 6:9 ] ) ]
           m_bit = b1( 1 ) if vm == b1( 1 ) else trunc( v0_w >> zext( e_idx[ 0:6 ], 64 ), 1 )
-          act   = ( zext( e_idx, 64 ) < s.vl_r ) & ( m_bit == b1( 1 ) )
+          act   = (
+            ( zext( e_idx, 64 ) >= s.vstart_r ) &
+            ( zext( e_idx, 64 ) < s.vl_r ) &
+            ( m_bit == b1( 1 ) )
+          )
 
           op_a  = v2_w
           if   is_mvf == b1( 1 ): op_b = s.fs1_r
@@ -608,8 +718,11 @@ class VecUnit( Component ):
             elif funct6 == b6( 0x1D ): c_b = s_lt | eq
             elif funct6 == b6( 0x1E ): c_b = ( ~u_lt ) & ( ~eq )
             elif funct6 == b6( 0x1F ): c_b = ( ~s_lt ) & ( ~eq )
-            if act & ( c_b == b1( 1 ) ):
-              cmp_bits = cmp_bits | ( b64( 1 ) << zext( e_idx[ 0:6 ], 64 ) )
+            if act == b1( 1 ):
+              bit_m   = b64( 1 ) << zext( e_idx[ 0:6 ], 64 )
+              cmp_act = cmp_act | bit_m
+              if c_b == b1( 1 ):
+                cmp_bits = cmp_bits | bit_m
           elif act == b1( 1 ):
             wb_e = b1( 1 )
             wb_d = res
@@ -621,7 +734,11 @@ class VecUnit( Component ):
             e_idx = ( zext( s.reg_idx, 10 ) << b10( 4 ) ) + b10( lane * 2 + sub )
             v0_w  = s.vrf[ concat( b5( 0 ), e_idx[ 6:9 ] ) ]
             m_bit = b1( 1 ) if vm == b1( 1 ) else trunc( v0_w >> zext( e_idx[ 0:6 ], 64 ), 1 )
-            act   = ( zext( e_idx, 64 ) < s.vl_r ) & ( m_bit == b1( 1 ) )
+            act   = (
+              ( zext( e_idx, 64 ) >= s.vstart_r ) &
+              ( zext( e_idx, 64 ) < s.vl_r ) &
+              ( m_bit == b1( 1 ) )
+            )
 
             a32 = v2_w[ 32:64 ] if sub == 1 else v2_w[ 0:32 ]
             d32 = vd_w[ 32:64 ] if sub == 1 else vd_w[ 0:32 ]
@@ -678,8 +795,11 @@ class VecUnit( Component ):
               elif funct6 == b6( 0x1D ): c_b = s_lt | eq
               elif funct6 == b6( 0x1E ): c_b = ( ~u_lt ) & ( ~eq )
               elif funct6 == b6( 0x1F ): c_b = ( ~s_lt ) & ( ~eq )
-              if act & ( c_b == b1( 1 ) ):
-                cmp_bits = cmp_bits | ( b64( 1 ) << zext( e_idx[ 0:6 ], 64 ) )
+              if act == b1( 1 ):
+                bit_m   = b64( 1 ) << zext( e_idx[ 0:6 ], 64 )
+                cmp_act = cmp_act | bit_m
+                if c_b == b1( 1 ):
+                  cmp_bits = cmp_bits | bit_m
             elif act == b1( 1 ):
               if sub == 0:
                 out64 = ( out64 & b64( 0xFFFFFFFF00000000 ) ) | zext( r32, 64 )
@@ -696,7 +816,11 @@ class VecUnit( Component ):
             e_idx = ( zext( s.reg_idx, 10 ) << b10( 5 ) ) + b10( lane * 4 + sub )
             v0_w  = s.vrf[ concat( b5( 0 ), e_idx[ 6:9 ] ) ]
             m_bit = b1( 1 ) if vm == b1( 1 ) else trunc( v0_w >> zext( e_idx[ 0:6 ], 64 ), 1 )
-            act   = ( zext( e_idx, 64 ) < s.vl_r ) & ( m_bit == b1( 1 ) )
+            act   = (
+              ( zext( e_idx, 64 ) >= s.vstart_r ) &
+              ( zext( e_idx, 64 ) < s.vl_r ) &
+              ( m_bit == b1( 1 ) )
+            )
             sh16  = b64( sub * 16 )
             a16   = trunc( v2_w >> sh16, 16 )
             d16   = trunc( vd_w >> sh16, 16 )
@@ -713,20 +837,31 @@ class VecUnit( Component ):
             r16 = d16
             if   is_vid == b1( 1 ): r16 = zext( e_idx, 16 )
             elif is_opm == b1( 1 ):
-              p16 = trunc( zext( a16, 32 ) * zext( b16_v, 32 ), 16 )
+              p16  = trunc( zext( a16, 32 ) * zext( b16_v, 32 ), 16 )
+              pd16 = trunc( zext( b16_v, 32 ) * zext( d16, 32 ), 16 )
               if   funct6 == b6( 0x25 ): r16 = p16
+              elif funct6 == b6( 0x29 ): r16 = pd16 + a16
+              elif funct6 == b6( 0x2B ): r16 = a16 - pd16
               elif funct6 == b6( 0x2D ): r16 = d16 + p16
               elif funct6 == b6( 0x2F ): r16 = d16 - p16
             else:
+              sh4 = b16_v[ 0:4 ]
               if   funct6 == b6( 0x00 ): r16 = a16 + b16_v
               elif funct6 == b6( 0x02 ): r16 = a16 - b16_v
               elif funct6 == b6( 0x03 ): r16 = b16_v - a16
+              elif funct6 == b6( 0x04 ): r16 = a16 if u_lt == b1( 1 ) else b16_v
+              elif funct6 == b6( 0x05 ): r16 = a16 if s_lt == b1( 1 ) else b16_v
+              elif funct6 == b6( 0x06 ): r16 = b16_v if u_lt == b1( 1 ) else a16
+              elif funct6 == b6( 0x07 ): r16 = b16_v if s_lt == b1( 1 ) else a16
               elif funct6 == b6( 0x09 ): r16 = a16 & b16_v
               elif funct6 == b6( 0x0A ): r16 = a16 | b16_v
               elif funct6 == b6( 0x0B ): r16 = a16 ^ b16_v
               elif funct6 == b6( 0x17 ): r16 = b16_v
-              elif funct6 == b6( 0x25 ): r16 = a16 << zext( b16_v[ 0:4 ], 16 )
-              elif funct6 == b6( 0x28 ): r16 = a16 >> zext( b16_v[ 0:4 ], 16 )
+              elif funct6 == b6( 0x25 ): r16 = a16 << zext( sh4, 16 )
+              elif funct6 == b6( 0x28 ): r16 = a16 >> zext( sh4, 16 )
+              elif funct6 == b6( 0x29 ):
+                sf16 = b16( 0xFFFF ) if a_neg == b1( 1 ) else b16( 0 )
+                r16 = ( a16 >> zext( sh4, 16 ) ) | ( sf16 << ( b16( 16 ) - zext( sh4, 16 ) ) ) if sh4 != b4( 0 ) else a16
             if is_cmp == b1( 1 ):
               c_b = b1( 0 )
               if   funct6 == b6( 0x18 ): c_b = eq
@@ -737,8 +872,11 @@ class VecUnit( Component ):
               elif funct6 == b6( 0x1D ): c_b = s_lt | eq
               elif funct6 == b6( 0x1E ): c_b = ( ~u_lt ) & ( ~eq )
               elif funct6 == b6( 0x1F ): c_b = ( ~s_lt ) & ( ~eq )
-              if act & ( c_b == b1( 1 ) ):
-                cmp_bits = cmp_bits | ( b64( 1 ) << zext( e_idx[ 0:6 ], 64 ) )
+              if act == b1( 1 ):
+                bit_m   = b64( 1 ) << zext( e_idx[ 0:6 ], 64 )
+                cmp_act = cmp_act | bit_m
+                if c_b == b1( 1 ):
+                  cmp_bits = cmp_bits | bit_m
             elif act == b1( 1 ):
               m64   = b64( 0xFFFF ) << sh16
               out64 = ( out64 & ( ~m64 ) ) | ( zext( r16, 64 ) << sh16 )
@@ -753,7 +891,11 @@ class VecUnit( Component ):
             e_idx = ( zext( s.reg_idx, 10 ) << b10( 6 ) ) + b10( lane * 8 + sub )
             v0_w  = s.vrf[ concat( b5( 0 ), e_idx[ 6:9 ] ) ]
             m_bit = b1( 1 ) if vm == b1( 1 ) else trunc( v0_w >> zext( e_idx[ 0:6 ], 64 ), 1 )
-            act   = ( zext( e_idx, 64 ) < s.vl_r ) & ( m_bit == b1( 1 ) )
+            act   = (
+              ( zext( e_idx, 64 ) >= s.vstart_r ) &
+              ( zext( e_idx, 64 ) < s.vl_r ) &
+              ( m_bit == b1( 1 ) )
+            )
             sh8   = b64( sub * 8 )
             a8    = trunc( v2_w >> sh8, 8 )
             d8    = trunc( vd_w >> sh8, 8 )
@@ -770,20 +912,31 @@ class VecUnit( Component ):
             r8 = d8
             if   is_vid == b1( 1 ): r8 = trunc( e_idx, 8 )
             elif is_opm == b1( 1 ):
-              p8 = trunc( zext( a8, 16 ) * zext( b8_v, 16 ), 8 )
+              p8  = trunc( zext( a8, 16 ) * zext( b8_v, 16 ), 8 )
+              pd8 = trunc( zext( b8_v, 16 ) * zext( d8, 16 ), 8 )
               if   funct6 == b6( 0x25 ): r8 = p8
+              elif funct6 == b6( 0x29 ): r8 = pd8 + a8
+              elif funct6 == b6( 0x2B ): r8 = a8 - pd8
               elif funct6 == b6( 0x2D ): r8 = d8 + p8
               elif funct6 == b6( 0x2F ): r8 = d8 - p8
             else:
+              sh3 = b8_v[ 0:3 ]
               if   funct6 == b6( 0x00 ): r8 = a8 + b8_v
               elif funct6 == b6( 0x02 ): r8 = a8 - b8_v
               elif funct6 == b6( 0x03 ): r8 = b8_v - a8
+              elif funct6 == b6( 0x04 ): r8 = a8 if u_lt == b1( 1 ) else b8_v
+              elif funct6 == b6( 0x05 ): r8 = a8 if s_lt == b1( 1 ) else b8_v
+              elif funct6 == b6( 0x06 ): r8 = b8_v if u_lt == b1( 1 ) else a8
+              elif funct6 == b6( 0x07 ): r8 = b8_v if s_lt == b1( 1 ) else a8
               elif funct6 == b6( 0x09 ): r8 = a8 & b8_v
               elif funct6 == b6( 0x0A ): r8 = a8 | b8_v
               elif funct6 == b6( 0x0B ): r8 = a8 ^ b8_v
               elif funct6 == b6( 0x17 ): r8 = b8_v
-              elif funct6 == b6( 0x25 ): r8 = a8 << zext( b8_v[ 0:3 ], 8 )
-              elif funct6 == b6( 0x28 ): r8 = a8 >> zext( b8_v[ 0:3 ], 8 )
+              elif funct6 == b6( 0x25 ): r8 = a8 << zext( sh3, 8 )
+              elif funct6 == b6( 0x28 ): r8 = a8 >> zext( sh3, 8 )
+              elif funct6 == b6( 0x29 ):
+                sf8 = b8( 0xFF ) if a_neg == b1( 1 ) else b8( 0 )
+                r8 = ( a8 >> zext( sh3, 8 ) ) | ( sf8 << ( b8( 8 ) - zext( sh3, 8 ) ) ) if sh3 != b3( 0 ) else a8
             if is_cmp == b1( 1 ):
               c_b = b1( 0 )
               if   funct6 == b6( 0x18 ): c_b = eq
@@ -794,8 +947,11 @@ class VecUnit( Component ):
               elif funct6 == b6( 0x1D ): c_b = s_lt | eq
               elif funct6 == b6( 0x1E ): c_b = ( ~u_lt ) & ( ~eq )
               elif funct6 == b6( 0x1F ): c_b = ( ~s_lt ) & ( ~eq )
-              if act & ( c_b == b1( 1 ) ):
-                cmp_bits = cmp_bits | ( b64( 1 ) << zext( e_idx[ 0:6 ], 64 ) )
+              if act == b1( 1 ):
+                bit_m   = b64( 1 ) << zext( e_idx[ 0:6 ], 64 )
+                cmp_act = cmp_act | bit_m
+                if c_b == b1( 1 ):
+                  cmp_bits = cmp_bits | bit_m
             elif act == b1( 1 ):
               m64   = b64( 0xFF ) << sh8
               out64 = ( out64 & ( ~m64 ) ) | ( zext( r8, 64 ) << sh8 )
@@ -807,6 +963,7 @@ class VecUnit( Component ):
         s.int_wb_dat_w[ lane ] @= wb_d
 
       s.int_cmp_bits_w @= cmp_bits
+      s.int_cmp_act_w  @= cmp_act
       s.int_is_cmp_w   @= is_cmp
 
     #---------------------------------------------------------------------
@@ -824,6 +981,7 @@ class VecUnit( Component ):
         s.frm_r          <<= b3( 0 )
         s.vl_r           <<= b64( 0 )
         s.vtype_r        <<= b64( 0 )
+        s.vstart_r       <<= b64( 0 )
         s.reg_idx        <<= b4( 0 )
         s.reg_cnt        <<= b4( 1 )
         s.fp_half        <<= b1( 0 )
@@ -832,6 +990,8 @@ class VecUnit( Component ):
         for lane in range( NLANES ):
           s.fp_lane_res[ lane ] <<= b64( 0 )
           s.fp_lane_ff[ lane ]  <<= b5( 0 )
+          s.cmp_set_buf[ lane ] <<= b64( 0 )
+          s.cmp_act_buf[ lane ] <<= b64( 0 )
         s.acc_fflags     <<= b5( 0 )
         s.red_acc        <<= b64( 0 )
         s.red_elem       <<= b10( 0 )
@@ -841,6 +1001,8 @@ class VecUnit( Component ):
         s.mem_stride_r   <<= b64( 0 )
         s.mem_eew        <<= b4( 8 )
         s.mem_beat       <<= b10( 0 )
+        s.mem_start_b    <<= b10( 0 )
+        s.mem_sub_byte   <<= b3( 0 )
         s.mem_total      <<= b10( 0 )
         s.mem_va_cur     <<= b64( 0 )
         s.done_r         <<= b1( 0 )
@@ -893,11 +1055,16 @@ class VecUnit( Component ):
             s.frm_r        <<= s.frm
             s.vl_r         <<= s.csr_vl
             s.vtype_r      <<= s.csr_vtype
+            s.vstart_r     <<= s.csr_vstart
             s.reg_idx      <<= b4( 0 )
             s.fp_half      <<= b1( 0 )
             s.fp_started   <<= b1( 0 )
             s.fp_lane_done <<= b8( 0 )
             s.acc_fflags   <<= b5( 0 )
+            s.mem_sub_byte <<= b3( 0 )
+            for lane in range( NLANES ):
+              s.cmp_set_buf[ lane ] <<= b64( 0 )
+              s.cmp_act_buf[ lane ] <<= b64( 0 )
 
             # ----------------------------------------------------------
             # A. Vector Configuration (vsetvli / vsetivli / vsetvl) — 1 cycle!
@@ -992,16 +1159,39 @@ class VecUnit( Component ):
               nf       = s.inst[ 29:32 ]
               vm_v     = s.inst[ 25:26 ]
 
-              if   funct3 == b3( 0 ): eew = b4( 1 )
-              elif funct3 == b3( 5 ): eew = b4( 2 )
-              elif funct3 == b3( 6 ): eew = b4( 4 )
-              else:                   eew = b4( 8 )
+              if   funct3 == b3( 0 ): eew = b4( 1 ); eew_exp = b5( 0 )
+              elif funct3 == b3( 5 ): eew = b4( 2 ); eew_exp = b5( 1 )
+              elif funct3 == b3( 6 ): eew = b4( 4 ); eew_exp = b5( 2 )
+              else:                   eew = b4( 8 ); eew_exp = b5( 3 )
 
               is_whole = ( mop == b2( 0 ) ) & ( umop == b5( 8 ) )
               is_strd  = mop == b2( 2 )
 
-              if ( is_whole == b1( 0 ) ) & ( s.csr_vtype[ 63:64 ] == b1( 1 ) ):
-                # RVV 1.0 §3.4.3: vill == 1 traps on vtype-dependent ops
+              # RVV 1.0 §7.3 EMUL = (EEW / SEW) * LMUL must lie in [1/8, 8]
+              # and vd/vs3 must be aligned to EMUL (or nf+1 for whole-reg).
+              vlmul_m = s.csr_vtype[ 0:3 ]
+              vsew_m  = s.csr_vtype[ 3:6 ]
+              if   vlmul_m == b3( 0 ): lmul_p8 = b5( 8 )
+              elif vlmul_m == b3( 1 ): lmul_p8 = b5( 9 )
+              elif vlmul_m == b3( 2 ): lmul_p8 = b5( 10 )
+              elif vlmul_m == b3( 3 ): lmul_p8 = b5( 11 )
+              elif vlmul_m == b3( 7 ): lmul_p8 = b5( 7 )
+              elif vlmul_m == b3( 6 ): lmul_p8 = b5( 6 )
+              else:                    lmul_p8 = b5( 5 )
+              emul_p8 = ( lmul_p8 + eew_exp ) - zext( vsew_m, 5 )
+              emul_bad = (
+                ( emul_p8 < b5( 5 ) ) | ( emul_p8 > b5( 11 ) ) |
+                ( ( emul_p8 == b5( 9 )  ) & ( rd[ 0:1 ] != b1( 0 ) ) ) |
+                ( ( emul_p8 == b5( 10 ) ) & ( rd[ 0:2 ] != b2( 0 ) ) ) |
+                ( ( emul_p8 == b5( 11 ) ) & ( rd[ 0:3 ] != b3( 0 ) ) )
+              )
+              whole_bad = ( rd & zext( nf, 5 ) ) != b5( 0 )
+
+              if (
+                ( ( is_whole == b1( 0 ) ) & ( ( s.csr_vtype[ 63:64 ] == b1( 1 ) ) | emul_bad ) ) |
+                ( ( is_whole == b1( 1 ) ) & whole_bad )
+              ):
+                # RVV 1.0 §3.4.3 / §7.3: vill == 1 or illegal EMUL/alignment traps
                 s.done_r         <<= b1( 1 )
                 s.done_trap_r    <<= b1( 1 )
                 s.done_trap_c_r  <<= b6( CAUSE_ILLEGAL_INST )
@@ -1046,6 +1236,8 @@ class VecUnit( Component ):
                   s.mem_stride_r <<= st_v
                   s.mem_eew      <<= eew
                   s.mem_beat     <<= start_b
+                  s.mem_start_b  <<= start_b
+                  s.mem_sub_byte <<= b3( 0 )
                   s.mem_total    <<= tot_b
                   s.mem_va_cur   <<= va0
                   s.state        <<= b3( VS_MEM_REQ )
@@ -1068,8 +1260,21 @@ class VecUnit( Component ):
               else:                  rcnt = b4( 1 )
               s.reg_cnt <<= rcnt
 
+              is_fp_op = ( funct3 == b3( 1 ) ) | ( funct3 == b3( 5 ) )
+              is_red_op = (
+                ( ( funct3 == b3( 1 ) ) & ( ( funct6 == b6( 0x01 ) ) | ( funct6 == b6( 0x03 ) ) ) ) |
+                ( ( funct3 == b3( 2 ) ) & ( funct6 <= b6( 0x07 ) ) )
+              )
+
+              # RVV 1.0: FP ops require supported SEW (32/64 for Zve64d);
+              # reductions trap illegal when vstart != 0 (§14.1).
+              if ( is_fp_op & ( vsew < b3( 2 ) ) ) | ( is_red_op & ( s.csr_vstart != b64( 0 ) ) ):
+                s.done_r         <<= b1( 1 )
+                s.done_trap_r    <<= b1( 1 )
+                s.done_trap_c_r  <<= b6( CAUSE_ILLEGAL_INST )
+                s.done_trap_tv_r <<= zext( s.inst, 64 )
               # Single-cycle scalar <-> vector element 0 moves
-              if ( funct3 == b3( 2 ) ) & ( funct6 == b6( 0x10 ) ) & ( rs1 == b5( 0 ) ):
+              elif ( funct3 == b3( 2 ) ) & ( funct6 == b6( 0x10 ) ) & ( rs1 == b5( 0 ) ):
                 # vmv.x.s rd, vs2 (sign-extend element 0 to XLEN)
                 w0 = s.vrf[ concat( vs2, b3( 0 ) ) ]
                 if   vsew == b3( 0 ): res_x = sext( w0[ 0:8 ], 64 )
@@ -1081,16 +1286,18 @@ class VecUnit( Component ):
                 s.done_rd_r   <<= rd
                 s.done_val_r  <<= res_x
               elif ( funct3 == b3( 6 ) ) & ( funct6 == b6( 0x10 ) ) & ( vs2 == b5( 0 ) ):
-                # vmv.s.x vd, rs1 (write element 0 if vl > 0)
-                if s.csr_vl != b64( 0 ):
+                # vmv.s.x vd, rs1 (write element 0 if vstart < vl)
+                if s.csr_vstart < s.csr_vl:
                   old0 = s.vrf[ concat( rd, b3( 0 ) ) ]
                   if   vsew == b3( 0 ): nw0 = ( old0 & b64( 0xFFFFFFFFFFFFFF00 ) ) | ( s.rs1_val & b64( 0xFF ) )
                   elif vsew == b3( 1 ): nw0 = ( old0 & b64( 0xFFFFFFFFFFFF0000 ) ) | ( s.rs1_val & b64( 0xFFFF ) )
                   elif vsew == b3( 2 ): nw0 = ( old0 & b64( 0xFFFFFFFF00000000 ) ) | ( s.rs1_val & b64( 0xFFFFFFFF ) )
                   else:                 nw0 = s.rs1_val
                   s.vrf[ concat( rd, b3( 0 ) ) ] <<= nw0
-                s.done_r      <<= b1( 1 )
-                s.done_vs_d_r <<= b1( 1 )
+                s.done_r        <<= b1( 1 )
+                s.done_vs_d_r   <<= b1( 1 )
+                s.done_vst_we_r <<= b1( 1 )
+                s.done_vst_r    <<= b64( 0 )
               elif ( funct3 == b3( 1 ) ) & ( funct6 == b6( 0x10 ) ) & ( rs1 == b5( 0 ) ):
                 # vfmv.f.s fd, vs2 (NaN-box binary32 if SEW=32)
                 w0 = s.vrf[ concat( vs2, b3( 0 ) ) ]
@@ -1100,13 +1307,15 @@ class VecUnit( Component ):
                 s.done_rd_r   <<= rd
                 s.done_val_r  <<= res_f
               elif ( funct3 == b3( 5 ) ) & ( funct6 == b6( 0x10 ) ) & ( vs2 == b5( 0 ) ):
-                # vfmv.s.f vd, fs1
-                if s.csr_vl != b64( 0 ):
+                # vfmv.s.f vd, fs1 (write element 0 if vstart < vl)
+                if s.csr_vstart < s.csr_vl:
                   old0 = s.vrf[ concat( rd, b3( 0 ) ) ]
                   nw0  = s.fs1_val if vsew == b3( 3 ) else ( ( old0 & b64( 0xFFFFFFFF00000000 ) ) | ( s.fs1_val & b64( 0xFFFFFFFF ) ) )
                   s.vrf[ concat( rd, b3( 0 ) ) ] <<= nw0
-                s.done_r      <<= b1( 1 )
-                s.done_vs_d_r <<= b1( 1 )
+                s.done_r        <<= b1( 1 )
+                s.done_vs_d_r   <<= b1( 1 )
+                s.done_vst_we_r <<= b1( 1 )
+                s.done_vst_r    <<= b64( 0 )
               elif ( funct3 == b3( 5 ) ) & ( funct6 == b6( 0x17 ) ) & ( vs2 == b5( 0 ) ):
                 # vfmv.v.f vd, fs1 (splat scalar FP across active elements in 1 cycle/reg -> VS_INT_EXEC)
                 s.state <<= b3( VS_INT_EXEC )
@@ -1161,23 +1370,25 @@ class VecUnit( Component ):
               s.vrf[ concat( r_vd, b3( lane ) ) ] <<= s.int_wb_dat_w[ lane ]
 
           if s.int_is_cmp_w == b1( 1 ):
-            # Write mask destination register bit-vector across 512b VRF lanes
-            if   vsew == b3( 0 ):
-              cmp_lane = s.reg_idx[ 0:3 ]
-              cmp_clr  = b1( 1 )
-            elif vsew == b3( 1 ):
-              cmp_lane = concat( b1( 0 ), s.reg_idx[ 1:3 ] )
-              cmp_clr  = b1( 1 ) if s.reg_idx[ 0:1 ] == b1( 0 ) else b1( 0 )
-            elif vsew == b3( 2 ):
-              cmp_lane = concat( b2( 0 ), s.reg_idx[ 2:3 ] )
-              cmp_clr  = b1( 1 ) if s.reg_idx[ 0:2 ] == b2( 0 ) else b1( 0 )
+            # Buffer mask-compare updates across LMUL>1 and commit atomically
+            # on the final register pass so vd==v0 never clobbers unread mask
+            # bits and masked-off / tail bits remain undisturbed (RVV 1.0 §3.4.3).
+            if   vsew == b3( 0 ): cmp_lane = s.reg_idx[ 0:3 ]
+            elif vsew == b3( 1 ): cmp_lane = concat( b1( 0 ), s.reg_idx[ 1:3 ] )
+            elif vsew == b3( 2 ): cmp_lane = concat( b2( 0 ), s.reg_idx[ 2:3 ] )
+            else:                 cmp_lane = b3( 0 )
+
+            if ( s.reg_idx + b4( 1 ) ) >= s.reg_cnt:
+              for lane in range( NLANES ):
+                l3    = b3( lane )
+                act_w = s.cmp_act_buf[ lane ] | ( s.int_cmp_act_w if l3 == cmp_lane else b64( 0 ) )
+                set_w = s.cmp_set_buf[ lane ] | ( s.int_cmp_bits_w if l3 == cmp_lane else b64( 0 ) )
+                if act_w != b64( 0 ):
+                  old_w = s.vrf[ concat( vd_b, l3 ) ]
+                  s.vrf[ concat( vd_b, l3 ) ] <<= ( old_w & ( ~act_w ) ) | ( set_w & act_w )
             else:
-              cmp_lane = b3( 0 )
-              cmp_clr  = b1( 1 ) if s.reg_idx == b4( 0 ) else b1( 0 )
-            if cmp_clr == b1( 1 ):
-              s.vrf[ concat( vd_b, cmp_lane ) ] <<= s.int_cmp_bits_w
-            else:
-              s.vrf[ concat( vd_b, cmp_lane ) ] <<= s.vrf[ concat( vd_b, cmp_lane ) ] | s.int_cmp_bits_w
+              s.cmp_act_buf[ cmp_lane ] <<= s.cmp_act_buf[ cmp_lane ] | s.int_cmp_act_w
+              s.cmp_set_buf[ cmp_lane ] <<= s.cmp_set_buf[ cmp_lane ] | s.int_cmp_bits_w
 
           if ( s.reg_idx + b4( 1 ) ) >= s.reg_cnt:
             s.state         <<= b3( VS_IDLE )
@@ -1220,7 +1431,11 @@ class VecUnit( Component ):
                 e_idx = ( zext( s.reg_idx, 10 ) << b10( 3 ) ) + b10( lane )
                 v0_w  = s.vrf[ concat( b5( 0 ), e_idx[ 6:9 ] ) ]
                 m_bit = b1( 1 ) if vm == b1( 1 ) else trunc( v0_w >> zext( e_idx[ 0:6 ], 64 ), 1 )
-                act   = ( zext( e_idx, 64 ) < s.vl_r ) & ( m_bit == b1( 1 ) )
+                act   = (
+                  ( zext( e_idx, 64 ) >= s.vstart_r ) &
+                  ( zext( e_idx, 64 ) < s.vl_r ) &
+                  ( m_bit == b1( 1 ) )
+                )
                 l_res = s.vfpu_out[ lane ] if s.vfpu_rdy[ lane ] == b1( 1 ) else s.fp_lane_res[ lane ]
                 l_ff  = s.vfpu_ff[ lane ]  if s.vfpu_rdy[ lane ] == b1( 1 ) else s.fp_lane_ff[ lane ]
                 if act == b1( 1 ):
@@ -1250,8 +1465,16 @@ class VecUnit( Component ):
                 v0_hi_w = s.vrf[ concat( b5( 0 ), e_hi[ 6:9 ] ) ]
                 m_lo  = b1( 1 ) if vm == b1( 1 ) else trunc( v0_lo_w >> zext( e_lo[ 0:6 ], 64 ), 1 )
                 m_hi  = b1( 1 ) if vm == b1( 1 ) else trunc( v0_hi_w >> zext( e_hi[ 0:6 ], 64 ), 1 )
-                a_lo  = ( zext( e_lo, 64 ) < s.vl_r ) & ( m_lo == b1( 1 ) )
-                a_hi  = ( zext( e_hi, 64 ) < s.vl_r ) & ( m_hi == b1( 1 ) )
+                a_lo  = (
+                  ( zext( e_lo, 64 ) >= s.vstart_r ) &
+                  ( zext( e_lo, 64 ) < s.vl_r ) &
+                  ( m_lo == b1( 1 ) )
+                )
+                a_hi  = (
+                  ( zext( e_hi, 64 ) >= s.vstart_r ) &
+                  ( zext( e_hi, 64 ) < s.vl_r ) &
+                  ( m_hi == b1( 1 ) )
+                )
                 r_lo  = s.vfpu_out[ pair * 2 ]     if s.vfpu_rdy[ pair * 2 ]     == b1( 1 ) else s.fp_lane_res[ pair * 2 ]
                 r_hi  = s.vfpu_out[ pair * 2 + 1 ] if s.vfpu_rdy[ pair * 2 + 1 ] == b1( 1 ) else s.fp_lane_res[ pair * 2 + 1 ]
                 f_lo  = s.vfpu_ff[ pair * 2 ]      if s.vfpu_rdy[ pair * 2 ]     == b1( 1 ) else s.fp_lane_ff[ pair * 2 ]
@@ -1382,6 +1605,7 @@ class VecUnit( Component ):
             # Masked-off element (vm=0 & v0[beat]==0): skip without bus access or fault!
             nxt_b  = s.mem_beat + b10( 1 )
             nxt_va = s.mem_va_cur + s.mem_stride_r
+            s.mem_sub_byte <<= b3( 0 )
             if nxt_b >= s.mem_total:
               s.state         <<= b3( VS_IDLE )
               s.done_r        <<= b1( 1 )
@@ -1408,6 +1632,10 @@ class VecUnit( Component ):
                 vst_elem = zext( s.mem_beat >> b10( 1 ), 64 )
               else:
                 vst_elem = zext( s.mem_beat, 64 )
+              wrote_vrf = ( ~s.mem_is_st ) & (
+                ( s.mem_beat > s.mem_start_b ) | ( s.mem_sub_byte != b3( 0 ) )
+              )
+              s.mem_sub_byte   <<= b3( 0 )
               s.state          <<= b3( VS_IDLE )
               s.done_r         <<= b1( 1 )
               s.done_trap_r    <<= b1( 1 )
@@ -1415,36 +1643,60 @@ class VecUnit( Component ):
               s.done_trap_tv_r <<= s.mem_resp_etv
               s.done_vst_we_r  <<= b1( 1 )
               s.done_vst_r     <<= vst_elem
+              s.done_vs_d_r    <<= b1( 1 ) if ( wrote_vrf | ( vst_elem != s.vstart_r ) ) else b1( 0 )
             else:
               vd_b = s.inst_r[ 7:12 ]
+              stay_elem = b1( 0 )
               if s.mem_strided == b1( 1 ):
-                if s.mem_is_st == b1( 0 ):
-                  eb = s.mem_beat
-                  if s.mem_eew == b4( 8 ):
-                    r_d = vd_b + zext( eb[ 3:6 ], 5 )
-                    s.vrf[ concat( r_d, eb[ 0:3 ] ) ] <<= s.mem_resp_data
-                  elif s.mem_eew == b4( 4 ):
-                    r_d = vd_b + zext( eb[ 4:7 ], 5 )
-                    ln  = eb[ 1:4 ]
-                    old = s.vrf[ concat( r_d, ln ) ]
-                    if eb[ 0:1 ] == b1( 0 ):
-                      s.vrf[ concat( r_d, ln ) ] <<= ( old & b64( 0xFFFFFFFF00000000 ) ) | zext( s.mem_resp_data[ 0:32 ], 64 )
-                    else:
-                      s.vrf[ concat( r_d, ln ) ] <<= ( old & b64( 0x00000000FFFFFFFF ) ) | ( zext( s.mem_resp_data[ 0:32 ], 64 ) << b64( 32 ) )
-                  elif s.mem_eew == b4( 2 ):
-                    r_d = vd_b + zext( eb[ 5:8 ], 5 )
-                    ln  = eb[ 2:5 ]
-                    old = s.vrf[ concat( r_d, ln ) ]
-                    sh64  = zext( eb[ 0:2 ], 64 ) << b64( 4 )
-                    msk64 = b64( 0xFFFF ) << sh64
-                    s.vrf[ concat( r_d, ln ) ] <<= ( old & ( ~msk64 ) ) | ( ( s.mem_resp_data & b64( 0xFFFF ) ) << sh64 )
-                  else:
-                    r_d = vd_b + zext( eb[ 6:9 ], 5 )
-                    ln  = eb[ 3:6 ]
-                    old = s.vrf[ concat( r_d, ln ) ]
-                    sh64  = zext( eb[ 0:3 ], 64 ) << b64( 3 )
+                elem_unaligned = (
+                  ( ( s.mem_eew == b4( 8 ) ) & ( s.mem_va_cur[ 0:3 ] != b3( 0 ) ) ) |
+                  ( ( s.mem_eew == b4( 4 ) ) & ( s.mem_va_cur[ 0:2 ] != b2( 0 ) ) ) |
+                  ( ( s.mem_eew == b4( 2 ) ) & ( s.mem_va_cur[ 0:1 ] != b1( 0 ) ) )
+                )
+                eb = s.mem_beat
+                if elem_unaligned == b1( 1 ):
+                  if s.mem_is_st == b1( 0 ):
+                    if   s.mem_eew == b4( 8 ): bpos = ( eb << b10( 3 ) ) + zext( s.mem_sub_byte, 10 )
+                    elif s.mem_eew == b4( 4 ): bpos = ( eb << b10( 2 ) ) + zext( s.mem_sub_byte, 10 )
+                    else:                      bpos = ( eb << b10( 1 ) ) + zext( s.mem_sub_byte, 10 )
+                    r_d   = vd_b + zext( bpos[ 6:9 ], 5 )
+                    ln    = bpos[ 3:6 ]
+                    old   = s.vrf[ concat( r_d, ln ) ]
+                    sh64  = zext( bpos[ 0:3 ], 64 ) << b64( 3 )
                     msk64 = b64( 0xFF ) << sh64
                     s.vrf[ concat( r_d, ln ) ] <<= ( old & ( ~msk64 ) ) | ( ( s.mem_resp_data & b64( 0xFF ) ) << sh64 )
+                  if ( zext( s.mem_sub_byte, 4 ) + b4( 1 ) ) < s.mem_eew:
+                    s.mem_sub_byte <<= s.mem_sub_byte + b3( 1 )
+                    stay_elem = b1( 1 )
+                  else:
+                    s.mem_sub_byte <<= b3( 0 )
+                else:
+                  if s.mem_is_st == b1( 0 ):
+                    if s.mem_eew == b4( 8 ):
+                      r_d = vd_b + zext( eb[ 3:6 ], 5 )
+                      s.vrf[ concat( r_d, eb[ 0:3 ] ) ] <<= s.mem_resp_data
+                    elif s.mem_eew == b4( 4 ):
+                      r_d = vd_b + zext( eb[ 4:7 ], 5 )
+                      ln  = eb[ 1:4 ]
+                      old = s.vrf[ concat( r_d, ln ) ]
+                      if eb[ 0:1 ] == b1( 0 ):
+                        s.vrf[ concat( r_d, ln ) ] <<= ( old & b64( 0xFFFFFFFF00000000 ) ) | zext( s.mem_resp_data[ 0:32 ], 64 )
+                      else:
+                        s.vrf[ concat( r_d, ln ) ] <<= ( old & b64( 0x00000000FFFFFFFF ) ) | ( zext( s.mem_resp_data[ 0:32 ], 64 ) << b64( 32 ) )
+                    elif s.mem_eew == b4( 2 ):
+                      r_d = vd_b + zext( eb[ 5:8 ], 5 )
+                      ln  = eb[ 2:5 ]
+                      old = s.vrf[ concat( r_d, ln ) ]
+                      sh64  = zext( eb[ 0:2 ], 64 ) << b64( 4 )
+                      msk64 = b64( 0xFFFF ) << sh64
+                      s.vrf[ concat( r_d, ln ) ] <<= ( old & ( ~msk64 ) ) | ( ( s.mem_resp_data & b64( 0xFFFF ) ) << sh64 )
+                    else:
+                      r_d = vd_b + zext( eb[ 6:9 ], 5 )
+                      ln  = eb[ 3:6 ]
+                      old = s.vrf[ concat( r_d, ln ) ]
+                      sh64  = zext( eb[ 0:3 ], 64 ) << b64( 3 )
+                      msk64 = b64( 0xFF ) << sh64
+                      s.vrf[ concat( r_d, ln ) ] <<= ( old & ( ~msk64 ) ) | ( ( s.mem_resp_data & b64( 0xFF ) ) << sh64 )
                 nxt_b  = s.mem_beat + b10( 1 )
                 nxt_va = s.mem_va_cur + s.mem_stride_r
               else:
@@ -1468,7 +1720,9 @@ class VecUnit( Component ):
                 nxt_b  = s.mem_beat + step
                 nxt_va = s.mem_va_cur + zext( step, 64 )
 
-              if nxt_b >= s.mem_total:
+              if stay_elem == b1( 1 ):
+                s.state <<= b3( VS_MEM_REQ )
+              elif nxt_b >= s.mem_total:
                 s.state         <<= b3( VS_IDLE )
                 s.done_r        <<= b1( 1 )
                 s.done_vs_d_r   <<= ~s.mem_is_st

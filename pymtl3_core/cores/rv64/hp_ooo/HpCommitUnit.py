@@ -500,6 +500,8 @@ class HpCommitUnit( Component ):
             flush_pre  = b1( 1 )
             vstart_we  = s.vec.done_vstart_we
             vstart_in  = s.vec.done_vstart
+            if s.vec.done_vs_dirty == b1( 1 ):
+              vs_dirty = b1( 1 )
           else:
             if s.vec.done_we_x & ( s.vec.done_rd != b5( 0 ) ):
               x_we0 = b1( 1 )
