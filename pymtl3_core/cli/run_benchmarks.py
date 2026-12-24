@@ -250,12 +250,12 @@ def run_sim_speed_benchmarks(cores: List[str], bin_path: str) -> Dict[str, Dict[
   """Measure simulation speed (cycles/s and simulated MIPS) for all cores & backends."""
   # Cycle budgets chosen so every measurement runs for ~0.5s - 4s steady state
   budgets = {
-      "python":         {"fsm": 10_000,    "in-order": 4_000,     "ooo": 1_000},
-      "cpp_sim":        {"fsm": 10_000,    "in-order": 4_000,     "ooo": 1_000},
-      "rust_sim":       {"fsm": 10_000,    "in-order": 4_000,     "ooo": 1_000},
-      "cpp_compiled":   {"fsm": 500_000,   "in-order": 300_000,   "ooo": 150_000},
-      "rust_compiled":  {"fsm": 500_000,   "in-order": 300_000,   "ooo": 150_000},
-      "cpp_standalone": {"fsm": 5_000_000, "in-order": 2_000_000, "ooo": 1_000_000},
+      "python":         {"fsm": 10_000,    "in-order": 4_000,     "ooo": 1_000,     "hp_ooo": 100},
+      "cpp_sim":        {"fsm": 10_000,    "in-order": 4_000,     "ooo": 1_000,     "hp_ooo": 150},
+      "rust_sim":       {"fsm": 10_000,    "in-order": 4_000,     "ooo": 1_000,     "hp_ooo": 150},
+      "cpp_compiled":   {"fsm": 500_000,   "in-order": 300_000,   "ooo": 150_000,   "hp_ooo": 40_000},
+      "rust_compiled":  {"fsm": 500_000,   "in-order": 300_000,   "ooo": 150_000,   "hp_ooo": 5_000},
+      "cpp_standalone": {"fsm": 5_000_000, "in-order": 2_000_000, "ooo": 1_000_000, "hp_ooo": 200_000},
   }
   backends = ("python", "rust_sim", "cpp_sim", "rust_compiled", "cpp_compiled", "cpp_standalone")
   out: Dict[str, Dict[str, dict]] = {c: {} for c in cores}

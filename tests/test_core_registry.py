@@ -28,7 +28,7 @@ def test_registered_cores_conform_to_interface(core_name):
   spec = get_core_spec(core_name)
   assert spec.name == core_name
   assert spec.xlen == 64
-  assert spec.isa == "rv64gc"
+  assert spec.isa in ("rv64gc", "rv64gcv")
   assert spec.has_mmu is True
   assert spec.microarch
   assert spec.description
@@ -109,7 +109,10 @@ def test_interface_validator_rejects_legacy_en_rdy_ports():
 
 def test_registry_lookup_and_duplicate_guard():
   assert DEFAULT_CORE in list_cores()
-  assert list_cores(xlen=64) == list_cores(isa="rv64gc")
+  assert set(list_cores(xlen=64)) == (
+      set(list_cores(isa="rv64gc")) | set(list_cores(isa="rv64gcv"))
+  )
+  assert "hp_ooo" in list_cores(isa="rv64gcv")
   assert list_cores(xlen=32) == ()
   assert get_core_spec() == get_core_spec(DEFAULT_CORE)
 

@@ -5,8 +5,8 @@ test_verilog_translation.py
 Verifies SystemVerilog translation (`VerilogTranslationPass`), Verilator
 syntax/lint cleanliness (`verilator --lint-only`), and zero combinational
 SCCs across every unit in `pymtl3_core/units/`, every structure in
-`pymtl3_core/structures/`, and all three top-level cores (`FsmProc`,
-`InOrderProc`, `OooProc`).
+`pymtl3_core/structures/`, and all four top-level cores (`FsmProc`,
+`InOrderProc`, `OooProc`, `HpOooProc`) plus `hp_ooo` standalone subunits.
 
 Author : Yanghui Ou
   Date : Dec 19, 2026
@@ -23,7 +23,20 @@ from pymtl3.passes.backends.verilog import (
   VerilogTranslationPass,
 )
 
-from pymtl3_core.cores import FsmProc, InOrderProc, OooProc
+from pymtl3_core.cores import FsmProc, HpOooProc, InOrderProc, OooProc
+from pymtl3_core.cores.rv64.hp_ooo import (
+  HpFetchQueue,
+  HpIssueCluster,
+  HpL1DCache,
+  HpL1ICache,
+  HpL2Cache,
+  HpRenameTable,
+  HpReorderBuffer,
+  HpStoreQueue,
+  TageBranchPred,
+  VecDecode,
+  VecUnit,
+)
 from pymtl3_core.structures import (
   BranchPred,
   FetchQueue,
@@ -59,7 +72,7 @@ from pymtl3_core.units.fpu import (
 )
 
 #-------------------------------------------------------------------------
-# Module Catalog (32 Targets: 20 Units + 9 Structures + 3 Cores)
+# Module Catalog (44 Targets: 20 Units + 9 Structures + 11 hp_ooo + 4 Cores)
 #-------------------------------------------------------------------------
 
 SV_TARGETS = [
@@ -101,6 +114,18 @@ SV_TARGETS = [
   ( "cores.FsmProc",              FsmProc,        {} ),
   ( "cores.InOrderProc",          InOrderProc,    {} ),
   ( "cores.OooProc",              OooProc,        { "width": 5 } ),
+  ( "hp_ooo.HpL1ICache",          HpL1ICache,     {} ),
+  ( "hp_ooo.HpL1DCache",          HpL1DCache,     {} ),
+  ( "hp_ooo.HpL2Cache",           HpL2Cache,      {} ),
+  ( "hp_ooo.TageBranchPred",      TageBranchPred, {} ),
+  ( "hp_ooo.VecDecode",           VecDecode,      {} ),
+  ( "hp_ooo.VecUnit",             VecUnit,        {} ),
+  ( "hp_ooo.HpFetchQueue",        HpFetchQueue,   {} ),
+  ( "hp_ooo.HpRenameTable",       HpRenameTable,  {} ),
+  ( "hp_ooo.HpReorderBuffer",     HpReorderBuffer,{} ),
+  ( "hp_ooo.HpStoreQueue",        HpStoreQueue,   {} ),
+  ( "hp_ooo.HpIssueCluster",      HpIssueCluster, {} ),
+  ( "cores.HpOooProc",            HpOooProc,      { "width": 10 } ),
 ]
 
 #-------------------------------------------------------------------------
@@ -148,13 +173,13 @@ def test_verilog_translation_and_lint( name, cls, kwargs, tmp_path ):
     os.chdir( orig_cwd )
 
 #-------------------------------------------------------------------------
-# Zero Combinational SCC Tests Across All Three Cores
+# Zero Combinational SCC Tests Across All Four Cores
 #-------------------------------------------------------------------------
 
 @pytest.mark.parametrize(
   "core_cls",
-  [ FsmProc, InOrderProc, OooProc ],
-  ids=[ "fsm", "in-order", "ooo" ],
+  [ FsmProc, InOrderProc, OooProc, HpOooProc ],
+  ids=[ "fsm", "in-order", "ooo", "hp_ooo" ],
 )
 def test_zero_combinational_sccs( core_cls ):
   dut = core_cls()

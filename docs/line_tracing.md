@@ -1,9 +1,11 @@
 # ECE 4750 / Batten-Style Line Tracing Guide
 
-All three built-in RV64GC processor cores (`FsmProc`, `InOrderProc`, `OooProc`)
-implement **Christopher Batten / Cornell ECE 4750–style line tracing** via
-`Component.line_trace()` backed by the RV64GC disassembler in
-[`pymtl3_core/isa/disasm.py`](../pymtl3_core/isa/disasm.py).
+All four built-in RV64GC / RV64GCV processor cores (`FsmProc`, `InOrderProc`,
+`OooProc`, `HpOooProc`) implement **Christopher Batten / Cornell ECE 4750–style
+line tracing** via `Component.line_trace()` backed by the RV64GC disassembler
+in [`pymtl3_core/isa/disasm.py`](../pymtl3_core/isa/disasm.py). (See
+[`HpOooProc` README §7](../pymtl3_core/cores/rv64/hp_ooo/README.md#7-line-trace-format-hpoooprocline_trace)
+for `HpOooProc`'s 10-wide + 512-bit RVV 1.0 line-trace format.)
 
 ---
 

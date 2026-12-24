@@ -40,6 +40,7 @@ OP_FMSUB     = 0x47
 OP_FNMSUB    = 0x4B
 OP_FNMADD    = 0x4F
 OP_OP_FP     = 0x53
+OP_VEC       = 0x57
 OP_BRANCH    = 0x63
 OP_JALR      = 0x67
 OP_JAL       = 0x6F
@@ -135,6 +136,15 @@ CSR_FFLAGS        = 0x001
 CSR_FRM           = 0x002
 CSR_FCSR          = 0x003
 
+# User Vector CSRs (RVV 1.0)
+CSR_VSTART        = 0x008
+CSR_VXSAT         = 0x009
+CSR_VXRM          = 0x00A
+CSR_VCSR          = 0x00F
+CSR_VL            = 0xC20
+CSR_VTYPE         = 0xC21
+CSR_VLENB         = 0xC22
+
 # Supervisor Trap Setup & Handling
 CSR_SSTATUS       = 0x100
 CSR_SIE           = 0x104
@@ -213,6 +223,7 @@ MISA_RV64GC_SU = (
     | (1 << 18)  # S - Supervisor mode
     | (1 << 20)  # U - User mode
 )
+MISA_RV64GCV_SU = MISA_RV64GC_SU | (1 << 21)  # V - Vector Extension (RVV 1.0)
 
 # ------------------------------------------------------------------------
 # mstatus / sstatus Bit Positions and Masks (RV64)
@@ -222,6 +233,7 @@ MSTATUS_MIE_BIT   = 3
 MSTATUS_SPIE_BIT  = 5
 MSTATUS_MPIE_BIT  = 7
 MSTATUS_SPP_BIT   = 8
+MSTATUS_VS_LO     = 9
 MSTATUS_MPP_LO    = 11
 MSTATUS_FS_LO     = 13
 MSTATUS_MPRV_BIT  = 17
@@ -237,11 +249,15 @@ MSTATUS_SD_BIT    = 63
 # Writable bits in mstatus: SIE(1), MIE(3), SPIE(5), MPIE(7), SPP(8),
 # MPP(12:11), FS(14:13), MPRV(17), SUM(18), MXR(19), TVM(20), TW(21), TSR(22)
 MSTATUS_WR_MASK   = 0x00000000007E79AA
+# Vector-enabled mstatus/sstatus masks include VS(10:9) = 0x600
+MSTATUS_V_WR_MASK = MSTATUS_WR_MASK | 0x0000000000000600
 # Fixed read-only RV64 bits: UXL=2 (bits 33:32), SXL=2 (bits 35:34)
 MSTATUS_FIXED_HI  = 0x0000000A00000000
 # Visible bits in sstatus: SIE(1), SPIE(5), SPP(8), FS(14:13), XS(16:15, RO 0), SUM(18), MXR(19), UXL(33:32), SD(63)
 SSTATUS_RD_MASK   = 0x80000003000DE122
 SSTATUS_WR_MASK   = 0x00000000000C6122
+SSTATUS_V_RD_MASK = SSTATUS_RD_MASK | 0x0000000000000600
+SSTATUS_V_WR_MASK = SSTATUS_WR_MASK | 0x0000000000000600
 
 # Interrupt bit masks in mip / mie / mideleg
 IRQ_SSIP_BIT = 1

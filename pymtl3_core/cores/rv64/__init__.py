@@ -10,11 +10,13 @@ Author : Moyang Wang, Yanghui Ou
 """
 
 from .fsm import FsmProc
+from .hp_ooo import HpOooProc
 from .inorder import InOrderProc
 from .ooo import OooProc
 
 __all__ = [
   "FsmProc",
+  "HpOooProc",
   "InOrderProc",
   "OooProc",
 ]

@@ -11,6 +11,7 @@ Author : Yanghui Ou
 """
 
 from collections import deque
+import gc
 import os
 from random import Random
 import struct
@@ -326,29 +327,42 @@ def run_proc_test(
     f"last trace: {th.line_trace()})"
   )
 
-  return cycles, int( th.proc.minstret_out ), stats_cycles
+  minstret = int( th.proc.minstret_out )
+  del th
+  gc.collect()
+  return cycles, minstret, stats_cycles
 
 #-------------------------------------------------------------------------
 # assert_zero_fallback
 #-------------------------------------------------------------------------
 # Verify `comp_cls(**kwargs)` compiles with `python_blocks == 0` under
-# both `RustCompiledPassGroup` and `CppCompiledPassGroup`.
+# both `RustCompiledPassGroup` and `CppCompiledPassGroup` in isolated
+# sequential subprocesses so peak RSS stays bounded for large RTL designs.
 
 def assert_zero_fallback( comp_cls: Type[ Component ], **kwargs ) -> None:
-  from pymtl3.passes.sim_rust import RustCompiledPassGroup
+  gc.collect()
+  mod_name = comp_cls.__module__
+  cls_name = comp_cls.__name__
 
-  dut = comp_cls( **kwargs )
-  dut.elaborate()
-  dut.apply( RustCompiledPassGroup() )
-  st_rs = dut._sim.rust_stats
-  assert st_rs[ "python_blocks" ]   == 0, st_rs
-  assert st_rs[ "compiled_blocks" ] >  0, st_rs
+  env_rs = dict( os.environ )
+  env_rs.pop( "PYMTL_CPP_BITS", None )
+  env_rs.pop( "PYMTL_BITS", None )
+  code_rs = (
+    f"from {mod_name} import {cls_name}; "
+    "from pymtl3.passes.sim_rust import RustCompiledPassGroup; "
+    f"dut = {cls_name}( **{kwargs!r} ); dut.elaborate(); "
+    "dut.apply( RustCompiledPassGroup() ); "
+    "st = dut._sim.rust_stats; "
+    "assert st[ 'python_blocks' ] == 0, st; "
+    "assert st[ 'compiled_blocks' ] > 0, st"
+  )
+  subprocess.run(
+    [ sys.executable, "-c", code_rs ], env=env_rs, check=True
+  )
 
   env_cpp = dict( os.environ )
   env_cpp[ "PYMTL_CPP_BITS" ] = "1"
   env_cpp.pop( "PYMTL_BITS", None )
-  mod_name = comp_cls.__module__
-  cls_name = comp_cls.__name__
   code_cpp = (
     f"from {mod_name} import {cls_name}; "
     "from pymtl3.passes.sim_cpp import CppCompiledPassGroup; "

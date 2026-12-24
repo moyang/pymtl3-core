@@ -63,9 +63,10 @@ respected as listed below.
   userspace execution.
 
 ## 5. RISC-V Instruction Set Architecture (ISA) Specifications & UC Berkeley Rocket / BOOM Architectural Inspiration
-- **Specifications**: RISC-V Unprivileged and Privileged Architecture
-  Specifications (`https://riscv.org/technical/specifications/`), licensed
-  under Creative Commons Attribution 4.0 International (`CC-BY-4.0`).
+- **Specifications**: RISC-V Unprivileged, Privileged, and Vector 1.0
+  (`RVV 1.0` / `Zve64d`) Architecture Specifications
+  (`https://riscv.org/technical/specifications/`), licensed under Creative
+  Commons Attribution 4.0 International (`CC-BY-4.0`).
 - **Architectural Inspiration**:
   - The 5-stage pipelined in-order core (`in-order`, `InOrderProc`)
     and QEMU `virt`-compatible Sv39 platform design draw architectural
@@ -75,9 +76,15 @@ respected as listed below.
     (`ooo`, `OooProc`) draws architectural inspiration from **UC
     Berkeley's BOOM (Berkeley Out-of-Order Machine)** / SonicBOOM
     (`BSD-3-Clause` / `Apache-2.0`).
-  - Both cores are 100% original, clean-room PyMTL3 RTL implementations named
-    descriptively (`in-order` and `ooo`) rather than using UC Berkeley's
-    Rocket or BOOM names; no Rocket Chip or BOOM source code is copied.
+  - The flagship 10-wide RV64GCV super-core (`hp_ooo`, `HpOooProc`) is an
+    original, clean-room 100% pure PyMTL3 RTL microarchitecture inspired by
+    published public architectural sizing of Apple M6 Super Core and ARM
+    Neoverse V3/V4 / Cortex-X925 class processors and the public RISC-V Vector
+    1.0 specification; no proprietary RTL or third-party core code is copied.
+  - All cores are 100% original, clean-room PyMTL3 RTL implementations named
+    descriptively (`fsm`, `in-order`, `ooo`, and `hp_ooo`) rather than using
+    third-party commercial or academic core trademarks; no Rocket Chip or BOOM
+    source code is copied.
   - The QEMU `virt` RISC-V machine memory map (`GPL-2.0`) is referenced
     strictly as a public hardware register/memory-map interface specification;
     no QEMU source code is copied.
@@ -101,3 +108,11 @@ respected as listed below.
   self-contained bare-metal implementation rather than unmodified EEMBC
   `core_main.c`, its metric is explicitly reported as **CoreMark-Algorithm
   Iter/MHz** alongside Instructions Per Cycle (IPC).
+- **Super-Core & RVV 1.0 Proxy Suite (`benchmarks/supercore_bench.c`)**:
+  Clean-room freestanding bare-metal RV64GC / RV64GCV C kernels authored from
+  scratch to represent PassMark Single-Thread workload categories (integer ILP,
+  double-precision matrix multiply and polynomial evaluation, integer matrix
+  multiply, prime sieve, ARX cryptography, and memory streaming). No
+  proprietary PassMark Software or Primate Labs Geekbench source code or
+  binaries are included. Apple, M6, ARM, Neoverse, Cortex, PassMark, and
+  Geekbench are trademarks of their respective owners.
