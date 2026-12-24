@@ -1,10 +1,10 @@
 # Third-Party Notices and Open-Source Attributions
 
 This project (`pymtl3-core`) is original work by **Moyang Wang
-(`moyangwang@gmail.com`)** licensed under the BSD 3-Clause License (see
-`LICENSE`), built on top of and interoperating with several open-source
-projects and specifications. All third-party copyrights and licenses are
-respected as listed below.
+(`moyangwang@gmail.com`)** and **Yanghui Ou (`yo96@cornell.edu`)** licensed
+under the BSD 3-Clause License (see `LICENSE`), built on top of and
+interoperating with several open-source projects and specifications. All
+third-party copyrights and licenses are respected as listed below.
 
 ---
 

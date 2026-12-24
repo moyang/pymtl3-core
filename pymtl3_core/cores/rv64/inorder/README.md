@@ -13,7 +13,7 @@ than `fsm`.
   - [InOrderProcDpath.py](InOrderProcDpath.py) — pipeline registers, EX/MEM/WB bypass & shared `pymtl3_core.{units,structures}` (`BranchPred`, `L1ICache`, `InstDecode`, `CsrFile`, `Fpu`, `Sv39Tlb`/`Sv39PermCheck`/`Sv39Ptw`, etc.)
   - [test/InOrderProc_test.py](test/InOrderProc_test.py) — co-located `BaseProcTests` & zero-fallback compilation tests
 - **Registry Name**: `in-order`
-- **Author**: Moyang Wang, Yanghui Ou
+- **Authors**: Moyang Wang (`moyangwang@gmail.com`), Yanghui Ou (`yo96@cornell.edu`)
 
 ---
 

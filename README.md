@@ -299,9 +299,9 @@ overlap and eager partial branch misprediction recovery example).
 
 ---
 
-## Author, License, and Third-Party Attributions
+## Authors, License, and Third-Party Attributions
 
-- **Author**: Moyang Wang (`moyangwang@gmail.com`)
+- **Authors**: Moyang Wang (`moyangwang@gmail.com`), Yanghui Ou (`yo96@cornell.edu`)
 - **License**: BSD 3-Clause License (see [LICENSE](LICENSE)).
 - **Third-Party Attributions**: Unmodified upstream binaries (OpenSBI, Linux
   kernel, and BusyBox) are **not** committed to Git and are downloaded on

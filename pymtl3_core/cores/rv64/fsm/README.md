@@ -13,7 +13,7 @@ Privileged Architecture v1.12** with a hardware **Sv39 MMU**.
   - [FsmProcDpath.py](FsmProcDpath.py) — datapath registers & shared units from `pymtl3_core.units` (`RvcDecomp`, `InstDecode`, `IntRegFile`, `FpRegFile`, `IntAluMulDiv`, `Fpu`, `AmoAlu`, `LoadAlign`, `AddrAlignCheck`, `CsrFile`, `Sv39Tlb`, `Sv39PermCheck`, `Sv39Ptw`)
   - [test/FsmProc_test.py](test/FsmProc_test.py) — co-located `BaseProcTests` & zero-fallback compilation tests
 - **Registry Name**: `fsm` (default core in `pymtl3_core/cores/registry.py`)
-- **Author**: Moyang Wang, Yanghui Ou
+- **Authors**: Moyang Wang (`moyangwang@gmail.com`), Yanghui Ou (`yo96@cornell.edu`)
 
 ---
 

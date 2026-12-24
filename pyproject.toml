@@ -11,6 +11,7 @@ requires-python = ">=3.9"
 license = { text = "BSD-3-Clause" }
 authors = [
   { name = "Moyang Wang", email = "moyangwang@gmail.com" },
+  { name = "Yanghui Ou", email = "yo96@cornell.edu" },
   { name = "Batten Research Group", email = "brg-pymtl@csl.cornell.edu" },
 ]
 classifiers = [

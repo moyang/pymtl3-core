@@ -20,7 +20,7 @@ and **1.59×** fewer cycles than `in-order`).
 - **Co-Located Processor Tests**: [test/OooProc_test.py](test/OooProc_test.py)
 - **Dedicated Microarchitecture Tests**: [tests/test_ooo_microarch.py](../../../../tests/test_ooo_microarch.py)
 - **Registry Name**: `ooo` (default configuration: `width=5`)
-- **Author**: Moyang Wang (`moyangwang@gmail.com`)
+- **Authors**: Moyang Wang (`moyangwang@gmail.com`), Yanghui Ou (`yo96@cornell.edu`)
 
 ---
 
