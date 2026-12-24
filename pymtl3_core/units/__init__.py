@@ -20,6 +20,7 @@ from .RvcDecomp import RvcDecomp
 from .Sv39PermCheck import Sv39PermCheck
 from .Sv39Ptw import PTW_IDLE, PTW_REQ, PTW_WAIT, Sv39Ptw
 from .Sv39Tlb import Sv39Tlb
+from .VecUnit import VecDecode, VecUnit
 
 __all__ = [
   "IntAluMulDiv",
@@ -45,4 +46,6 @@ __all__ = [
   "IntRegFile",
   "FpRegFile",
   "CsrFile",
+  "VecDecode",
+  "VecUnit",
 ]

@@ -33,7 +33,7 @@ from ....structures.IssueQueue import FU_ALU, FU_FPU, FU_MEM
 from ....units.InstDecode import InstDecode
 from ....units.RvcDecomp import RvcDecomp
 from .HpRenameTable import HpRenameTable
-from .VecUnit import VecDecode
+from ....units.VecUnit import VecDecode
 
 #-------------------------------------------------------------------------
 # HpDecodeRename

@@ -1228,7 +1228,7 @@ def test_hp_ooo_l2_fence_i_and_refill_race():
   64-byte line before the delayed external I-miss response returns."""
   from pymtl3 import DefaultPassGroup, b1, b3, b4, b8, b64
   from pymtl3.stdlib.mem import MemMsgType
-  from pymtl3_core.cores.rv64.hp_ooo.HpL2Cache import HpL2Cache
+  from pymtl3_core.structures import HpL2Cache
 
   # Part A: Full-core self-modifying code in DRAM with FENCE.I
   asm = r"""
@@ -1937,7 +1937,7 @@ def test_hp_ooo_bpu_loop_multicommit_and_btb_indirect():
   `is_indirect` prevents a 4 MiB-aliased `iBTB` entry from hijacking a
   direct `JAL` prediction."""
   from pymtl3 import DefaultPassGroup, b1, b2, b12, b24, b64
-  from pymtl3_core.cores.rv64.hp_ooo.TageBranchPred import TageBranchPred
+  from pymtl3_core.structures import TageBranchPred
   from pymtl3_core.isa.defs import BTB_COND, BTB_JMP
 
   dut = TageBranchPred(npred=10, nupd=10)

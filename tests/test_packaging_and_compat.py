@@ -129,13 +129,15 @@ def test_units_and_structures_exports():
   for name in (
     "IntAluMulDiv", "Fpu", "RvcDecomp", "Sv39Tlb", "ImmGen", "InstDecode",
     "AmoAlu", "LoadAlign", "StoreAlign", "AddrAlignCheck", "IntRegFile",
-    "FpRegFile", "Sv39PermCheck", "Sv39Ptw", "CsrFile",
+    "FpRegFile", "Sv39PermCheck", "Sv39Ptw", "CsrFile", "VecDecode",
+    "VecUnit",
   ):
     assert hasattr( pkg_units, name ), f"missing unit: {name}"
 
   for name in (
-    "BranchPred", "L1ICache", "FetchQueue", "RenameTable",
-    "ReorderBuffer", "StoreQueue", "IssueQueue",
+    "BranchPred", "TageBranchPred", "L1ICache", "HpL1ICache", "HpL1DCache",
+    "HpL2Cache", "FetchQueue", "RenameTable", "ReorderBuffer", "StoreQueue",
+    "IssueQueue",
   ):
     assert hasattr( pkg_structures, name ), f"missing structure: {name}"
 

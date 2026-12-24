@@ -34,8 +34,8 @@ from ....isa.defs import (
 from ....units.Sv39PermCheck import Sv39PermCheck
 from ....units.Sv39Tlb import Sv39Tlb
 from .HpFetchQueue import HpFetchQueue
-from .HpL1ICache import HpL1ICache
-from .TageBranchPred import TageBranchPred
+from ....structures.HpL1ICache import HpL1ICache
+from ....structures.TageBranchPred import TageBranchPred
 
 #-------------------------------------------------------------------------
 # HpFetchFrontend

@@ -60,7 +60,7 @@ Author : Moyang Wang (moyangwang@gmail.com)
 
 from pymtl3 import *
 
-from ....isa.defs import BTB_CALL, BTB_COND, BTB_JMP, BTB_RET
+from ..isa.defs import BTB_CALL, BTB_COND, BTB_JMP, BTB_RET
 
 #-------------------------------------------------------------------------
 # TageBranchPred

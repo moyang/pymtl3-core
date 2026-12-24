@@ -45,7 +45,7 @@ from .HpDecodeRename import HpDecodeRename
 from .HpExecCluster import HpExecCluster
 from .HpFetchFrontend import HpFetchFrontend
 from .HpIssueCluster import HpIssueCluster
-from .HpL2Cache import HpL2Cache
+from ....structures.HpL2Cache import HpL2Cache
 from .HpLsuUnit import HpLsuUnit
 from .HpReorderBuffer import HpReorderBuffer
 

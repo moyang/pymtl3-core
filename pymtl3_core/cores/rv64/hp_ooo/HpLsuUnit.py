@@ -47,7 +47,7 @@ from ....units.MemAlign import AddrAlignCheck, LoadAlign
 from ....units.Sv39PermCheck import Sv39PermCheck
 from ....units.Sv39Ptw import PTW_IDLE, Sv39Ptw
 from ....units.Sv39Tlb import Sv39Tlb
-from .HpL1DCache import HpL1DCache
+from ....structures.HpL1DCache import HpL1DCache
 from .HpStoreQueue import HpStoreQueue
 
 #-------------------------------------------------------------------------

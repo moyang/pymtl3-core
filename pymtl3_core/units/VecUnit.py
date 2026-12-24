@@ -42,7 +42,7 @@ Author : Moyang Wang (moyangwang@gmail.com)
 
 from pymtl3 import *
 
-from ....isa.defs import (
+from ..isa.defs import (
   CAUSE_ILLEGAL_INST,
   FPU_ADD,
   FPU_DIV,
@@ -63,7 +63,7 @@ from ....isa.defs import (
   OP_STORE_FP,
   OP_VEC,
 )
-from ....units.fpu import Fpu
+from .fpu import Fpu
 
 #-------------------------------------------------------------------------
 # Vector Unit Constants

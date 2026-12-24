@@ -46,7 +46,7 @@ from ....isa.defs import (
 from ....units.CsrFile import CsrFile
 from ....units.RegFile import FpRegFile, IntRegFile
 from .HpLsuUnit import DM_COMMIT_ST, DM_NONE
-from .VecUnit import VecUnit
+from ....units.VecUnit import VecUnit
 
 #-------------------------------------------------------------------------
 # HpCommitUnit

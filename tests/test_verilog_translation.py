@@ -27,24 +27,22 @@ from pymtl3_core.cores import FsmProc, HpOooProc, InOrderProc, OooProc
 from pymtl3_core.cores.rv64.hp_ooo import (
   HpFetchQueue,
   HpIssueCluster,
-  HpL1DCache,
-  HpL1ICache,
-  HpL2Cache,
   HpRenameTable,
   HpReorderBuffer,
   HpStoreQueue,
-  TageBranchPred,
-  VecDecode,
-  VecUnit,
 )
 from pymtl3_core.structures import (
   BranchPred,
   FetchQueue,
+  HpL1DCache,
+  HpL1ICache,
+  HpL2Cache,
   IssueQueue,
   L1ICache,
   RenameTable,
   ReorderBuffer,
   StoreQueue,
+  TageBranchPred,
 )
 from pymtl3_core.units import (
   AddrAlignCheck,
@@ -62,6 +60,8 @@ from pymtl3_core.units import (
   Sv39PermCheck,
   Sv39Ptw,
   Sv39Tlb,
+  VecDecode,
+  VecUnit,
 )
 from pymtl3_core.units.fpu import (
   FpuAddMul,
@@ -72,7 +72,7 @@ from pymtl3_core.units.fpu import (
 )
 
 #-------------------------------------------------------------------------
-# Module Catalog (44 Targets: 20 Units + 9 Structures + 11 hp_ooo + 4 Cores)
+# Module Catalog (44 Targets: 22 Units + 13 Structures + 5 hp_ooo + 4 Cores)
 #-------------------------------------------------------------------------
 
 SV_TARGETS = [
@@ -96,6 +96,8 @@ SV_TARGETS = [
   ( "units.Sv39PermCheck",        Sv39PermCheck,  {} ),
   ( "units.Sv39Ptw",              Sv39Ptw,        {} ),
   ( "units.CsrFile",              CsrFile,        {} ),
+  ( "units.VecDecode",            VecDecode,      {} ),
+  ( "units.VecUnit",              VecUnit,        {} ),
   ( "units.fpu.FpuUnpack",        FpuUnpack,      {} ),
   ( "units.fpu.FpuPack",          FpuPack,        {} ),
   ( "units.fpu.FpuCmpCvt",        FpuCmpCvt,      {} ),
@@ -104,8 +106,12 @@ SV_TARGETS = [
   ( "units.fpu.Fpu",              Fpu,            {} ),
   ( "structures.BranchPred_1x1",  BranchPred,     { "npred": 1, "nupd": 1 } ),
   ( "structures.BranchPred_5x5",  BranchPred,     { "npred": 5, "nupd": 5 } ),
+  ( "structures.TageBranchPred",  TageBranchPred, {} ),
   ( "structures.L1ICache_64x1",   L1ICache, { "nlines": 64, "nread": 1 } ),
   ( "structures.L1ICache_128x4",  L1ICache, { "nlines": 128, "nread": 4 } ),
+  ( "structures.HpL1ICache",      HpL1ICache,     {} ),
+  ( "structures.HpL1DCache",      HpL1DCache,     {} ),
+  ( "structures.HpL2Cache",       HpL2Cache,      {} ),
   ( "structures.FetchQueue",      FetchQueue,     { "width": 5 } ),
   ( "structures.RenameTable",     RenameTable,    { "width": 5 } ),
   ( "structures.ReorderBuffer",   ReorderBuffer,  { "width": 5 } ),
@@ -114,12 +120,6 @@ SV_TARGETS = [
   ( "cores.FsmProc",              FsmProc,        {} ),
   ( "cores.InOrderProc",          InOrderProc,    {} ),
   ( "cores.OooProc",              OooProc,        { "width": 5 } ),
-  ( "hp_ooo.HpL1ICache",          HpL1ICache,     {} ),
-  ( "hp_ooo.HpL1DCache",          HpL1DCache,     {} ),
-  ( "hp_ooo.HpL2Cache",           HpL2Cache,      {} ),
-  ( "hp_ooo.TageBranchPred",      TageBranchPred, {} ),
-  ( "hp_ooo.VecDecode",           VecDecode,      {} ),
-  ( "hp_ooo.VecUnit",             VecUnit,        {} ),
   ( "hp_ooo.HpFetchQueue",        HpFetchQueue,   {} ),
   ( "hp_ooo.HpRenameTable",       HpRenameTable,  {} ),
   ( "hp_ooo.HpReorderBuffer",     HpReorderBuffer,{} ),
