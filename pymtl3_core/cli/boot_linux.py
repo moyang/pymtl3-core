@@ -123,6 +123,16 @@ def main() -> None:
       help="Stop simulation early once this substring appears on UART TX",
   )
   parser.add_argument(
+      "--dtb-isa",
+      default=None,
+      help="Override Devicetree `riscv,isa` string (default: rv64imafdc)",
+  )
+  parser.add_argument(
+      "--advertise-rvv",
+      action="store_true",
+      help="Advertise RISC-V Vector 1.0 (`v` / `zve64d`) in the generated Devicetree",
+  )
+  parser.add_argument(
       "--linetrace",
       action="store_true",
       help="Enable PyMTL3 line tracing (in-Python backends only)",
@@ -190,6 +200,8 @@ def main() -> None:
       stdin_after=args.stdin_after,
       stop_on_text=args.stop_on,
       linetrace=args.linetrace,
+      dtb_isa=args.dtb_isa,
+      advertise_rvv=args.advertise_rvv,
       quiet=False,
   )
 

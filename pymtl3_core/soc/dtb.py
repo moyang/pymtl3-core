@@ -12,7 +12,7 @@ Author : Moyang Wang (moyangwang@gmail.com)
 """
 
 import struct
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Optional, Sequence, Tuple
 
 from .memory_map import (
     CLINT_BASE,
@@ -38,6 +38,59 @@ FDT_END_NODE     = 0x00000002
 FDT_PROP         = 0x00000003
 FDT_NOP          = 0x00000004
 FDT_END          = 0x00000009
+
+DEFAULT_DTB_ISA = "rv64imafdc"
+DEFAULT_DTB_ISA_EXTENSIONS: Tuple[str, ...] = (
+    "i", "m", "a", "f", "d", "c", "zicsr", "zifencei",
+)
+RVV_DTB_ISA = "rv64imafdcv_zicsr_zifencei_zve64d"
+RVV_DTB_ISA_EXTENSIONS: Tuple[str, ...] = (
+    "i", "m", "a", "f", "d", "c", "v", "zicsr", "zifencei", "zve64d",
+)
+
+
+def resolve_dtb_isa(
+    isa: Optional[str] = None,
+    isa_extensions: Optional[Sequence[str]] = None,
+    advertise_rvv: bool = False,
+) -> Tuple[str, List[str]]:
+  """Resolve `(riscv,isa, riscv,isa-extensions)` DTB properties.
+
+  Defaults to `"rv64imafdc"` with `["i", "m", "a", "f", "d", "c", "zicsr",
+  "zifencei"]` so unmodified Linux kernels boot conservatively unless RVV
+  advertisement (`advertise_rvv=True`) or an explicit ISA string / extension
+  list is requested.
+  """
+  if isa is None:
+    isa_str = RVV_DTB_ISA if advertise_rvv else DEFAULT_DTB_ISA
+  else:
+    isa_str = isa.strip().lower()
+    if not isa_str:
+      raise ValueError("DTB ISA string must be non-empty")
+
+  if isa_extensions is None:
+    base_letters = isa_str.split("_")[0][4:] if isa_str.startswith("rv64") else ""
+    if advertise_rvv or "v" in base_letters or "zve64d" in isa_str:
+      exts = list(RVV_DTB_ISA_EXTENSIONS)
+    else:
+      exts = list(DEFAULT_DTB_ISA_EXTENSIONS)
+  else:
+    seen = set()
+    exts = []
+    for ext in isa_extensions:
+      key = ext.strip().lower()
+      if key and key not in seen:
+        seen.add(key)
+        exts.append(key)
+    if advertise_rvv:
+      for rvv_ext in ("v", "zve64d"):
+        if rvv_ext not in seen:
+          seen.add(rvv_ext)
+          exts.append(rvv_ext)
+    if not exts:
+      raise ValueError("DTB isa_extensions must be non-empty")
+
+  return isa_str, exts
 
 
 def _align4(buf: bytearray) -> None:
@@ -173,11 +226,20 @@ def build_virt_dtb(
     initrd_start: Optional[int] = None,
     initrd_end: Optional[int] = None,
     timebase_freq: int = DEFAULT_TIMEBASE_FREQ,
+    isa: Optional[str] = None,
+    isa_extensions: Optional[Sequence[str]] = None,
+    advertise_rvv: bool = False,
 ) -> bytes:
-  """Build a QEMU `virt`-compatible RV64GC Sv39 Flattened Device Tree blob."""
+  """Build a QEMU `virt`-compatible RV64GC/RV64GCV Sv39 Flattened Device Tree blob."""
   PHANDLE_CPU0_INTC = 1
   PHANDLE_PLIC      = 2
   PHANDLE_TEST      = 3
+
+  isa_str, isa_ext_list = resolve_dtb_isa(
+      isa=isa,
+      isa_extensions=isa_extensions,
+      advertise_rvv=advertise_rvv,
+  )
 
   root = FdtNode("")
   root.add_u32("#address-cells", 2)
@@ -205,12 +267,9 @@ def build_virt_dtb(
   cpu0.add_u32("reg", 0)
   cpu0.add_str("status", "okay")
   cpu0.add_str("compatible", "riscv")
-  cpu0.add_str("riscv,isa", "rv64imafdc")
+  cpu0.add_str("riscv,isa", isa_str)
   cpu0.add_str("riscv,isa-base", "rv64i")
-  cpu0.add_strlist(
-      "riscv,isa-extensions",
-      ["i", "m", "a", "f", "d", "c", "zicsr", "zifencei"],
-  )
+  cpu0.add_strlist("riscv,isa-extensions", isa_ext_list)
   cpu0.add_str("mmu-type", "riscv,sv39")
 
   cpu0_intc = FdtNode("interrupt-controller")

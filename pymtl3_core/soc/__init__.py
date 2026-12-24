@@ -9,7 +9,16 @@ Author : Moyang Wang (moyangwang@gmail.com)
 """
 
 from .clint import Clint
-from .dtb import FdtNode, build_virt_dtb, compile_fdt
+from .dtb import (
+    DEFAULT_DTB_ISA,
+    DEFAULT_DTB_ISA_EXTENSIONS,
+    RVV_DTB_ISA,
+    RVV_DTB_ISA_EXTENSIONS,
+    FdtNode,
+    build_virt_dtb,
+    compile_fdt,
+    resolve_dtb_isa,
+)
 from .memory_map import (
     BOOTROM_BASE,
     BOOTROM_SIZE,
@@ -68,6 +77,11 @@ __all__ = [
     "UART_SIZE",
     "Uart16550",
     "build_bootrom",
+    "DEFAULT_DTB_ISA",
+    "DEFAULT_DTB_ISA_EXTENSIONS",
+    "RVV_DTB_ISA",
+    "RVV_DTB_ISA_EXTENSIONS",
     "build_virt_dtb",
+    "resolve_dtb_isa",
     "compile_fdt",
 ]

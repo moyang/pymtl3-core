@@ -167,3 +167,24 @@ def test_fdt_dtb_and_bootrom_structure():
   bus.write(SYSCON_BASE, 4, SYSCON_PASS)
   assert bus.poweroff_requested is True
   assert bus.exit_code == 0
+
+
+def test_fdt_dtb_isa_and_rvv_advertisement():
+  # Default DTB advertises conservative rv64imafdc without vector extensions
+  dtb_default = build_virt_dtb()
+  assert b"rv64imafdc\x00" in dtb_default
+  assert b"zve64d\x00" not in dtb_default
+
+  # Opt-in RVV advertisement emits v and zve64d in riscv,isa & riscv,isa-extensions
+  dtb_rvv = build_virt_dtb(advertise_rvv=True)
+  assert b"rv64imafdcv_zicsr_zifencei_zve64d\x00" in dtb_rvv
+  assert b"\x00v\x00" in dtb_rvv
+  assert b"zve64d\x00" in dtb_rvv
+
+  # Explicit ISA & extension list normalization (case-insensitive, deduplicated)
+  dtb_custom = build_virt_dtb(
+      isa="RV64IMAFDC_Zve64d",
+      isa_extensions=("I", "M", "A", "F", "D", "C", "Zicsr", "Zifencei", "Zve64d", "i"),
+  )
+  assert b"rv64imafdc_zve64d\x00" in dtb_custom
+  assert b"zve64d\x00" in dtb_custom

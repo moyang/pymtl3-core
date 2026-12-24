@@ -20,7 +20,7 @@ import sys
 import tempfile
 import time
 from dataclasses import dataclass
-from typing import Callable, Optional
+from typing import Callable, Optional, Sequence
 
 from ..cores import DEFAULT_CORE, get_core_spec
 from ..soc.dtb import build_virt_dtb
@@ -111,6 +111,9 @@ def run_simulation(
     linetrace: bool = False,
     vcdwave: Optional[str] = None,
     build_dir: Optional[str] = None,
+    dtb_isa: Optional[str] = None,
+    dtb_isa_extensions: Optional[Sequence[str]] = None,
+    advertise_rvv: bool = False,
 ) -> SimulationResult:
   """Boot and run firmware / Linux on the chosen simulation backend."""
   if backend not in VALID_BACKENDS:
@@ -137,6 +140,9 @@ def run_simulation(
       bootargs=bootargs,
       initrd_start=initrd_start,
       initrd_end=initrd_end,
+      isa=dtb_isa,
+      isa_extensions=dtb_isa_extensions,
+      advertise_rvv=advertise_rvv,
   )
   bootrom = build_bootrom(jump_addr=bios_addr, dtb_bytes=dtb)
 

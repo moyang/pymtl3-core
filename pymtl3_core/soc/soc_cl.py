@@ -323,6 +323,9 @@ class LinuxSoCSystem(Component):
       bootargs: str = "console=ttyS0 earlycon=sbi root=/dev/ram0 rw rdinit=/init",
       initrd_start: Optional[int] = None,
       initrd_end: Optional[int] = None,
+      dtb_isa: Optional[str] = None,
+      dtb_isa_extensions: Optional[list] = None,
+      advertise_rvv: bool = False,
   ) -> bytes:
     """Generate a matching DTB and install it with the reset vector in BootROM."""
     dtb = build_virt_dtb(
@@ -331,6 +334,9 @@ class LinuxSoCSystem(Component):
         bootargs=bootargs,
         initrd_start=initrd_start,
         initrd_end=initrd_end,
+        isa=dtb_isa,
+        isa_extensions=dtb_isa_extensions,
+        advertise_rvv=advertise_rvv,
     )
     s.bus.load_bootrom(jump_addr=jump_addr, dtb_bytes=dtb)
     return dtb
