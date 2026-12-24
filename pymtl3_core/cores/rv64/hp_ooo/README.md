@@ -65,33 +65,38 @@ compares its hardware structures directly against the repo's earlier 5-wide
 ## 2. Pipeline Architecture & Module-by-Module Deep Dive
 
 `HpOooProc` is decomposed into **15 cleanly separated, single-responsibility
-PyMTL3 RTL submodule files** (16 `.py` files including top-level
-`HpOooProc.py`, plus shared `pymtl3_core/units/` subunits), maintaining a
-strictly acyclic combinational Directed Acyclic Graph (DAG) across every
-submodule boundary so PyMTL3 schedules `0` Strongly Connected Components (SCCs)
-and compiles every single RTL block natively with zero Python fallback.
+PyMTL3 RTL submodule files** (10 core-specific pipeline/queue modules plus
+top-level `HpOooProc.py` under `pymtl3_core/cores/rv64/hp_ooo/`, composing 5
+promoted reusable standalone IP blocks in `pymtl3_core/structures/` and
+`pymtl3_core/units/` — re-exported from `hp_ooo` for convenience — alongside
+the shared `pymtl3_core/units/` subunits), maintaining a strictly acyclic
+combinational Directed Acyclic Graph (DAG) across every submodule boundary so
+PyMTL3 schedules `0` Strongly Connected Components (SCCs) and compiles every
+single RTL block natively with zero Python fallback.
 
 ```text
 pymtl3_core/cores/rv64/hp_ooo/
 ├── HpOooProc.py         # Top-level 20-port pluggable component, Private L2 wiring, & ECE 4750 line trace
-├── HpL1ICache.py        # 192 KiB (512 sets × 6 ways × 64 B), 8-read-port (64 B/cycle) store-snooped L1I
-├── HpL2Cache.py         # 1.5 MiB (2048 sets × 12 ways × 64 B) Private Unified L2 (1-cycle hit, MMIO bypass)
-├── TageBranchPred.py    # 4-table TAGE + 16-entry Loop + 128-entry 2-way BTB + 32-entry iBTB + 16-RAS
 ├── HpFetchQueue.py      # 16-entry decoupled Fetch-to-Decode FIFO (width=10, branch metadata)
-├── HpFetchFrontend.py   # Composes L1I + TAGE + Sv39 iTLB + FetchQueue + 64B mixed 16/32b extractor
+├── HpFetchFrontend.py   # Composes HpL1ICache + TageBranchPred + Sv39 iTLB + FetchQueue + 64B extractor
 ├── HpRenameTable.py     # Speculative Int/FP RAT + 16-slot Branch Checkpoint Table (1-cycle O(32) restore)
 ├── HpDecodeRename.py    # 10-wide RVC/InstDecode/VecDecode + intra-bundle RAW + 30R ROB + 13-CDB bypass
 ├── HpReorderBuffer.py   # 512-entry O(1)-reset/squash circular ROB + 30 tag-indexed read ports + 14 WB
 ├── HpIssueCluster.py    # 112-entry distributed scheduler: 4×16 IntIQ (8-iss) + 32 MemIQ (2-iss) + 16 FpIQ (2-iss)
 ├── HpExecCluster.py     # 8× IntAluMulDiv + oldest-mispredict arbiter + 2× independent IEEE-754 FPU pipes
-├── HpL1DCache.py        # 128 KiB (256 sets × 8 ways × 64 B), 2-read-port write-through DRAM L1D cache
 ├── HpStoreQueue.py      # 32-entry circular Store Queue with 2 AGU fill ports + 2 parallel 1-cycle STLF ports
-├── HpLsuUnit.py         # Dual-port OOO LSU: 2× Sv39 dTLB + L1D + SQ + shared Sv39 PTW + AmoAlu + Vec bridge
+├── HpLsuUnit.py         # Dual-port OOO LSU: 2× Sv39 dTLB + HpL1DCache + SQ + shared Sv39 PTW + AmoAlu + Vec bridge
 ├── HpCommitUnit.py      # 10-wide commit + CsrFile(has_vector=True) + VecUnit + Int/FP ARF + mngr2proc/proc2mngr
-├── VecUnit.py           # VecDecode + 512-bit RVV 1.0 (Zve64d) engine (32×512b VRF, 8× parallel FPU SIMD lanes)
 ├── test/
 │   └── HpOooProc_test.py # Co-located Batten BaseProcTests suite
 └── README.md            # This technical manual
+
+Promoted Reusable Standalone IP (shared across cores, re-exported in hp_ooo):
+├── pymtl3_core/structures/TageBranchPred.py # 4-table TAGE + 16-entry Loop + 128-entry 2W BTB + 32-iBTB + 16-RAS
+├── pymtl3_core/structures/HpL1ICache.py     # 192 KiB (512×6W×64 B), 8-read-port (64 B/cycle) store-snooped L1I
+├── pymtl3_core/structures/HpL1DCache.py     # 128 KiB (256×8W×64 B), 2-read-port write-through DRAM L1D
+├── pymtl3_core/structures/HpL2Cache.py      # 1.5 MiB (2048×12W×64 B) Private Unified L2 (1-cycle hit, MMIO bypass)
+└── pymtl3_core/units/VecUnit.py             # VecDecode + 512-bit RVV 1.0 (Zve64d) engine (32×512b VRF, 8× FPU)
 ```
 
 ### 2.1 Stage 1 — High-Bandwidth Fetch Front-End (`HpFetchFrontend`, `HpL1ICache`, `TageBranchPred`, `HpFetchQueue`)
@@ -593,6 +598,7 @@ python scripts/run_supercore_benchmarks.py --json-out build/supercore_benchmarks
 python scripts/run_benchmarks.py --cores fsm in-order ooo hp_ooo
 
 # 4. Boot unmodified OpenSBI v1.9 + Linux 7.3.9 LTS + BusyBox 1.38.0 on hp_ooo
+#    (Add --advertise-rvv or --dtb-isa rv64imafdc_zve64d to advertise RVV in the DTB)
 python scripts/boot_linux.py \
   --core hp_ooo \
   --backend cpp_standalone \

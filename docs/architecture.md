@@ -44,13 +44,15 @@ boundary between three layers:
      of truth for opcodes, Arithmetic Logic Unit (ALU) / Floating-Point Unit
      (FPU) operation codes, CSRs, trap causes, privilege levels, and Sv39 PTE
      bitfields.
-   - `pymtl3_core/units/` — 15 verified units: `IntAluMulDiv`, `RvcDecomp`,
+   - `pymtl3_core/units/` — 16 verified units: `IntAluMulDiv`, `RvcDecomp`,
      `InstDecode`, `ImmGen`, `Fpu` (`units/fpu/`), `AmoAlu`, `LoadAlign`,
      `StoreAlign`, `AddrAlignCheck`, `IntRegFile`, `FpRegFile`, `Sv39Tlb`,
-     `Sv39PermCheck`, `Sv39Ptw`, and `CsrFile`.
-   - `pymtl3_core/structures/` — 7 parameterized microarchitectural structures:
-     `BranchPred`, `L1ICache`, `FetchQueue`, `RenameTable`, `ReorderBuffer`,
-     `StoreQueue`, and `IssueQueue`.
+     `Sv39PermCheck`, `Sv39Ptw`, `CsrFile`, and `VecUnit` (`VecDecode` +
+     `VecUnit`).
+   - `pymtl3_core/structures/` — 11 parameterized microarchitectural structures:
+     `BranchPred`, `TageBranchPred`, `L1ICache`, `HpL1ICache`, `HpL1DCache`,
+     `HpL2Cache`, `FetchQueue`, `RenameTable`, `ReorderBuffer`, `StoreQueue`,
+     and `IssueQueue`.
 2. **Standard Core Interface Contract & Registry (`pymtl3_core/cores/`)**:
    - Cores are grouped by XLEN under `pymtl3_core/cores/rv64/` (extensible to
      `rv32/` for future 32-bit cores).

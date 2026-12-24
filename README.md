@@ -76,15 +76,16 @@ Sv39 Linux kernel boot `Built 1 zonelists`, with opt-in full BusyBox boot via
   [interface.py](pymtl3_core/cores/interface.py) (including Cornell ECE 4750
   `mngr2proc`/`proc2mngr`/`stats_en` testing streams) and registers via a single
   `CoreSpec` in [registry.py](pymtl3_core/cores/registry.py) (or external
-  `pymtl3_core.cores` `entry_points`). Cores structurally share 15 verified units
+  `pymtl3_core.cores` `entry_points`). Cores structurally share 16 verified units
   in `pymtl3_core/units/` (`IntAluMulDiv`, `RvcDecomp`, `InstDecode`, `ImmGen`,
   `Fpu`, `AmoAlu`, `LoadAlign`/`StoreAlign`/`AddrAlignCheck`, `IntRegFile`/
-  `FpRegFile`, `Sv39Tlb`, `Sv39PermCheck`, `Sv39Ptw`, `CsrFile`) and 7 reusable
-  microarchitectural structures in `pymtl3_core/structures/` (`BranchPred`,
-  `L1ICache`, `FetchQueue`, `RenameTable`, `ReorderBuffer`, `StoreQueue`,
-  `IssueQueue`) — all 44 standalone-linted modules (including `HpOooProc` and
-  11 standalone-linted submodules) translate cleanly via `VerilogTranslationPass`
-  and pass `verilator --lint-only`.
+  `FpRegFile`, `Sv39Tlb`, `Sv39PermCheck`, `Sv39Ptw`, `CsrFile`, `VecUnit`/
+  `VecDecode`) and 11 reusable microarchitectural structures in
+  `pymtl3_core/structures/` (`BranchPred`, `TageBranchPred`, `L1ICache`,
+  `HpL1ICache`, `HpL1DCache`, `HpL2Cache`, `FetchQueue`, `RenameTable`,
+  `ReorderBuffer`, `StoreQueue`, `IssueQueue`) — all 44 standalone-linted
+  modules translate cleanly via `VerilogTranslationPass` and pass
+  `verilator --lint-only`.
 - **Full RV64GC + RISC-V Privileged v1.12 + Hardware Sv39 Memory Management
   Unit (MMU)**:
   All four cores execute the genuine Instruction Set Architecture (ISA) in
@@ -184,7 +185,7 @@ python scripts/fetch_linux_images.py
 
 ### 3. Run the Verification Suite Across All Four Cores
 
-Runs the full verification suite (**438 tests** across co-located unit,
+Runs the full verification suite (**448 tests** across co-located unit,
 structure, ISA, and `BaseProcTests` processor suites, SystemVerilog translation
 + Verilator lint, interface validation, privileged/Sv39 MMU, 6-backend
 equivalence, OpenSBI/Linux boot, plus dedicated `in-order`, `ooo`, and `hp_ooo`
@@ -293,7 +294,7 @@ overlap and eager partial branch misprediction recovery example).
   - [Architecture Specification](docs/architecture.md) — ISA coverage, pluggable core contract, side-by-side core design, Sv39 MMU/TLB, QEMU `virt` SoC, and multi-backend translation
   - [Benchmark Report](docs/benchmarks.md) — Bare-metal RV64GC performance (Dhrystone, CoreMark-algorithm, MatMul, Quicksort, DAXPY, ILP-ALU), Super-Core & 512-bit RVV 1.0 PassMark-proxy suite, published Apple M6 & ARM Neoverse V3/V4 comparisons, Linux 7.3 boot comparison, and 6-backend simulation speed analysis
   - [User Guide & Core Plug-In Handbook](docs/user_guide.md) — Prerequisites, setup, fetching images, testing, booting Linux on all 6 backends, benchmarking, and plugging in new Central Processing Unit (CPU) cores
-  - [Verification Report](docs/verification.md) — 438-test breakdown across all four cores, core-specific microarchitecture, cache hierarchy, and RVV 1.0 verification, zero-fallback compilation checks, and end-to-end Linux boot results
+  - [Verification Report](docs/verification.md) — 448-test breakdown across all four cores, core-specific microarchitecture, cache hierarchy, and RVV 1.0 verification, zero-fallback compilation checks, and end-to-end Linux boot results
   - [Coding Rules (`AGENTS.md`)](AGENTS.md) — Mandatory PyMTL3 RTL coding standards, architectural rules, and Git workflow
 
 ---

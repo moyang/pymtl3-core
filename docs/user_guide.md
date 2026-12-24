@@ -109,7 +109,7 @@ python scripts/fetch_linux_images.py
 
 ## 4. Running the Verification Test Suite
 
-Run all **438 tests** (434 default active with `./images/`, 4 opt-in full Linux
+Run all **448 tests** (444 default active with `./images/`, 4 opt-in full Linux
 userspace poweroff tests) across all four built-in cores (`fsm`, `in-order`,
 `ooo`, `hp_ooo`):
 
