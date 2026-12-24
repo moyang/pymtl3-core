@@ -108,6 +108,14 @@ jobs:
       - name: Setup PyMTL3 and pymtl3-core
         uses: ./.github/actions/setup-pymtl3
 
+      - name: Cache standalone C++17 binary (${{ matrix.core }})
+        uses: actions/cache@v4
+        with:
+          path: build/cpp_standalone/${{ matrix.core }}
+          key: cpp-standalone-${{ runner.os }}-${{ matrix.core }}-${{ hashFiles('pymtl3_core/isa/**/*.py', 'pymtl3_core/units/**/*.py', 'pymtl3_core/structures/**/*.py', 'pymtl3_core/cores/interface.py', 'pymtl3_core/cores/registry.py', 'pymtl3_core/cores/rv64/**/*.py', 'pymtl3_core/sim/cpp_exporter.py', 'pymtl3_core/sim/cpp_soc/**') }}
+          restore-keys: |
+            cpp-standalone-${{ runner.os }}-${{ matrix.core }}-
+
       - name: Verify RV64GC cross-compilation toolchain is active
         run: |
           python - <<'EOF'
@@ -159,6 +167,14 @@ jobs:
         with:
           path: images
           key: linux-images-${{ hashFiles('pymtl3_core/cli/fetch_linux_images.py') }}
+
+      - name: Cache standalone C++17 binary (${{ matrix.core }})
+        uses: actions/cache@v4
+        with:
+          path: build/cpp_standalone/${{ matrix.core }}
+          key: cpp-standalone-${{ runner.os }}-${{ matrix.core }}-${{ hashFiles('pymtl3_core/isa/**/*.py', 'pymtl3_core/units/**/*.py', 'pymtl3_core/structures/**/*.py', 'pymtl3_core/cores/interface.py', 'pymtl3_core/cores/registry.py', 'pymtl3_core/cores/rv64/**/*.py', 'pymtl3_core/sim/cpp_exporter.py', 'pymtl3_core/sim/cpp_soc/**') }}
+          restore-keys: |
+            cpp-standalone-${{ runner.os }}-${{ matrix.core }}-
 
       - name: Fetch upstream OpenSBI v1.9 + Linux 7.3.9 + BusyBox 1.38.0
         run: |

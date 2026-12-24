@@ -185,14 +185,14 @@ def build_hp_ooo_diagram(out_svg: str) -> None:
   # ------------------------------------------------------------------
   y_cdb = 294   # Red 14-CDB wakeup / 13-CDB bypass rail
   y_sqh = 316   # Blue 1-cyc BrChk squash & TAGE train rail
-  y_l2  = 336   # 1.5 MiB 12-Way Private Unified L2 Cache (y=336..366)
-  y_ext = 382   # External val/rdy interface pills (y=382..404)
+  y_l2  = 336   # 1.5 MiB 12-Way Private Unified L2 Cache (y=336..374)
+  y_ext = 390   # External val/rdy interface pills (y=390..412)
 
   # Align L2 left edge with Col 1 (x=18) and right edge with Col 4 (x=586)
   l2 = d.sram(
-    x_c1, y_l2, (x_c4 + w_c4) - x_c1, 30,
-    "1.5 MiB Private Unified L2 Cache (2048×12W · 64B Line · 1-Cyc Hit · MMIO/AMO Bypass)",
-    clk=True, stack=2, fs=10.5, sw=1.0,
+    x_c1, y_l2, (x_c4 + w_c4) - x_c1, 38,
+    "1.5 MiB Private Unified L2 Cache\n2048×12W · 64B Line · 1-Cyc Hit",
+    clk=True, stack=2, fs=11.0, sw=1.0,
   )
 
   imem_p = d.box(
